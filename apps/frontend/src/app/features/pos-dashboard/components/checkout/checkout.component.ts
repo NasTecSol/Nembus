@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -22,6 +22,7 @@ import { GeideaPaymentService, GeideaTransactionResult } from '../../../../core/
 import { HeaderService } from '../../../../core/services/header.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { OrderQrService } from '../../../../core/services/order-qr.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-checkout',
@@ -30,6 +31,7 @@ import { OrderQrService } from '../../../../core/services/order-qr.service';
   templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public cart: CartStateModel | null = null;
   public paymentOptions: any[] = [];
   public selectedPaymentMethod: any = null;

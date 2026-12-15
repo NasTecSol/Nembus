@@ -1,9 +1,10 @@
-import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { MenuItem, MenuItemModifier, MenuModifierGroup, ComboComponent, MenuItemDetails } from '../../../../../core/services/restaurant-api.service';
 import { SelectedModifier, SelectedComboComponent } from '../../../../../core/store/restaurant/restaurant-order.model';
+import { CurrencyService } from '../../../../../core/services/currency.service';
 
 /** One combo group (`group_name`) with its selection rules, built once per sheet open. */
 interface ComboGroupVM {
@@ -24,6 +25,7 @@ interface ComboGroupVM {
   templateUrl: './modifier-sheet.component.html'
 })
 export class ModifierSheetComponent implements OnChanges {
+  public readonly currencyService = inject(CurrencyService);
   @Input() item: MenuItemDetails | MenuItem | null = null;
   @Input() modifierGroups: MenuModifierGroup[] = [];
   @Input() comboComponents: ComboComponent[] = [];

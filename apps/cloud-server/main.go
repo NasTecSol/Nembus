@@ -247,6 +247,8 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterStockCountRoutes(api, stockCountsHandler)
 		productVariantHandler := handler.NewProductVariantHandler(productVariantUC)
 		router.RegisterProductVariantRoutes(api, productVariantHandler)
+		productVariantAxesHandler := handler.NewProductVariantAxesHandler(usecase.NewProductVariantAxesUseCase())
+		router.RegisterProductVariantAxesRoutes(api, productVariantAxesHandler)
 
 		// [NEW] Promotions module
 		promotionHandler := handler.NewPromotionHandler(promotionUC)

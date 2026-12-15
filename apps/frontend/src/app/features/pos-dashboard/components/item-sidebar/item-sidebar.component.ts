@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ElementRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AddCustomerComponent } from '../add-customer/add-customer.component';
@@ -28,6 +28,7 @@ import { CartApiService } from '../../../../core/services/cart-api.service';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { SalesMode, StoreService } from '../../../../core/services/store.service';
 import { ProductService } from '../../../../core/services/product.service';
+import { CurrencyService } from '../../../../core/services/currency.service';
 import { getCartLinePackage, getCartLineProductId, getCartLineStockFactor, getProductStockUsage } from '../../../../core/utils/wholesale-stock';
 import { TranslateModule } from '@ngx-translate/core'; 
 
@@ -47,6 +48,7 @@ import { TranslateModule } from '@ngx-translate/core';
 })
 // Cosmetic comment to force re-evaluation of types in template
 export class ItemSidebarComponent implements OnInit, OnDestroy {
+    public readonly currencyService = inject(CurrencyService);
     @ViewChild('cartItemsContainer') private cartItemsContainer?: ElementRef;
     public activeTab: any;
     public isCartView: boolean = true;
