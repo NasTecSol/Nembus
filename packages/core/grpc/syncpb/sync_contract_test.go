@@ -109,11 +109,11 @@ func TestIsUUIDEntity(t *testing.T) {
 			intPullCount++
 		}
 	}
-	if uuidPullCount != 12 || intPullCount != 28 {
-		t.Fatalf("PullEntityTypes UUID/int split = %d/%d, want 12/28", uuidPullCount, intPullCount)
+	if uuidPullCount != 5 || intPullCount != 29 {
+		t.Fatalf("PullEntityTypes UUID/int split = %d/%d, want 5/29", uuidPullCount, intPullCount)
 	}
 
-	// Exact 1-of-7 split for LeafDeleteEntityTypes()
+	// Exact 1-of-8 split for LeafDeleteEntityTypes()
 	uuidLeafCount := 0
 	intLeafCount := 0
 	for _, leaf := range LeafDeleteEntityTypes() {
@@ -128,8 +128,8 @@ func TestIsUUIDEntity(t *testing.T) {
 			intLeafCount++
 		}
 	}
-	if uuidLeafCount != 1 || intLeafCount != 6 {
-		t.Fatalf("LeafDeleteEntityTypes UUID/int split = %d/%d, want 1/6", uuidLeafCount, intLeafCount)
+	if uuidLeafCount != 1 || intLeafCount != 7 {
+		t.Fatalf("LeafDeleteEntityTypes UUID/int split = %d/%d, want 1/7", uuidLeafCount, intLeafCount)
 	}
 
 	// Non-UUID outbox/invalid entities

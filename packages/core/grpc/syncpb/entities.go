@@ -60,11 +60,7 @@ func PullEntityTypes() []string {
 		"organizations",
 		"printing_templates",
 		"store_receipt_settings",
-		"restaurant_orders",
-		"restaurant_order_items",
-		"kitchen_station_tasks",
-		"kitchen_station_task_events",
-		"kitchen_print_jobs",
+		"store_price_lists",
 	}
 }
 
@@ -98,6 +94,7 @@ func LeafDeleteEntityTypes() []string {
 		"product_barcodes",
 		"menu_item_availability_schedules",
 		"product_prices",
+		"store_price_lists",
 	}
 }
 
