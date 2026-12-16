@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -58,6 +60,8 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		}
 
 		c.Request = c.Request.WithContext(ctx)
+		captureWriter := &errorBodyCaptureWriter{ResponseWriter: c.Writer, maxBytes: 512}
+		c.Writer = captureWriter
 		c.Next()
 
 		latency := time.Since(start)
@@ -72,7 +76,10 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		reqCtx := c.Request.Context()
 		tenantSlug := telemetry.TenantSlugFromContext(reqCtx)
 		statusCode := c.Writer.Status()
-		errorMessage := c.Errors.ByType(gin.ErrorTypePrivate).String()
+		errorMessage := strings.TrimSpace(c.Errors.ByType(gin.ErrorTypePrivate).String())
+		if statusCode >= 500 && errorMessage == "" {
+			errorMessage = extractCapturedError(captureWriter.buf.Bytes())
+		}
 		clientIP := c.ClientIP()
 
 		spanAttrs := []attribute.KeyValue{
@@ -88,7 +95,11 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 			span.SetStatus(codes.Error, errorMessage)
 		}
 
-		telemetry.RecordHTTPRequest(reqCtx, serviceName, method, route, tenantSlug, statusCode, latencyMs)
+		metricRoute := route
+		if c.FullPath() == "" && statusCode == http.StatusNotFound {
+			metricRoute = "/unmatched"
+		}
+		telemetry.RecordHTTPRequest(reqCtx, serviceName, method, metricRoute, tenantSlug, statusCode, latencyMs)
 
 		fullPath := rawPath
 		if rawQuery != "" {
@@ -134,11 +145,65 @@ func isQuietHealthOrPollRoute(route string) bool {
 		"/api/v1/logs",
 		"/api/v1/migration/status",
 		"/api/v1/sync/status",
-		"/api/v1/updates/check":
+		"/api/v1/updates/check",
+		"/api/pos/returns/unposted",
+		"/api/orders/unposted-sap",
+		"/api/pos/stores/:store_id/transactions/unposted":
 		return true
 	default:
 		return false
 	}
+}
+
+// errorBodyCaptureWriter buffers up to maxBytes of the HTTP response body only
+// when the status code is >= 500, so handlers that write JSON 500 responses
+// without calling c.Error(err) still surface their error reason in OTel logs.
+type errorBodyCaptureWriter struct {
+	gin.ResponseWriter
+	buf      bytes.Buffer
+	maxBytes int
+}
+
+func (w *errorBodyCaptureWriter) Write(p []byte) (int, error) {
+	if w.Status() >= http.StatusInternalServerError && w.buf.Len() < w.maxBytes {
+		rem := w.maxBytes - w.buf.Len()
+		if len(p) > rem {
+			w.buf.Write(p[:rem])
+		} else {
+			w.buf.Write(p)
+		}
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *errorBodyCaptureWriter) WriteString(s string) (int, error) {
+	if w.Status() >= http.StatusInternalServerError && w.buf.Len() < w.maxBytes {
+		rem := w.maxBytes - w.buf.Len()
+		if len(s) > rem {
+			w.buf.WriteString(s[:rem])
+		} else {
+			w.buf.WriteString(s)
+		}
+	}
+	return w.ResponseWriter.WriteString(s)
+}
+
+func extractCapturedError(body []byte) string {
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
+		return ""
+	}
+	var payload map[string]interface{}
+	if err := json.Unmarshal([]byte(trimmed), &payload); err == nil {
+		for _, key := range []string{"error", "message", "details"} {
+			if v, ok := payload[key]; ok {
+				if s := strings.TrimSpace(fmt.Sprint(v)); s != "" && s != "<nil>" {
+					return s
+				}
+			}
+		}
+	}
+	return trimmed
 }
 
 // redactSensitiveQuery masks secret-bearing query parameters (e.g. WebSocket JWTs)

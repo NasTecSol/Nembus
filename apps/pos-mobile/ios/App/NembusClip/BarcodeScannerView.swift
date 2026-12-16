@@ -31,7 +31,7 @@ final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOut
     var onPermissionDenied: (() -> Void)?
 
     private let session = AVCaptureSession()
-    private let sessionQueue = DispatchQueue(label: "com.nembus.pos.clip.scanner")
+    private let sessionQueue = DispatchQueue(label: "com.nastecsol.nembus.clip.scanner")
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var isConfigured = false
     private var isPausedFlag = false

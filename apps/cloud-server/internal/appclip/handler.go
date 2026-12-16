@@ -18,20 +18,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Config holds public domain and Apple Team/Bundle ID settings for App Clip.
+// Config holds public domain, Apple Team/Bundle ID, and Android App Links settings.
 type Config struct {
-	PublicBaseURL string
-	AppleTeamID   string
-	AppBundleID   string
-	ClipBundleID  string
+	PublicBaseURL             string
+	AppleTeamID               string
+	AppBundleID               string
+	ClipBundleID              string
+	AndroidPackageName        string
+	AndroidSHA256Fingerprints []string
 }
 
 func DefaultConfig() Config {
 	return Config{
-		PublicBaseURL: "https://nembus.nashrms.com",
-		AppleTeamID:   "4Y49KAWKZE",
-		AppBundleID:   "com.nembus.pos",
-		ClipBundleID:  "com.nembus.pos.Clip",
+		PublicBaseURL:      "https://nembus.nashrms.com",
+		AppleTeamID:        "4Y49KAWKZE",
+		AppBundleID:        "com.nastecsol.nembus",
+		ClipBundleID:       "com.nastecsol.nembus.Clip",
+		AndroidPackageName: "com.nastecsol.nembus",
+		AndroidSHA256Fingerprints: []string{
+			"E0:AB:1C:59:D1:93:D2:52:69:90:8E:FB:05:00:85:A8:F3:1E:0E:CE:D1:A6:06:D8:2D:28:8D:92:FB:9A:7A:24",
+		},
 	}
 }
 
@@ -169,9 +175,91 @@ func (r *PGResolver) LookupProductByBarcode(ctx context.Context, tenantSlug stri
 		return nil, err
 	}
 
+	// Prefer direct SQL lookup so it works reliably across all tenant DBs even if
+	// fn_pos_get_product_by_barcode has an older PL/pgSQL definition.
+	// Respect store_price_lists (store default → store assigned) when storeID > 0,
+	// falling back to global retail/default price lists if no store price list matches
+	// or if store_price_lists has not been migrated yet.
+	var (
+		name         string
+		sku          string
+		matchedCode  string
+		priceNum     pgtype.Numeric
+		currencyCode string
+	)
+	err = pool.QueryRow(ctx, `
+		SELECT
+			COALESCE(p.name, ''),
+			COALESCE(p.sku, ''),
+			COALESCE(pb.barcode, $1),
+			COALESCE(pp.price, 0),
+			COALESCE(pl.currency_code, '')
+		FROM product_barcodes pb
+		JOIN products p ON p.id = pb.product_id AND p.is_active = true
+		LEFT JOIN product_prices pp
+			ON pp.product_id = p.id
+			AND pp.is_active = true
+			AND (pb.product_variant_id IS NULL OR pp.product_variant_id IS NULL OR pp.product_variant_id = pb.product_variant_id)
+		LEFT JOIN price_lists pl
+			ON pl.id = pp.price_list_id
+			AND pl.is_active = true
+		LEFT JOIN store_price_lists spl
+			ON spl.price_list_id = pl.id
+			AND spl.store_id = $2
+			AND spl.is_active = true
+		WHERE pb.barcode = $1
+		ORDER BY
+			(pp.product_variant_id IS NOT DISTINCT FROM pb.product_variant_id) DESC,
+			COALESCE(spl.is_default, false) DESC,
+			(spl.id IS NOT NULL) DESC,
+			(pl.price_list_type = 'retail') DESC,
+			COALESCE(pl.is_default, false) DESC,
+			COALESCE(pp.min_quantity, 1) ASC,
+			pp.id ASC
+		LIMIT 1
+	`, barcode, storeID).Scan(&name, &sku, &matchedCode, &priceNum, &currencyCode)
+	if err != nil && strings.Contains(err.Error(), "store_price_lists") {
+		err = pool.QueryRow(ctx, `
+			SELECT
+				COALESCE(p.name, ''),
+				COALESCE(p.sku, ''),
+				COALESCE(pb.barcode, $1),
+				COALESCE(pp.price, 0),
+				COALESCE(pl.currency_code, '')
+			FROM product_barcodes pb
+			JOIN products p ON p.id = pb.product_id AND p.is_active = true
+			LEFT JOIN product_prices pp
+				ON pp.product_id = p.id
+				AND pp.is_active = true
+				AND (pb.product_variant_id IS NULL OR pp.product_variant_id IS NULL OR pp.product_variant_id = pb.product_variant_id)
+			LEFT JOIN price_lists pl
+				ON pl.id = pp.price_list_id
+				AND pl.is_active = true
+			WHERE pb.barcode = $1
+			ORDER BY
+				(pp.product_variant_id IS NOT DISTINCT FROM pb.product_variant_id) DESC,
+				(pl.price_list_type = 'retail') DESC,
+				COALESCE(pl.is_default, false) DESC,
+				COALESCE(pp.min_quantity, 1) ASC,
+				pp.id ASC
+			LIMIT 1
+		`, barcode).Scan(&name, &sku, &matchedCode, &priceNum, &currencyCode)
+	}
+	if err == nil {
+		return &PriceCheckProduct{
+			Found:    true,
+			Name:     name,
+			SKU:      sku,
+			Barcode:  firstNonEmpty(matchedCode, barcode),
+			Price:    numericToFloat64(priceNum),
+			Currency: currencyCode,
+		}, nil
+	}
+
+	// Fallback to SQLC POS helper if direct lookup returned no rows.
 	queries := repository.New(pool)
-	row, err := queries.PosGetProductByBarcode(ctx, barcode, int32(storeID))
-	if err != nil {
+	row, fbErr := queries.PosGetProductByBarcode(ctx, barcode, int32(storeID))
+	if fbErr != nil {
 		return nil, err
 	}
 
@@ -210,7 +298,7 @@ func (r *PGResolver) LookupStoreMeta(ctx context.Context, tenantSlug string, sto
 	}
 	var name, currency string
 	err = pool.QueryRow(ctx, `
-		SELECT COALESCE(s.name, ''), COALESCE(o.currency, 'SAR')
+		SELECT COALESCE(s.name, ''), COALESCE(o.currency_code, 'SAR')
 		FROM stores s
 		LEFT JOIN organizations o ON o.id = s.organization_id
 		WHERE s.id = $1
@@ -265,6 +353,12 @@ func NewHandler(cfg Config, store Store, resolver TenantDataResolver) *Handler {
 	if strings.TrimSpace(cfg.ClipBundleID) == "" {
 		cfg.ClipBundleID = def.ClipBundleID
 	}
+	if strings.TrimSpace(cfg.AndroidPackageName) == "" {
+		cfg.AndroidPackageName = def.AndroidPackageName
+	}
+	if len(cfg.AndroidSHA256Fingerprints) == 0 {
+		cfg.AndroidSHA256Fingerprints = def.AndroidSHA256Fingerprints
+	}
 	return &Handler{
 		cfg:      cfg,
 		store:    store,
@@ -272,10 +366,11 @@ func NewHandler(cfg Config, store Store, resolver TenantDataResolver) *Handler {
 	}
 }
 
-// RegisterPublicRoutes attaches unauthenticated App Clip, AASA, and fallback web routes on root router.
+// RegisterPublicRoutes attaches unauthenticated App Clip, AASA, Asset Links, and fallback web routes on root router.
 func (h *Handler) RegisterPublicRoutes(r *gin.Engine) {
 	r.GET("/.well-known/apple-app-site-association", h.GetAASA)
 	r.GET("/apple-app-site-association", h.GetAASA)
+	r.GET("/.well-known/assetlinks.json", h.GetAssetLinks)
 
 	// Non-iOS browser fallback pages
 	r.GET("/clip/o/:token", h.GetOrderFallbackPage)
@@ -319,6 +414,25 @@ func (h *Handler) GetAASA(c *gin.Context) {
 		},
 		"appclips": gin.H{
 			"apps": []string{clipID},
+		},
+	}
+
+	c.Header("Cache-Control", "public, max-age=300")
+	c.JSON(http.StatusOK, payload)
+}
+
+// GetAssetLinks serves /.well-known/assetlinks.json for Android App Links verification.
+func (h *Handler) GetAssetLinks(c *gin.Context) {
+	payload := []gin.H{
+		{
+			"relation": []string{
+				"delegate_permission/common.handle_all_urls",
+			},
+			"target": gin.H{
+				"namespace":                "android_app",
+				"package_name":             h.cfg.AndroidPackageName,
+				"sha256_cert_fingerprints": h.cfg.AndroidSHA256Fingerprints,
+			},
 		},
 	}
 

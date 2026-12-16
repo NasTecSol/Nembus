@@ -48,45 +48,55 @@ func init() {
 	refreshInstruments()
 }
 
+// Compact explicit bucket boundaries (6 bounds = 7 buckets instead of OTel's
+// default 16) to keep Grafana Cloud active series well under Free-tier limits
+// while preserving accurate p50/p95/p99 quantiles on Nembus dashboards.
+var (
+	fastLatencyBucketsMs  = []float64{25, 100, 250, 500, 1000, 5000}
+	batchLatencyBucketsMs = []float64{100, 500, 1000, 2500, 5000, 15000}
+)
+
 func refreshInstruments() {
 	m := Meter("nembus/metrics")
 	inst := &metricInstruments{}
+	fastBuckets := metric.WithExplicitBucketBoundaries(fastLatencyBucketsMs...)
+	batchBuckets := metric.WithExplicitBucketBoundaries(batchLatencyBucketsMs...)
 
-	inst.httpDurationMs, _ = m.Float64Histogram("http.server.request.duration_ms", metric.WithUnit("ms"))
+	inst.httpDurationMs, _ = m.Float64Histogram("http.server.request.duration_ms", metric.WithUnit("ms"), fastBuckets)
 	inst.httpRequestsTotal, _ = m.Int64Counter("http.server.requests_total")
-	inst.dbDurationMs, _ = m.Float64Histogram("db.client.operation.duration_ms", metric.WithUnit("ms"))
+	inst.dbDurationMs, _ = m.Float64Histogram("db.client.operation.duration_ms", metric.WithUnit("ms"), fastBuckets)
 	inst.dbErrorsTotal, _ = m.Int64Counter("db.client.operation.errors_total")
-	inst.rpcServerDurationMs, _ = m.Float64Histogram("rpc.server.duration_ms", metric.WithUnit("ms"))
+	inst.rpcServerDurationMs, _ = m.Float64Histogram("rpc.server.duration_ms", metric.WithUnit("ms"), fastBuckets)
 	inst.rpcServerRequestsTotal, _ = m.Int64Counter("rpc.server.requests_total")
-	inst.rpcClientDurationMs, _ = m.Float64Histogram("rpc.client.duration_ms", metric.WithUnit("ms"))
+	inst.rpcClientDurationMs, _ = m.Float64Histogram("rpc.client.duration_ms", metric.WithUnit("ms"), fastBuckets)
 	inst.rpcClientRequestsTotal, _ = m.Int64Counter("rpc.client.requests_total")
 
 	inst.syncEventsTotal, _ = m.Int64Counter("nembus.sync.events_total")
-	inst.syncDurationMs, _ = m.Float64Histogram("nembus.sync.duration_ms", metric.WithUnit("ms"))
+	inst.syncDurationMs, _ = m.Float64Histogram("nembus.sync.duration_ms", metric.WithUnit("ms"), batchBuckets)
 
 	inst.posOutboxPending, _ = m.Int64Gauge("nembus.pos.outbox.pending_rows")
 	inst.posOutboxQuarantined, _ = m.Int64Gauge("nembus.pos.outbox.quarantined_rows")
 	inst.posSyncLagSeconds, _ = m.Float64Gauge("nembus.pos.sync.lag_seconds", metric.WithUnit("s"))
 
 	inst.zatcaSubmissionsTotal, _ = m.Int64Counter("nembus.zatca.submissions_total")
-	inst.zatcaDurationMs, _ = m.Float64Histogram("nembus.zatca.submission.duration_ms", metric.WithUnit("ms"))
+	inst.zatcaDurationMs, _ = m.Float64Histogram("nembus.zatca.submission.duration_ms", metric.WithUnit("ms"), batchBuckets)
 
 	inst.sapETLRowsTotal, _ = m.Int64Counter("nembus.sap.etl.rows_total")
 	inst.sapETLBatchesTotal, _ = m.Int64Counter("nembus.sap.etl.batches_total")
-	inst.sapETLDurationMs, _ = m.Float64Histogram("nembus.sap.etl.batch.duration_ms", metric.WithUnit("ms"))
+	inst.sapETLDurationMs, _ = m.Float64Histogram("nembus.sap.etl.batch.duration_ms", metric.WithUnit("ms"), batchBuckets)
 
 	inst.biometricCapturesTotal, _ = m.Int64Counter("nembus.biometric.captures_total")
-	inst.biometricDurationMs, _ = m.Float64Histogram("nembus.biometric.capture.duration_ms", metric.WithUnit("ms"))
+	inst.biometricDurationMs, _ = m.Float64Histogram("nembus.biometric.capture.duration_ms", metric.WithUnit("ms"), batchBuckets)
 	inst.biometricDevicesConnected, _ = m.Int64Gauge("nembus.biometric.devices_connected")
 
 	inst.wsClientsActive, _ = m.Int64Gauge("nembus.websocket.clients_active")
 	inst.notificationsTotal, _ = m.Int64Counter("nembus.notifications.dispatched_total")
 
 	inst.mobileCloneTotal, _ = m.Int64Counter("nembus.mobile.clone_total")
-	inst.mobileCloneDurationMs, _ = m.Float64Histogram("nembus.mobile.clone.duration_ms", metric.WithUnit("ms"))
+	inst.mobileCloneDurationMs, _ = m.Float64Histogram("nembus.mobile.clone.duration_ms", metric.WithUnit("ms"), batchBuckets)
 	inst.mobilePrintTotal, _ = m.Int64Counter("nembus.mobile.print_total")
-	inst.mobilePrintDurationMs, _ = m.Float64Histogram("nembus.mobile.print.duration_ms", metric.WithUnit("ms"))
-	inst.mobilePGliteInitMs, _ = m.Float64Histogram("nembus.mobile.pglite.init.duration_ms", metric.WithUnit("ms"))
+	inst.mobilePrintDurationMs, _ = m.Float64Histogram("nembus.mobile.print.duration_ms", metric.WithUnit("ms"), fastBuckets)
+	inst.mobilePGliteInitMs, _ = m.Float64Histogram("nembus.mobile.pglite.init.duration_ms", metric.WithUnit("ms"), batchBuckets)
 	inst.mobileAnalyticsEventsTotal, _ = m.Int64Counter("nembus.mobile.analytics.events_total")
 	inst.mobileUIErrorsTotal, _ = m.Int64Counter("nembus.mobile.ui.errors_total")
 	inst.mobileCheckoutsTotal, _ = m.Int64Counter("nembus.mobile.checkouts_total")
@@ -104,21 +114,28 @@ func getInstruments() *metricInstruments {
 }
 
 // RecordHTTPRequest records server HTTP request count and duration.
+// Duration omits status-code labels (kept on the cheaper request counter) so
+// every distinct HTTP status does not multiply histogram bucket series.
 func RecordHTTPRequest(ctx context.Context, serviceName, method, route, tenantSlug string, statusCode int, durationMs float64) {
 	inst := getInstruments()
-	attrs := metric.WithAttributes(
-		attribute.String("http.service", serviceName),
-		attribute.String("http.request.method", method),
-		attribute.String("http.route", route),
-		attribute.Int("http.response.status_code", statusCode),
-		attribute.Int("status_class", statusCode/100*100),
-		attribute.String("nembus.tenant.slug", tenantSlug),
-	)
 	if inst.httpDurationMs != nil {
-		inst.httpDurationMs.Record(ctx, durationMs, attrs)
+		durationAttrs := metric.WithAttributes(
+			attribute.String("http.request.method", method),
+			attribute.String("http.route", route),
+			attribute.String("nembus.tenant.slug", tenantSlug),
+		)
+		inst.httpDurationMs.Record(ctx, durationMs, durationAttrs)
 	}
 	if inst.httpRequestsTotal != nil {
-		inst.httpRequestsTotal.Add(ctx, 1, attrs)
+		countAttrs := metric.WithAttributes(
+			attribute.String("http.service", serviceName),
+			attribute.String("http.request.method", method),
+			attribute.String("http.route", route),
+			attribute.Int("http.response.status_code", statusCode),
+			attribute.Int("status_class", statusCode/100*100),
+			attribute.String("nembus.tenant.slug", tenantSlug),
+		)
+		inst.httpRequestsTotal.Add(ctx, 1, countAttrs)
 	}
 }
 

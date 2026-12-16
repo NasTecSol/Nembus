@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +15,7 @@ import { SelectedModifier, RestaurantCartItem, SelectedComboComponent } from '..
 import { CashierSessionService } from '../../../../../core/services/cashier-session.service';
 import { HeaderService } from '../../../../../core/services/header.service';
 import { RestaurantOrderState } from '../../../../../core/store/restaurant/restaurant-order.state';
+import { CurrencyService } from '../../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-restaurant-menu',
@@ -23,6 +24,7 @@ import { RestaurantOrderState } from '../../../../../core/store/restaurant/resta
   templateUrl: './restaurant-menu.component.html'
 })
 export class RestaurantMenuComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public categories: MenuCategory[] = [];
   public selectedCategory: number = 0; // 0 = All
   public menuItems: MenuItem[] = [];
@@ -346,8 +348,6 @@ export class RestaurantMenuComponent implements OnInit, OnDestroy {
 
   formatAmount(amount: number | string | null | undefined): string {
     const num = Number(amount) || 0;
-    const isAr = this.translate.currentLang === 'ar';
-    const currency = isAr ? 'ر.س' : 'SAR';
-    return `${num.toFixed(2)} ${currency}`;
+    return `${num.toFixed(2)} ${this.currencyService.code}`;
   }
 }

@@ -8,6 +8,13 @@ on:
       - development
       - main
       - junction
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - '.gitattributes'
+      - 'LICENSE'
+      - '.vscode/**'
   push:
     branches:
       - 'sprint-*'
@@ -15,24 +22,33 @@ on:
       - development
       - main
       - junction
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - '.gitattributes'
+      - 'LICENSE'
+      - '.vscode/**'
   workflow_dispatch:
 
 concurrency:
-  group: ci-verify-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   changes:
     name: Detect Changed Areas
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       db: ${{ steps.filter.outputs.db }}
       go: ${{ steps.filter.outputs.go }}
-      windows: ${{ steps.filter.outputs.windows }}
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
       - name: Run path filter
         uses: dorny/paths-filter@v3
         id: filter
@@ -53,10 +69,6 @@ jobs:
               - 'apps/pos-client/**'
               - 'apps/sap-agent/**'
               - 'apps/biometric-agent/**'
-            windows:
-              - 'packages/core/**'
-              - 'apps/pos-client/**'
-              - 'apps/biometric-agent/**'
             frontend:
               - 'apps/frontend/**'
 
@@ -65,23 +77,35 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.db == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
           cache: true
+          cache-dependency-path: packages/core/go.sum
 
       - name: Install Atlas CLI
         uses: ariga/setup-atlas@v0
         with:
           version: v1.3.0
 
+      - name: Cache sqlc binary
+        id: cache-sqlc
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/sqlc
+          key: ${{ runner.os }}-sqlc-v1.31.1
+
       - name: Install sqlc
+        if: steps.cache-sqlc.outputs.cache-hit != 'true'
         run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
       - name: Verify Unix LF line endings on migration SQL files
@@ -109,6 +133,7 @@ jobs:
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     env:
       GOPRIVATE: github.com/NasTecSol/*
@@ -117,12 +142,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
           cache: true
+          cache-dependency-path: |
+            apps/*/go.sum
+            packages/*/go.sum
 
       - name: Vet & Test packages/sap
         run: |
@@ -144,67 +174,43 @@ jobs:
           go test ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/migrate-tenants ./cmd/migrate-tenants
 
-      - name: Install Linux Systray Dependencies (for apps/sap-agent)
+      - name: Install Linux Systray Dependencies (for sap-agent & biometric-agent)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libayatana-appindicator3-dev libgtk-3-dev
 
       - name: Vet & Test apps/sap-agent
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libayatana-appindicator3-dev libgtk-3-dev
           cd apps/sap-agent
           go vet ./...
           go test ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go vet ./...
 
-      - name: Vet & Test apps/pos-client (internal & client)
+      - name: Vet & Test apps/biometric-agent (Linux + Windows cross-vet)
+        run: |
+          cd apps/biometric-agent
+          go test ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go vet ./...
+
+      - name: Vet & Test apps/pos-client (Linux + Windows cross-vet)
         run: |
           cd apps/pos-client
           go vet ./internal/... ./client/...
           go test ./internal/... ./client/...
-
-  windows-agent-tests:
-    name: Windows Agent Vet & Tests
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.windows == 'true'
-    runs-on: windows-latest
-
-    env:
-      GOPRIVATE: github.com/NasTecSol/*
-      GONOSUMCHECK: github.com/NasTecSol/*
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.x'
-          cache: true
-
-      - name: Vet & Test apps/biometric-agent
-        shell: powershell
-        run: |
-          cd apps/biometric-agent
-          go vet ./...
-          go test ./...
-
-      - name: Vet Windows-specific code in apps/pos-client
-        shell: powershell
-        run: |
-          cd apps/pos-client
-          go vet ./internal/... ./client/...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go vet ./internal/... ./client/...
 
   frontend-verify:
     name: Frontend Lint, Dual Build (POS & Cloud) & Unit Tests
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

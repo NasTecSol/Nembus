@@ -36,6 +36,10 @@ func TestDesktopRouterExposesCorePOSAndSwaggerRoutes(t *testing.T) {
 		"POST /api/cashier-sessions",
 		"POST /api/carts/:id/checkout",
 		"GET /api/orders",
+		"GET /api/stores/:id/price-lists",
+		"PUT /api/stores/:id/price-lists",
+		"GET /api/stores/:id/price-list-default",
+		"PUT /api/stores/:id/price-list-default",
 	}
 	for _, sig := range required {
 		if !routes[sig] {

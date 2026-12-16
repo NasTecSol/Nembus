@@ -629,7 +629,8 @@ func isSupportedPushEntity(entityType string) bool {
 		"customers",
 		"sales_returns", "sales_return_lines", "stock_movements",
 		"carts", "sales_orders_v2", "sales_order_lines_v2", "draft_cart_templates", "restaurant_orders", "restaurant_order_items",
-		"kiosk_sessions", "stock_counts", "stock_count_lines", "waste_logs", "user_biometric_templates":
+		"kiosk_sessions", "stock_counts", "stock_count_lines", "waste_logs", "user_biometric_templates",
+		"kitchen_stations", "kitchen_station_menu_items", "kitchen_station_tasks", "kitchen_station_task_events", "kitchen_print_jobs":
 		return true
 	default:
 		return false
@@ -826,6 +827,8 @@ func (s *SyncServer) upsertEntityJSONWithAuthDB(ctx context.Context, db reposito
 		"draft_cart_templates": true, "restaurant_orders": true, "restaurant_order_items": true,
 		"kiosk_sessions": true, "stock_counts": true, "stock_count_lines": true, "waste_logs": true,
 		"notification_events": true, "user_biometric_templates": true,
+		"kitchen_stations": true, "kitchen_station_menu_items": true, "kitchen_station_tasks": true,
+		"kitchen_station_task_events": true, "kitchen_print_jobs": true,
 	}
 	if !validTables[entityType] {
 		return fmt.Errorf("unsupported entity type for upsert: %s", entityType)
@@ -916,6 +919,8 @@ func entityConflictOwnershipWhere(entityType string) string {
 		return " WHERE restaurant_orders.store_id = EXCLUDED.store_id AND (restaurant_orders.pos_terminal_id IS NULL OR restaurant_orders.pos_terminal_id = EXCLUDED.pos_terminal_id)"
 	case "restaurant_order_items":
 		return " WHERE restaurant_order_items.order_id = EXCLUDED.order_id"
+	case "kitchen_station_tasks":
+		return " WHERE kitchen_station_tasks.store_id = EXCLUDED.store_id AND kitchen_station_tasks.version < EXCLUDED.version"
 	case "kiosk_sessions":
 		return " WHERE kiosk_sessions.store_id = EXCLUDED.store_id AND kiosk_sessions.pos_terminal_id = EXCLUDED.pos_terminal_id"
 	case "stock_counts":
@@ -943,6 +948,10 @@ func validateEntityOwnership(ctx context.Context, db repository.DBTX, entityType
 	returnID := jsonEntityIDString(raw["return_id"])
 	orderID := jsonEntityIDString(raw["order_id"])
 	stockCountID := jsonEntityIDString(raw["stock_count_id"])
+	stationID := jsonEntityIDString(raw["station_id"])
+	menuItemID := jsonEntityIDString(raw["menu_item_id"])
+	orderItemID := jsonEntityIDString(raw["order_item_id"])
+	taskID := jsonEntityIDString(raw["task_id"])
 
 	switch entityType {
 	case "cashier_sessions", "pos_transactions", "restaurant_orders", "kiosk_sessions":
@@ -953,7 +962,8 @@ func validateEntityOwnership(ctx context.Context, db repository.DBTX, entityType
 	}
 
 	switch entityType {
-	case "pos_transactions", "restaurant_orders", "kiosk_sessions", "sales_returns", "stock_counts", "waste_logs":
+	case "pos_transactions", "restaurant_orders", "kiosk_sessions", "sales_returns", "stock_counts", "waste_logs",
+		"kitchen_stations", "kitchen_station_menu_items", "kitchen_station_tasks", "kitchen_station_task_events", "kitchen_print_jobs":
 		if authorizedStoreID > 0 && payloadStoreID > 0 && payloadStoreID != authorizedStoreID {
 			return fmt.Errorf("ownership violation on %s: payload store_id %d does not match authorized store %d",
 				entityType, payloadStoreID, authorizedStoreID)
@@ -1018,6 +1028,46 @@ func validateEntityOwnership(ctx context.Context, db repository.DBTX, entityType
 				}
 			}
 		}
+	case "kitchen_station_menu_items":
+		if err := ensureKitchenReferenceStore(ctx, db, "kitchen_stations", stationID, authorizedStoreID, entityType); err != nil {
+			return err
+		}
+		if authorizedStoreID > 0 && menuItemID != "" {
+			var parentStoreID int32
+			if err := db.QueryRow(ctx, `SELECT store_id FROM menu_items WHERE id::text=$1`, menuItemID).Scan(&parentStoreID); err != nil || parentStoreID != authorizedStoreID {
+				return fmt.Errorf("ownership violation on %s: menu item %s is missing or belongs to another store", entityType, menuItemID)
+			}
+		}
+	case "kitchen_station_tasks":
+		if err := ensureKitchenReferenceStore(ctx, db, "kitchen_stations", stationID, authorizedStoreID, entityType); err != nil {
+			return err
+		}
+		if orderID != "" {
+			var parentStoreID int32
+			if err := db.QueryRow(ctx, `SELECT store_id FROM restaurant_orders WHERE id::text=$1`, orderID).Scan(&parentStoreID); err != nil || parentStoreID != authorizedStoreID {
+				return fmt.Errorf("ownership violation on %s: order %s is missing or belongs to another store", entityType, orderID)
+			}
+		}
+		if orderItemID != "" {
+			var parentStoreID int32
+			if err := db.QueryRow(ctx, `SELECT o.store_id FROM restaurant_order_items i JOIN restaurant_orders o ON o.id=i.order_id WHERE i.id::text=$1 AND i.order_id::text=$2`, orderItemID, orderID).Scan(&parentStoreID); err != nil || parentStoreID != authorizedStoreID {
+				return fmt.Errorf("ownership violation on %s: order item %s is missing or belongs to another store", entityType, orderItemID)
+			}
+		}
+	case "kitchen_station_task_events", "kitchen_print_jobs":
+		if err := ensureKitchenReferenceStore(ctx, db, "kitchen_station_tasks", taskID, authorizedStoreID, entityType); err != nil {
+			return err
+		}
+		if entityType == "kitchen_print_jobs" && stationID != "" {
+			var parentStoreID int32
+			if err := db.QueryRow(ctx, `SELECT store_id FROM kitchen_stations WHERE id::text=$1`, stationID).Scan(&parentStoreID); err != nil || parentStoreID != authorizedStoreID {
+				return fmt.Errorf("ownership violation on %s: station %s is missing or belongs to another store", entityType, stationID)
+			}
+			var matchingTask bool
+			if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kitchen_station_tasks WHERE id::text=$1 AND station_id::text=$2)`, taskID, stationID).Scan(&matchingTask); err != nil || !matchingTask {
+				return fmt.Errorf("ownership violation on %s: referenced task does not belong to station %s", entityType, stationID)
+			}
+		}
 	case "stock_count_lines":
 		if stockCountID != "" {
 			var parentStoreID int32
@@ -1028,6 +1078,18 @@ func validateEntityOwnership(ctx context.Context, db repository.DBTX, entityType
 					stockCountID, parentStoreID, authorizedStoreID)
 			}
 		}
+	}
+	return nil
+}
+
+func ensureKitchenReferenceStore(ctx context.Context, db repository.DBTX, table, id string, storeID int32, entity string) error {
+	if id == "" || storeID <= 0 {
+		return nil
+	}
+	var parentStoreID int32
+	query := fmt.Sprintf("SELECT store_id FROM %s WHERE id::text=$1", table)
+	if err := db.QueryRow(ctx, query, id).Scan(&parentStoreID); err != nil || parentStoreID != storeID {
+		return fmt.Errorf("ownership violation on %s: referenced %s row %s is missing or belongs to another store", entity, table, id)
 	}
 	return nil
 }

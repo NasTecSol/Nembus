@@ -15,7 +15,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"google.golang.org/grpc/codes"
@@ -274,5 +277,85 @@ func TestResolveOTLPURLsGrafanaCloud(t *testing.T) {
 	}
 	if tr3 != "http://127.0.0.1:4318/v1/traces" {
 		t.Fatalf("unexpected local trace URL: %s", tr3)
+	}
+}
+
+func TestHistogramCardinalityReduction(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	prevMP := otel.GetMeterProvider()
+	otel.SetMeterProvider(mp)
+	refreshInstruments()
+	defer func() {
+		otel.SetMeterProvider(prevMP)
+		refreshInstruments()
+		_ = mp.Shutdown(context.Background())
+	}()
+
+	ctx := context.Background()
+	RecordHTTPRequest(ctx, "nembus-cloud-server", "GET", "/api/products", "acme", 200, 42)
+	RecordHTTPRequest(ctx, "nembus-cloud-server", "GET", "/api/products", "acme", 404, 15)
+
+	pgxTracer := NewPGXTracer("tenant:acme")
+	qCtx1 := pgxTracer.TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{SQL: "SELECT 1"})
+	pgxTracer.TraceQueryEnd(qCtx1, nil, pgx.TraceQueryEndData{})
+	qCtx2 := pgxTracer.TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{SQL: "INSERT INTO t VALUES (1)"})
+	pgxTracer.TraceQueryEnd(qCtx2, nil, pgx.TraceQueryEndData{Err: errors.New("boom")})
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(ctx, &rm); err != nil {
+		t.Fatalf("collect metrics: %v", err)
+	}
+
+	found := map[string]metricdata.Metrics{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			found[m.Name] = m
+		}
+	}
+
+	// HTTP duration histogram: 6 explicit bounds (7 buckets), coalesced across status codes (1 data point).
+	httpHist, ok := found["http.server.request.duration_ms"].Data.(metricdata.Histogram[float64])
+	if !ok {
+		t.Fatalf("expected float64 histogram for http.server.request.duration_ms")
+	}
+	if len(httpHist.DataPoints) != 1 {
+		t.Fatalf("expected 1 coalesced HTTP duration data point across status codes, got %d", len(httpHist.DataPoints))
+	}
+	if gotBounds := len(httpHist.DataPoints[0].Bounds); gotBounds != len(fastLatencyBucketsMs) {
+		t.Fatalf("expected %d explicit HTTP histogram bounds, got %d", len(fastLatencyBucketsMs), gotBounds)
+	}
+	if _, hasStatus := httpHist.DataPoints[0].Attributes.Value(attribute.Key("http.response.status_code")); hasStatus {
+		t.Fatalf("did not expect http.response.status_code on HTTP duration histogram")
+	}
+
+	// HTTP counter still retains status codes (2 distinct data points).
+	httpCount, ok := found["http.server.requests_total"].Data.(metricdata.Sum[int64])
+	if !ok || len(httpCount.DataPoints) != 2 {
+		t.Fatalf("expected 2 HTTP request counter data points (200 & 404), got %d", len(httpCount.DataPoints))
+	}
+
+	// DB duration histogram: 6 explicit bounds, coalesced across SQL operations (1 data point).
+	dbHist, ok := found["db.client.operation.duration_ms"].Data.(metricdata.Histogram[float64])
+	if !ok {
+		t.Fatalf("expected float64 histogram for db.client.operation.duration_ms")
+	}
+	if len(dbHist.DataPoints) != 1 {
+		t.Fatalf("expected 1 coalesced DB duration data point across SQL verbs, got %d", len(dbHist.DataPoints))
+	}
+	if gotBounds := len(dbHist.DataPoints[0].Bounds); gotBounds != len(fastLatencyBucketsMs) {
+		t.Fatalf("expected %d explicit DB histogram bounds, got %d", len(fastLatencyBucketsMs), gotBounds)
+	}
+	if _, hasOp := dbHist.DataPoints[0].Attributes.Value(attribute.Key("db.operation.name")); hasOp {
+		t.Fatalf("did not expect db.operation.name on DB duration histogram")
+	}
+
+	// DB error counter still retains db.operation.name.
+	dbErr, ok := found["db.client.operation.errors_total"].Data.(metricdata.Sum[int64])
+	if !ok || len(dbErr.DataPoints) != 1 {
+		t.Fatalf("expected 1 DB error counter data point, got %d", len(dbErr.DataPoints))
+	}
+	if val, ok := dbErr.DataPoints[0].Attributes.Value(attribute.Key("db.operation.name")); !ok || val.AsString() != "INSERT" {
+		t.Fatalf("expected db.operation.name=INSERT on db.client.operation.errors_total, got %v", val)
 	}
 }

@@ -80,6 +80,21 @@ ALTER TABLE stores
 
 CREATE INDEX idx_stores_default_price_list_id ON stores(default_price_list_id);
 
+CREATE TABLE store_price_lists (
+    id SERIAL PRIMARY KEY,
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    price_list_id INTEGER NOT NULL REFERENCES price_lists(id) ON DELETE CASCADE,
+    is_default BOOLEAN NOT NULL DEFAULT false,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (store_id, price_list_id)
+);
+
+CREATE INDEX idx_store_price_lists_store_id ON store_price_lists(store_id);
+CREATE INDEX idx_store_price_lists_price_list_id ON store_price_lists(price_list_id);
+CREATE UNIQUE INDEX idx_store_price_lists_store_default ON store_price_lists(store_id) WHERE is_default = true;
+
 CREATE TABLE tax_categories (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
