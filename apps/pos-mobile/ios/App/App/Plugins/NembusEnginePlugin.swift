@@ -17,9 +17,9 @@ public class NembusEnginePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "removeSecureItem", returnType: CAPPluginReturnPromise)
     ]
 
-    private static let keychainService = "com.nembus.pos.secure"
-    private let stateQueue = DispatchQueue(label: "com.nembus.pos.engine.state")
-    private let keychainQueue = DispatchQueue(label: "com.nembus.pos.engine.keychain")
+    private static let keychainService = "com.nastecsol.nembus.secure"
+    private let stateQueue = DispatchQueue(label: "com.nastecsol.nembus.engine.state")
+    private let keychainQueue = DispatchQueue(label: "com.nastecsol.nembus.engine.keychain")
 
     private var isRunning: Bool = false
     private var currentPort: Int = 0
