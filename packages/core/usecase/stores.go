@@ -3,11 +3,13 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -461,4 +463,130 @@ func (uc *StoreUseCase) GetActiveSession(ctx context.Context, storeID string) *r
 	}
 
 	return utils.NewResponse(utils.CodeOK, "active sessions fetched successfully", sessions)
+}
+
+// --------------------------------------------------
+// Store Price Lists
+// --------------------------------------------------
+
+func parsePositiveStoreID(raw string) (int32, *repository.Response) {
+	id, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || id <= 0 {
+		return 0, utils.NewResponse(utils.CodeBadReq, "valid store_id is required", nil)
+	}
+	return int32(id), nil
+}
+
+// GetStorePriceLists returns all price lists assigned to a store.
+func (uc *StoreUseCase) GetStorePriceLists(ctx context.Context, storeID string) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	id, errResp := parsePositiveStoreID(storeID)
+	if errResp != nil {
+		return errResp
+	}
+
+	exists, err := uc.repo.StoreExists(ctx, id)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	if !exists {
+		return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+	}
+
+	items, err := uc.repo.ListStorePriceLists(ctx, id)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	return utils.NewResponse(utils.CodeOK, "store price lists fetched successfully", items)
+}
+
+// GetStoreDefaultPriceList resolves the effective default price list for a store.
+func (uc *StoreUseCase) GetStoreDefaultPriceList(ctx context.Context, storeID string) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	id, errResp := parsePositiveStoreID(storeID)
+	if errResp != nil {
+		return errResp
+	}
+
+	exists, err := uc.repo.StoreExists(ctx, id)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	if !exists {
+		return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+	}
+
+	res, err := uc.repo.ResolveStoreDefaultPriceList(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.NewResponse(utils.CodeNotFound, "default price list not found", nil)
+		}
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	return utils.NewResponse(utils.CodeOK, "store default price list resolved successfully", res)
+}
+
+// ReplaceStorePriceLists assigns/replaces the store's price lists.
+func (uc *StoreUseCase) ReplaceStorePriceLists(ctx context.Context, storeID string, priceListIDs []int32, defaultPriceListID *int32) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	id, errResp := parsePositiveStoreID(storeID)
+	if errResp != nil {
+		return errResp
+	}
+	for _, plID := range priceListIDs {
+		if plID <= 0 {
+			return utils.NewResponse(utils.CodeBadReq, "price_list_ids must contain positive IDs", nil)
+		}
+	}
+	if defaultPriceListID != nil && *defaultPriceListID <= 0 {
+		return utils.NewResponse(utils.CodeBadReq, "default_price_list_id must be a positive ID", nil)
+	}
+
+	items, err := uc.repo.ReplaceStorePriceLists(ctx, id, priceListIDs, defaultPriceListID)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrStoreNotFound):
+			return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+		case errors.Is(err, repository.ErrPriceListNotFound):
+			return utils.NewResponse(utils.CodeBadReq, "one or more price_list_ids do not exist", nil)
+		default:
+			return utils.NewResponse(utils.CodeError, err.Error(), nil)
+		}
+	}
+	return utils.NewResponse(utils.CodeOK, "store price lists updated successfully", items)
+}
+
+// SetStoreDefaultPriceList sets the store's default price list.
+func (uc *StoreUseCase) SetStoreDefaultPriceList(ctx context.Context, storeID string, priceListID int32) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	id, errResp := parsePositiveStoreID(storeID)
+	if errResp != nil {
+		return errResp
+	}
+	if priceListID <= 0 {
+		return utils.NewResponse(utils.CodeBadReq, "price_list_id is required", nil)
+	}
+
+	res, err := uc.repo.SetStoreDefaultPriceList(ctx, id, priceListID)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrStoreNotFound):
+			return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+		case errors.Is(err, repository.ErrPriceListNotFound):
+			return utils.NewResponse(utils.CodeNotFound, "price list not found", nil)
+		case errors.Is(err, repository.ErrPriceListInactive):
+			return utils.NewResponse(utils.CodeBadReq, "price list is inactive", nil)
+		default:
+			return utils.NewResponse(utils.CodeError, err.Error(), nil)
+		}
+	}
+	return utils.NewResponse(utils.CodeOK, "store default price list saved", res)
 }

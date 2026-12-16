@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -164,6 +166,47 @@ func (a *App) GetAppVersion() string {
 		return "v1.0.0"
 	}
 	return a.version
+}
+
+// GetLocalDisplayBaseURL returns the HTTP origin where the embedded frontend is
+// served for customer and station displays outside the Wails WebView.
+func (a *App) GetLocalDisplayBaseURL() string {
+	port := "8080"
+	if a.cfg != nil && strings.TrimSpace(a.cfg.Port) != "" {
+		port = strings.TrimSpace(a.cfg.Port)
+	}
+	return "http://localhost:" + port
+}
+
+// GetDisplayLANBaseURL returns this cashier's private LAN address so a paired
+// kitchen display can load the packaged frontend from another device.
+func (a *App) GetDisplayLANBaseURL() string {
+	port := "8080"
+	if a.cfg != nil && strings.TrimSpace(a.cfg.Port) != "" {
+		port = strings.TrimSpace(a.cfg.Port)
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err == nil {
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipNet.IP.To4()
+			if ip != nil && !ip.IsLoopback() && ip.IsPrivate() {
+				return fmt.Sprintf("http://%s:%s", ip.String(), port)
+			}
+		}
+	}
+	return "http://localhost:" + port
+}
+
+// OpenExternalDisplayWindow opens a display page in a dedicated browser app window.
+func (a *App) OpenExternalDisplayWindow(url string, left, top, width, height int) error {
+	if strings.TrimSpace(url) == "" {
+		return fmt.Errorf("display URL is required")
+	}
+	return openExternalDisplayWindow(url, left, top, width, height)
 }
 
 // CheckForUpdates queries GitHub releases to detect newer versions.
@@ -908,6 +951,30 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 		ExtraMiddleware:     extraMiddleware,
 	})
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	frontendAssets, err := fs.Sub(assets, "frontend/dist")
+	if err == nil {
+		files := http.FS(frontendAssets)
+		fileServer := http.FileServer(files)
+		r.NoRoute(func(c *gin.Context) {
+			path := strings.TrimPrefix(c.Request.URL.Path, "/")
+			if strings.HasPrefix(path, "api/") || strings.HasPrefix(path, "swagger/") {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
+			if path == "" {
+				path = "index.html"
+			}
+			if _, statErr := fs.Stat(frontendAssets, path); statErr != nil {
+				if filepath.Ext(path) != "" {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				path = "index.html"
+			}
+			c.Request.URL.Path = "/" + path
+			fileServer.ServeHTTP(c.Writer, c.Request)
+		})
+	}
 	return r
 }
 

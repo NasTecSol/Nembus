@@ -45,6 +45,8 @@ func PullEntityTypes() []string {
 		"recipes",
 		"menu_categories",
 		"menu_items",
+		"kitchen_stations",
+		"kitchen_station_menu_items",
 		"menu_modifier_groups",
 		"combo_bundles",
 		"menu_item_availability_schedules",
@@ -58,6 +60,7 @@ func PullEntityTypes() []string {
 		"organizations",
 		"printing_templates",
 		"store_receipt_settings",
+		"store_price_lists",
 	}
 }
 
@@ -91,6 +94,7 @@ func LeafDeleteEntityTypes() []string {
 		"product_barcodes",
 		"menu_item_availability_schedules",
 		"product_prices",
+		"store_price_lists",
 	}
 }
 
@@ -108,6 +112,20 @@ func IsLeafDeleteEntity(entity string) bool {
 // within a POS correlation batch before streaming to Cloud.
 func PushEntityRank(entity, action string) int {
 	switch entity {
+	case "kitchen_stations":
+		return 15
+	case "kitchen_station_menu_items":
+		return 18
+	case "restaurant_orders":
+		return 30
+	case "restaurant_order_items":
+		return 40
+	case "kitchen_station_tasks":
+		return 45
+	case "kitchen_station_task_events":
+		return 46
+	case "kitchen_print_jobs":
+		return 47
 	case "customers":
 		return 10
 	case "cashier_sessions":
@@ -173,6 +191,11 @@ func IsUUIDEntity(entityType string) bool {
 		"pos_payments",
 		"restaurant_orders",
 		"restaurant_order_items",
+		"kitchen_stations",
+		"kitchen_station_menu_items",
+		"kitchen_station_tasks",
+		"kitchen_station_task_events",
+		"kitchen_print_jobs",
 		"waste_logs",
 		"kiosk_sessions",
 		"sales_returns",
