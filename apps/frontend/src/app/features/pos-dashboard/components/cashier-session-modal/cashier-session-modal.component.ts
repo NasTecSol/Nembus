@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 @Component({
   selector: 'app-cashier-session-modal',
@@ -62,10 +63,10 @@ import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth
           <!-- Opening Balance Input -->
           <div>
             <label for="openingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
-              {{ 'POS.SESSION_MODAL.OPENING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
+              {{ 'POS.SESSION_MODAL.OPENING_BALANCE_LABEL' | translate }} ({{ currencyService.currency() }}) <span class="text-red-500">*</span>
             </label>
             <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">{{ currencyService.currency() }}</span>
               <input
                 id="openingBalance"
                 type="number"
@@ -170,6 +171,7 @@ import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth
   `]
 })
 export class CashierSessionModalComponent implements OnInit {
+  public readonly currencyService = inject(CurrencyService);
   @Input() isVisible: boolean = false;
   @Input() allowCancel: boolean = false; // Set to false to make it required
   @Output() sessionStarted = new EventEmitter<any>();
