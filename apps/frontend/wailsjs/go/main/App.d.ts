@@ -39,6 +39,12 @@ export function GeideaRepeatLast():Promise<geidea.TransactionResult>;
 
 export function GetAppVersion():Promise<string>;
 
+export function GetLocalDisplayBaseURL():Promise<string>;
+
+export function GetDisplayLANBaseURL():Promise<string>;
+
+export function OpenExternalDisplayWindow(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<void>;
+
 export function GetDBStatus():Promise<string>;
 
 export function GetDevToken():Promise<string>;
