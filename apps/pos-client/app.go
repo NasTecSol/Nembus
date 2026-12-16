@@ -315,8 +315,13 @@ func (a *App) StartDatabase(username, password, database string, port uint32) st
 	a.masterPool = pool
 	a.masterRepo = repo
 
-	// Now start the Gin server in background
-	go a.runBackend(pool)
+	// Now start the Gin server in background and confirm the port bound cleanly
+	// before reporting success or launching the gRPC sync worker.
+	bindErrCh := make(chan error, 1)
+	go a.runBackend(pool, bindErrCh)
+	if err := <-bindErrCh; err != nil {
+		return fmt.Sprintf("Error starting backend server: %v", err)
+	}
 
 	// Resume sync if needed
 	a.InitializeSync()
@@ -978,9 +983,12 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 	return r
 }
 
-func (a *App) runBackend(masterPool *pgxpool.Pool) {
+func (a *App) runBackend(masterPool *pgxpool.Pool, bindErrCh chan<- error) {
 	if !a.backendRunning.CompareAndSwap(false, true) {
 		log.Printf("Gin HTTP server already running on port %s, skipping duplicate start", a.cfg.Port)
+		if bindErrCh != nil {
+			bindErrCh <- nil
+		}
 		return
 	}
 	defer a.backendRunning.Store(false)
@@ -997,8 +1005,20 @@ func (a *App) runBackend(masterPool *pgxpool.Pool) {
 	r := buildDesktopRouter(a.tenantManager, a.masterRepo, a.cfg, storeGuard)
 	r.Static("/images", "./images")
 
+	ln, err := net.Listen("tcp", ":"+a.cfg.Port)
+	if err != nil {
+		log.Printf("failed to bind server on port %s: %v", a.cfg.Port, err)
+		if bindErrCh != nil {
+			bindErrCh <- err
+		}
+		return
+	}
+	if bindErrCh != nil {
+		bindErrCh <- nil
+	}
+
 	log.Printf("Starting Gin HTTP server on port %s (Swagger: http://localhost:%s/swagger/index.html)", a.cfg.Port, a.cfg.Port)
-	if err := r.Run(":" + a.cfg.Port); err != nil {
+	if err := r.RunListener(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Printf("failed to run server: %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/NasTecSol/nembus-client/utils"
@@ -136,7 +137,7 @@ func (uc *PrintUseCase) PrintReceipt(tx context.Context, input PrintReceiptInput
 
 	// 4. Send to printer
 	if err := printing.Print(input.Printer, receiptBytes); err != nil {
-		return utils.NewResponse(utils.CodeError, "print failed: "+err.Error(), nil)
+		return utils.NewResponse(http.StatusServiceUnavailable, "print failed: "+err.Error(), nil)
 	}
 
 	message := "receipt printed successfully"

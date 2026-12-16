@@ -50,6 +50,12 @@ func TestOTelGinMiddlewareQuietRoutesAndErrors(t *testing.T) {
 	r.GET("/api/orders", func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
+	r.POST("/api/customers", func(c *gin.Context) {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "duplicate customer phone"})
+	})
+	r.GET("/api/orders/unposted-sap", func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
 
 	// 1. Quiet route returning 200 OK should NOT emit an INFO log
 	w := httptest.NewRecorder()
@@ -90,5 +96,29 @@ func TestOTelGinMiddlewareQuietRoutesAndErrors(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/orders", nil))
 	if len(capHandler.records) != 3 || capHandler.records[2].Level != slog.LevelInfo {
 		t.Fatalf("expected INFO log for 200 /api/orders, got %+v", capHandler.records)
+	}
+
+	// 5. 500 JSON response without c.Error still captures message into error attribute
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/customers", nil))
+	if len(capHandler.records) != 4 || capHandler.records[3].Level != slog.LevelError {
+		t.Fatalf("expected ERROR log for 500 /api/customers, got %+v", capHandler.records)
+	}
+	var gotBodyErr string
+	capHandler.records[3].Attrs(func(a slog.Attr) bool {
+		if a.Key == "error" {
+			gotBodyErr = a.Value.String()
+		}
+		return true
+	})
+	if gotBodyErr != "duplicate customer phone" {
+		t.Fatalf("expected captured error 'duplicate customer phone', got %q", gotBodyErr)
+	}
+
+	// 6. Quiet SAP polling route returning 200 OK should NOT emit an INFO log
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/orders/unposted-sap", nil))
+	if len(capHandler.records) != 4 {
+		t.Fatalf("expected 0 additional log records for 200 /api/orders/unposted-sap, got %d", len(capHandler.records))
 	}
 }

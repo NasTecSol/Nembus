@@ -177,6 +177,9 @@ func (r *PGResolver) LookupProductByBarcode(ctx context.Context, tenantSlug stri
 
 	// Prefer direct SQL lookup so it works reliably across all tenant DBs even if
 	// fn_pos_get_product_by_barcode has an older PL/pgSQL definition.
+	// Respect store_price_lists (store default → store assigned) when storeID > 0,
+	// falling back to global retail/default price lists if no store price list matches
+	// or if store_price_lists has not been migrated yet.
 	var (
 		name         string
 		sku          string
@@ -200,15 +203,48 @@ func (r *PGResolver) LookupProductByBarcode(ctx context.Context, tenantSlug stri
 		LEFT JOIN price_lists pl
 			ON pl.id = pp.price_list_id
 			AND pl.is_active = true
+		LEFT JOIN store_price_lists spl
+			ON spl.price_list_id = pl.id
+			AND spl.store_id = $2
+			AND spl.is_active = true
 		WHERE pb.barcode = $1
 		ORDER BY
 			(pp.product_variant_id IS NOT DISTINCT FROM pb.product_variant_id) DESC,
+			COALESCE(spl.is_default, false) DESC,
+			(spl.id IS NOT NULL) DESC,
 			(pl.price_list_type = 'retail') DESC,
 			COALESCE(pl.is_default, false) DESC,
 			COALESCE(pp.min_quantity, 1) ASC,
 			pp.id ASC
 		LIMIT 1
-	`, barcode).Scan(&name, &sku, &matchedCode, &priceNum, &currencyCode)
+	`, barcode, storeID).Scan(&name, &sku, &matchedCode, &priceNum, &currencyCode)
+	if err != nil && strings.Contains(err.Error(), "store_price_lists") {
+		err = pool.QueryRow(ctx, `
+			SELECT
+				COALESCE(p.name, ''),
+				COALESCE(p.sku, ''),
+				COALESCE(pb.barcode, $1),
+				COALESCE(pp.price, 0),
+				COALESCE(pl.currency_code, '')
+			FROM product_barcodes pb
+			JOIN products p ON p.id = pb.product_id AND p.is_active = true
+			LEFT JOIN product_prices pp
+				ON pp.product_id = p.id
+				AND pp.is_active = true
+				AND (pb.product_variant_id IS NULL OR pp.product_variant_id IS NULL OR pp.product_variant_id = pb.product_variant_id)
+			LEFT JOIN price_lists pl
+				ON pl.id = pp.price_list_id
+				AND pl.is_active = true
+			WHERE pb.barcode = $1
+			ORDER BY
+				(pp.product_variant_id IS NOT DISTINCT FROM pb.product_variant_id) DESC,
+				(pl.price_list_type = 'retail') DESC,
+				COALESCE(pl.is_default, false) DESC,
+				COALESCE(pp.min_quantity, 1) ASC,
+				pp.id ASC
+			LIMIT 1
+		`, barcode).Scan(&name, &sku, &matchedCode, &priceNum, &currencyCode)
+	}
 	if err == nil {
 		return &PriceCheckProduct{
 			Found:    true,

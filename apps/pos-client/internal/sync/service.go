@@ -169,6 +169,7 @@ type SyncService struct {
 	lastAppliedSeq       atomic.Int64
 	orderSubmitter       OrderSubmitter
 	syncMu               sync.Mutex
+	syncPending          atomic.Bool
 	connMu               sync.Mutex
 	conn                 *grpc.ClientConn
 	sessionPullAckCh     chan int64
@@ -506,11 +507,18 @@ func (s *SyncService) SyncNow() {
 func (s *SyncService) performSync() {
 	// Startup, the timer and SyncNow can overlap. Only one worker may drain
 	// the queue, otherwise the same failure consumes several retries at once.
+	// Coalesce overlapping triggers into a single follow-up pass instead of
+	// dropping them or spamming overlap logs.
 	if !s.syncMu.TryLock() {
-		log.Printf("[gRPC SYNC] Previous cycle is still running for tenant %s", s.tenantSlug)
+		s.syncPending.Store(true)
 		return
 	}
-	defer s.syncMu.Unlock()
+	defer func() {
+		s.syncMu.Unlock()
+		if s.syncPending.Swap(false) && s.ctx != nil && s.ctx.Err() == nil {
+			go s.performSync()
+		}
+	}()
 	if s.masterPool == nil || s.ctx.Err() != nil {
 		return
 	}

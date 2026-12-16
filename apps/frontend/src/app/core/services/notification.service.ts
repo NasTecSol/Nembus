@@ -68,6 +68,7 @@ export class NotificationService implements OnDestroy {
   private reconnectAttempts = 0;
   private pollTimer?: any;
   private isDestroyed = false;
+  private authPaused = false;
 
   constructor(
     private http: HttpClient,
@@ -77,31 +78,67 @@ export class NotificationService implements OnDestroy {
   ) {
     this.refresh();
     this.initWebSocket();
+    this.startPolling();
+  }
+
+  private startPolling(): void {
+    if (this.pollTimer || this.isDestroyed || this.authPaused) return;
     // Background polling fallback every 60 seconds
     this.pollTimer = setInterval(() => {
       this.refreshUnreadCount();
     }, 60000);
   }
 
-  ngOnDestroy(): void {
-    this.isDestroyed = true;
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-    if (this.pollTimer) clearInterval(this.pollTimer);
+  private pauseOnUnauthorized(): void {
+    this.authPaused = true;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
     if (this.socket) {
+      this.socket.onclose = null;
+      this.socket.onerror = null;
       this.socket.close();
+      this.socket = undefined;
     }
   }
 
+  ngOnDestroy(): void {
+    this.isDestroyed = true;
+    this.pauseOnUnauthorized();
+  }
+
   public refresh(): void {
+    const token = this.authService.getToken();
+    if (token && !this.isTokenExpired(token)) {
+      this.authPaused = false;
+      this.startPolling();
+      if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+        this.initWebSocket();
+      }
+    }
     this.loadRecentNotifications();
     this.refreshUnreadCount();
   }
 
   public loadRecentNotifications(limit = 10): void {
-    if (!this.authService.getToken()) return;
+    const token = this.authService.getToken();
+    if (!token || this.isTokenExpired(token)) {
+      this.pauseOnUnauthorized();
+      return;
+    }
     const params = new HttpParams().set('limit', limit.toString());
     this.http.get<any>(this.baseUrl, { params }).pipe(
-      catchError(() => of({ data: [] }))
+      catchError((err) => {
+        if (err?.status === 401) {
+          this.pauseOnUnauthorized();
+        }
+        return of({ data: [] });
+      })
     ).subscribe(res => {
       const list = Array.isArray(res) ? res : (res?.data || []);
       this.notificationsSubject.next(list);
@@ -109,9 +146,18 @@ export class NotificationService implements OnDestroy {
   }
 
   public refreshUnreadCount(): void {
-    if (!this.authService.getToken()) return;
+    const token = this.authService.getToken();
+    if (!token || this.isTokenExpired(token)) {
+      this.pauseOnUnauthorized();
+      return;
+    }
     this.http.get<any>(`${this.baseUrl}/unread-count`).pipe(
-      catchError(() => of({ count: 0 }))
+      catchError((err) => {
+        if (err?.status === 401) {
+          this.pauseOnUnauthorized();
+        }
+        return of({ count: 0 });
+      })
     ).subscribe(res => {
       const count = typeof res?.count === 'number' ? res.count : 0;
       this.unreadCountSubject.next(count);
@@ -196,12 +242,12 @@ export class NotificationService implements OnDestroy {
   // ----------------------------------------------------
 
   private initWebSocket(): void {
-    if (this.isDestroyed || this.capabilities.isPos) return;
+    if (this.isDestroyed || this.authPaused || this.capabilities.isPos) return;
 
     const token = this.authService.getToken();
     if (!token || this.isTokenExpired(token)) {
-      // Do not hammer the server with a stale JWT; wait (with backoff) for a refresh/login.
-      this.scheduleReconnect(10000);
+      // Do not hammer the server with a stale JWT; pause until refresh()/login.
+      this.pauseOnUnauthorized();
       return;
     }
 
@@ -284,7 +330,7 @@ export class NotificationService implements OnDestroy {
 
   // Exponential backoff (base, 2x, 4x ... capped at 5 min) with jitter. Reset on a successful open.
   private scheduleReconnect(baseDelayMs: number): void {
-    if (this.isDestroyed) return;
+    if (this.isDestroyed || this.authPaused) return;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     const delay =
       Math.min(baseDelayMs * Math.pow(2, this.reconnectAttempts), 300000) + Math.floor(Math.random() * 1000);
