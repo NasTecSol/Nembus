@@ -136,6 +136,26 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	if teamID := strings.TrimSpace(os.Getenv("APPLE_TEAM_ID")); teamID != "" {
 		appClipCfg.AppleTeamID = teamID
 	}
+	if appBundleID := strings.TrimSpace(os.Getenv("APPLE_APP_BUNDLE_ID")); appBundleID != "" {
+		appClipCfg.AppBundleID = appBundleID
+	}
+	if clipBundleID := strings.TrimSpace(os.Getenv("APPLE_CLIP_BUNDLE_ID")); clipBundleID != "" {
+		appClipCfg.ClipBundleID = clipBundleID
+	}
+	if androidPkg := strings.TrimSpace(os.Getenv("ANDROID_APP_PACKAGE_NAME")); androidPkg != "" {
+		appClipCfg.AndroidPackageName = androidPkg
+	}
+	if rawFingerprints := strings.TrimSpace(os.Getenv("ANDROID_SHA256_CERT_FINGERPRINTS")); rawFingerprints != "" {
+		var fps []string
+		for _, fp := range strings.Split(rawFingerprints, ",") {
+			if trimmed := strings.TrimSpace(fp); trimmed != "" {
+				fps = append(fps, trimmed)
+			}
+		}
+		if len(fps) > 0 {
+			appClipCfg.AndroidSHA256Fingerprints = fps
+		}
+	}
 	appClipHandler := appclip.NewHandler(appClipCfg, appClipStore, appclip.NewPGResolver(tenantManager))
 	appClipHandler.RegisterPublicRoutes(r)
 
