@@ -97,11 +97,11 @@ WITH inserted_templates AS (
         t->>'template_code',
         COALESCE((t->>'template_active')::BOOLEAN, true)
     FROM jsonb_array_elements($1::jsonb->'templates') AS t
-    ON CONFLICT (uom_id, name) DO UPDATE 
-    SET code = EXCLUDED.code, 
+    ON CONFLICT (code) DO UPDATE 
+    SET name = EXCLUDED.name,
         is_active = EXCLUDED.is_active,
         uom_id = EXCLUDED.uom_id
-    RETURNING id, name
+    RETURNING id, code
 )
 -- 2. Extract and insert levels for all templates dynamically
 INSERT INTO uom_packaging_template_levels (template_id, level_order, uom_id, multiplier)
@@ -112,7 +112,7 @@ SELECT
     (SELECT id FROM units_of_measure WHERE code = lvl->>'uom_code' LIMIT 1) AS uom_id,
     (lvl->>'multiplier')::DECIMAL AS multiplier
 FROM jsonb_array_elements($1::jsonb->'templates') AS t
-JOIN inserted_templates it ON it.name = t->>'template_name'
+JOIN inserted_templates it ON it.code = t->>'template_code'
 CROSS JOIN LATERAL jsonb_array_elements(t->'levels') AS lvl
 ON CONFLICT (template_id, level_order) DO UPDATE
 SET uom_id = EXCLUDED.uom_id,

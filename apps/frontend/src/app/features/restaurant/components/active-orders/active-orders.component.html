@@ -14,6 +14,17 @@
           </span>
         </div>
         <p class="text-xs text-gray-500 font-medium">Kitchen Display System &bull; Store #{{ storeId }}</p>
+        @if (!displaySession && stations.length > 0) {
+          <select class="mt-1 rounded border border-gray-300 px-2 py-1 text-xs" [ngModel]="selectedStationId" (ngModelChange)="selectStation($event)" aria-label="Kitchen station">
+            @for (station of stations; track station.id) {
+              <option [value]="station.id">{{ station.name }} ({{ station.output_mode }})</option>
+            }
+          </select>
+          <button type="button" class="ml-2 rounded bg-primary px-2 py-1 text-xs font-semibold text-white" (click)="createStationPairing()">Pair display</button>
+          @if (pairingUrl) {
+            <p class="mt-1 max-w-xl break-all text-[11px] text-slate-700">Open on station device: {{ pairingUrl }} <button type="button" class="font-bold text-primary" (click)="pairingUrl = null">Dismiss</button></p>
+          }
+        }
       </div>
     </div>
 
@@ -48,6 +59,10 @@
         <i class="fas" [ngClass]="isMuted ? 'fa-volume-mute text-rose-500' : 'fa-volume-up text-primary'"></i>
         <span class="hidden sm:inline">{{ isMuted ? 'Muted' : 'Sound ON' }}</span>
       </button>
+
+      @if (!displaySession) {
+        <a href="/dashboard/kitchen-settings" class="h-9 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Station setup</a>
+      }
 
       <!-- Manual Refresh -->
       <button

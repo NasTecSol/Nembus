@@ -24,6 +24,11 @@ func TestIsUUIDEntity(t *testing.T) {
 		"pos_payments",
 		"restaurant_orders",
 		"restaurant_order_items",
+		"kitchen_stations",
+		"kitchen_station_menu_items",
+		"kitchen_station_tasks",
+		"kitchen_station_task_events",
+		"kitchen_print_jobs",
 		"waste_logs",
 		"kiosk_sessions",
 		"sales_returns",
@@ -75,13 +80,20 @@ func TestIsUUIDEntity(t *testing.T) {
 		}
 	}
 
-	// Exact 5-of-32 split for PullEntityTypes()
+	// UUID entities are explicitly represented in pull order.
 	expectedUUIDPull := map[string]bool{
-		"user_biometric_templates": true,
-		"customers":                true,
-		"stock_counts":             true,
-		"stock_count_lines":        true,
-		"stock_movements":          true,
+		"user_biometric_templates":    true,
+		"customers":                   true,
+		"stock_counts":                true,
+		"stock_count_lines":           true,
+		"stock_movements":             true,
+		"kitchen_stations":            true,
+		"kitchen_station_menu_items":  true,
+		"restaurant_orders":           true,
+		"restaurant_order_items":      true,
+		"kitchen_station_tasks":       true,
+		"kitchen_station_task_events": true,
+		"kitchen_print_jobs":          true,
 	}
 	uuidPullCount := 0
 	intPullCount := 0

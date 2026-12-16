@@ -50,6 +50,26 @@ export class PosAppComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const urlParams = new URLSearchParams(window.location.search);
+    const pairingCode = urlParams.get('pair_code');
+    if (pairingCode) {
+      try {
+        const response = await fetch(`${window.location.origin}/api/kitchen/pair/exchange`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: pairingCode })
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.data?.access_token) throw new Error(result?.message || 'Station pairing failed');
+        sessionStorage.setItem('kitchen_display_token', result.data.access_token);
+        sessionStorage.setItem('kitchen_display_station_id', result.data.station_id);
+        sessionStorage.setItem('kitchen_display_store_id', String(result.data.store_id));
+        urlParams.delete('pair_code');
+        const cleanUrl = `${window.location.pathname}?${urlParams.toString()}`;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch (error) {
+        console.error('Kitchen station pairing failed:', error);
+        return;
+      }
+    }
     const targetRoute = urlParams.get('route');
     if (targetRoute) {
       await this.router.navigate([`/${targetRoute}`]);

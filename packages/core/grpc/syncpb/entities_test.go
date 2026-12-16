@@ -32,6 +32,11 @@ func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 		{"price_lists", "store_price_lists"},
 		{"products", "product_prices"},
 		{"menu_categories", "menu_items"},
+		{"menu_items", "kitchen_station_menu_items"},
+		{"kitchen_stations", "kitchen_station_menu_items"},
+		{"restaurant_orders", "restaurant_order_items"},
+		{"restaurant_order_items", "kitchen_station_tasks"},
+		{"kitchen_station_tasks", "kitchen_station_task_events"},
 		{"stock_counts", "stock_count_lines"},
 	}
 	for _, pair := range parentChildPairs {

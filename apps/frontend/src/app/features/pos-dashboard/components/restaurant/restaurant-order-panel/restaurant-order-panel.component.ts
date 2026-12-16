@@ -26,6 +26,7 @@ import { DiscountsComponent } from '../../discounts/discounts.component';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { KitchenDisplayService } from '../../../../../core/services/kitchen-display.service';
+import { KitchenApiService } from '../../../../../core/services/kitchen-api.service';
 
 @Component({
   selector: 'app-restaurant-order-panel',
@@ -79,7 +80,8 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private cdr: ChangeDetectorRef,
     public translate: TranslateService,
-    private kitchenDisplayService: KitchenDisplayService
+    private kitchenDisplayService: KitchenDisplayService,
+    private kitchenApi: KitchenApiService
   ) {}
 
   ngOnInit(): void {
@@ -392,16 +394,17 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         // The order already exists on the server: push the latest items/totals.
         this.restaurantApi.updateOrder(existingOrderId, payload).subscribe({
           next: (res: any) => {
-            const serverOrder = this.extractOrderResponse(res);
-            const serverOrderNumber = serverOrder?.order_number
-              || this.orderState?.orderNumber
-              || payload.order_number
-              || null;
-
-            this.store.dispatch(new SetRestaurantOrderId(existingOrderId, serverOrderNumber));
-            this.store.dispatch(new SetRestaurantOrderStatus('pending'));
-            this.afterSent(existingOrderId, sentSignature);
-            resolve();
+            this.kitchenApi.submitOrder(String(existingOrderId), crypto.randomUUID()).subscribe({
+              next: () => {
+                const serverOrder = this.extractOrderResponse(res);
+                const serverOrderNumber = serverOrder?.order_number || this.orderState?.orderNumber || payload.order_number || null;
+                this.store.dispatch(new SetRestaurantOrderId(existingOrderId, serverOrderNumber));
+                this.store.dispatch(new SetRestaurantOrderStatus('pending'));
+                this.afterSent(existingOrderId, sentSignature);
+                resolve();
+              },
+              error: reject
+            });
           },
           error: (err: any) => reject(err)
         });
@@ -418,16 +421,16 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.store.dispatch(new SetRestaurantOrderId(toApiPathId(newId), serverOrder?.order_number || null));
-          this.store.dispatch(new SetRestaurantOrderStatus('pending'));
-          this.kitchenDisplayService.broadcastNewOrder({
-            ...payload,
-            ...serverOrder,
-            id: newId,
-            table_name: this.orderState?.tableName
+          this.kitchenApi.submitOrder(String(newId), crypto.randomUUID()).subscribe({
+            next: () => {
+              this.store.dispatch(new SetRestaurantOrderId(toApiPathId(newId), serverOrder?.order_number || null));
+              this.store.dispatch(new SetRestaurantOrderStatus('pending'));
+              this.kitchenDisplayService.broadcastNewOrder({ ...payload, ...serverOrder, id: newId, table_name: this.orderState?.tableName });
+              this.afterSent(newId, sentSignature);
+              resolve();
+            },
+            error: reject
           });
-          this.afterSent(newId, sentSignature);
-          resolve();
         },
         error: (err: any) => reject(err)
       });
