@@ -4,9 +4,8 @@ import { RouterOutlet } from "@angular/router";
 import { Subscription } from "rxjs";
 import { HeaderComponent } from "../../../layout/pos-header/header/header.component";
 import { CustomerDisplayService } from "../../../core/services/customer-display.service";
-import { KitchenDisplayService } from "../../../core/services/kitchen-display.service";
-import { StoreService } from "../../../core/services/store.service";
 import { HeaderService } from "../../../core/services/header.service";
+import { KitchenPrintWorkerService } from "../../../core/services/kitchen-print-worker.service";
 import { CheckPricingModalComponent } from "../../pos-dashboard/components/check-pricing-modal/check-pricing-modal.component";
 
 @Component({
@@ -21,31 +20,14 @@ export class PosMainLayoutComponent implements OnInit, OnDestroy {
 
   constructor(
     private customerDisplayService: CustomerDisplayService,
-    private kitchenDisplayService: KitchenDisplayService,
-    private storeService: StoreService,
-    private headerService: HeaderService
+    private headerService: HeaderService,
+    private kitchenPrintWorker: KitchenPrintWorkerService
   ) {}
 
   ngOnInit(): void {
-    // 1. ALWAYS start listening to cart modifications and open the customer-facing display
+    // Start customer display synchronization. The display is optional and opens on demand.
     this.customerDisplayService.initBroadcasting();
-    this.customerDisplayService.openCustomerDisplay();
-
-    // 2. In restaurant mode, ALSO open the kitchen display window
-    if (this.storeService.isRestaurantMode()) {
-      setTimeout(() => {
-        this.kitchenDisplayService.openKitchenDisplay();
-      }, 500);
-    }
-
-    // Subscribe to restaurant mode in case store changes dynamically
-    this.subscriptions.push(
-      this.storeService.isRestaurantMode$.subscribe((isRest) => {
-        if (isRest) {
-          this.kitchenDisplayService.openKitchenDisplay();
-        }
-      })
-    );
+    this.kitchenPrintWorker.start();
 
     // Listen to check pricing trigger requests
     this.subscriptions.push(
@@ -65,6 +47,7 @@ export class PosMainLayoutComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.forEach(s => s.unsubscribe());
+    this.kitchenPrintWorker.stop();
   }
 }
 

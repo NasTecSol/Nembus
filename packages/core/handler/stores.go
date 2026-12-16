@@ -466,3 +466,134 @@ func (h *StoreHandler) GetActiveSession(c *gin.Context) {
 
 	c.JSON(resp.StatusCode, resp)
 }
+
+// --------------------------------------------------
+// Store Price Lists
+// --------------------------------------------------
+
+// ReplaceStorePriceListsRequest represents the payload for assigning/replacing a store's price lists.
+type ReplaceStorePriceListsRequest struct {
+	PriceListIDs       []int32 `json:"price_list_ids"`
+	DefaultPriceListID *int32  `json:"default_price_list_id,omitempty"`
+}
+
+// SetStoreDefaultPriceListRequest represents the payload for setting a store's default price list.
+type SetStoreDefaultPriceListRequest struct {
+	PriceListID int32 `json:"price_list_id" binding:"required"`
+}
+
+// GetStorePriceLists handles GET /api/stores/:id/price-lists
+// @Summary      Get store price lists
+// @Description  Returns all price lists assigned to the store (with id, code, name, price_list_type, currency_code, is_default, is_active)
+// @Tags         stores
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header    string  true  "Tenant identifier"
+// @Param        Authorization  header    string  true  "Bearer token"
+// @Param        id             path      int     true  "Store ID"
+// @Success      200  {object}  SuccessResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/stores/{id}/price-lists [get]
+func (h *StoreHandler) GetStorePriceLists(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	resp := h.useCase.GetStorePriceLists(c.Request.Context(), c.Param("id"))
+	c.JSON(resp.StatusCode, resp)
+}
+
+// GetStoreDefaultPriceList handles GET /api/stores/:id/price-list-default
+// @Summary      Get effective store default price list
+// @Description  Resolves and returns the effective default price_list_id, currency_code, and full price_list object for a store
+// @Tags         stores
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header    string  true  "Tenant identifier"
+// @Param        Authorization  header    string  true  "Bearer token"
+// @Param        id             path      int     true  "Store ID"
+// @Success      200  {object}  SuccessResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/stores/{id}/price-list-default [get]
+func (h *StoreHandler) GetStoreDefaultPriceList(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	resp := h.useCase.GetStoreDefaultPriceList(c.Request.Context(), c.Param("id"))
+	c.JSON(resp.StatusCode, resp)
+}
+
+// ReplaceStorePriceLists handles PUT /api/stores/:id/price-lists
+// @Summary      Assign or replace store price lists
+// @Description  Assigns/replaces the store's price lists and optional default_price_list_id
+// @Tags         stores
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header    string                         true  "Tenant identifier"
+// @Param        Authorization  header    string                         true  "Bearer token"
+// @Param        id             path      int                            true  "Store ID"
+// @Param        body           body      ReplaceStorePriceListsRequest  true  "Price list IDs and optional default"
+// @Success      200  {object}  SuccessResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/stores/{id}/price-lists [put]
+func (h *StoreHandler) ReplaceStorePriceLists(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	var req ReplaceStorePriceListsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
+		return
+	}
+
+	resp := h.useCase.ReplaceStorePriceLists(c.Request.Context(), c.Param("id"), req.PriceListIDs, req.DefaultPriceListID)
+	c.JSON(resp.StatusCode, resp)
+}
+
+// SetStoreDefaultPriceList handles PUT /api/stores/:id/price-list-default
+// @Summary      Set store default price list
+// @Description  Sets the store's default price list (assigning it to the store if not already assigned)
+// @Tags         stores
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id    header    string                           true  "Tenant identifier"
+// @Param        Authorization  header    string                           true  "Bearer token"
+// @Param        id             path      int                              true  "Store ID"
+// @Param        body           body      SetStoreDefaultPriceListRequest  true  "Default price list ID"
+// @Success      200  {object}  SuccessResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/stores/{id}/price-list-default [put]
+func (h *StoreHandler) SetStoreDefaultPriceList(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	var req SetStoreDefaultPriceListRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.PriceListID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "price_list_id is required", nil))
+		return
+	}
+
+	resp := h.useCase.SetStoreDefaultPriceList(c.Request.Context(), c.Param("id"), req.PriceListID)
+	c.JSON(resp.StatusCode, resp)
+}

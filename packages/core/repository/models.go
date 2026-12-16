@@ -1154,6 +1154,78 @@ type KioskSession struct {
 	CreatedAt     pgtype.Timestamp `json:"created_at"`
 }
 
+type KitchenPrintJob struct {
+	ID             uuid.UUID        `json:"id"`
+	StoreID        int32            `json:"store_id"`
+	TaskID         uuid.UUID        `json:"task_id"`
+	StationID      uuid.UUID        `json:"station_id"`
+	DeviceID       string           `json:"device_id"`
+	IdempotencyKey string           `json:"idempotency_key"`
+	Payload        json.RawMessage  `json:"payload"`
+	Status         string           `json:"status"`
+	Attempts       int32            `json:"attempts"`
+	LastError      pgtype.Text      `json:"last_error"`
+	ClaimedAt      pgtype.Timestamp `json:"claimed_at"`
+	PrintedAt      pgtype.Timestamp `json:"printed_at"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type KitchenStation struct {
+	ID             uuid.UUID        `json:"id"`
+	StoreID        int32            `json:"store_id"`
+	Code           string           `json:"code"`
+	Name           string           `json:"name"`
+	OutputMode     string           `json:"output_mode"`
+	OutputDeviceID pgtype.Text      `json:"output_device_id"`
+	IsActive       bool             `json:"is_active"`
+	DisplayOrder   int32            `json:"display_order"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type KitchenStationMenuItem struct {
+	ID         uuid.UUID        `json:"id"`
+	StoreID    int32            `json:"store_id"`
+	StationID  uuid.UUID        `json:"station_id"`
+	MenuItemID int32            `json:"menu_item_id"`
+	IsActive   bool             `json:"is_active"`
+	CreatedAt  pgtype.Timestamp `json:"created_at"`
+}
+
+type KitchenStationTask struct {
+	ID           uuid.UUID        `json:"id"`
+	StoreID      int32            `json:"store_id"`
+	OrderID      uuid.UUID        `json:"order_id"`
+	OrderItemID  uuid.UUID        `json:"order_item_id"`
+	StationID    uuid.UUID        `json:"station_id"`
+	SubmissionID uuid.UUID        `json:"submission_id"`
+	ItemSnapshot json.RawMessage  `json:"item_snapshot"`
+	Quantity     pgtype.Numeric   `json:"quantity"`
+	Status       string           `json:"status"`
+	Version      int32            `json:"version"`
+	QueuedAt     pgtype.Timestamp `json:"queued_at"`
+	StartedAt    pgtype.Timestamp `json:"started_at"`
+	ReadyAt      pgtype.Timestamp `json:"ready_at"`
+	ServedAt     pgtype.Timestamp `json:"served_at"`
+	CancelledAt  pgtype.Timestamp `json:"cancelled_at"`
+	CreatedAt    pgtype.Timestamp `json:"created_at"`
+	UpdatedAt    pgtype.Timestamp `json:"updated_at"`
+}
+
+type KitchenStationTaskEvent struct {
+	ID              uuid.UUID        `json:"id"`
+	StoreID         int32            `json:"store_id"`
+	TaskID          uuid.UUID        `json:"task_id"`
+	FromStatus      pgtype.Text      `json:"from_status"`
+	ToStatus        string           `json:"to_status"`
+	ChangedByUserID pgtype.Int4      `json:"changed_by_user_id"`
+	DeviceID        pgtype.Text      `json:"device_id"`
+	Notes           pgtype.Text      `json:"notes"`
+	CreatedAt       pgtype.Timestamp `json:"created_at"`
+}
+
 type LoyaltyRedemptionRule struct {
 	ID                   int32            `json:"id"`
 	OrganizationID       int32            `json:"organization_id"`
@@ -2853,6 +2925,16 @@ type Store struct {
 	CreatedAt          pgtype.Timestamp `json:"created_at"`
 	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
 	DefaultPriceListID pgtype.Int4      `json:"default_price_list_id"`
+}
+
+type StorePriceList struct {
+	ID          int32            `json:"id"`
+	StoreID     int32            `json:"store_id"`
+	PriceListID int32            `json:"price_list_id"`
+	IsDefault   bool             `json:"is_default"`
+	IsActive    bool             `json:"is_active"`
+	CreatedAt   pgtype.Timestamp `json:"created_at"`
+	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
 }
 
 type StoreReceiptSetting struct {
