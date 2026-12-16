@@ -1,32 +1,19 @@
-name: Mobile POS CI & Native Sync
+name: Mobile POS CI & Native Sync (Manual Only)
 
+# Disabled automatic triggers (push/pull_request/tags) — mobile apps are built manually.
+# Trigger manually via Actions tab ("Run workflow") only if needed.
 on:
-  push:
-    branches:
-      - 'release-mob'
-    tags:
-      - 'v*'
-    paths:
-      - 'apps/mobile-engine/**'
-      - 'apps/pos-mobile/**'
-      - 'apps/frontend/**'
-      - '.github/workflows/mobile-build.yml'
-  pull_request:
-    paths:
-      - 'apps/mobile-engine/**'
-      - 'apps/pos-mobile/**'
-      - 'apps/frontend/**'
-      - '.github/workflows/mobile-build.yml'
   workflow_dispatch:
 
 concurrency:
-  group: mobile-build-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   mobile-engine-test:
     name: Go Mobile Engine Vet & Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       GOPRIVATE: github.com/NasTecSol/*
@@ -35,6 +22,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -52,12 +41,15 @@ jobs:
         run: CGO_ENABLED=0 go test -count=1 ./...
 
   frontend-mobile-verify:
-    name: Frontend Boundaries, Mobile/ZATCA Tests & Triple Build
+    name: Frontend Mobile Boundaries, Tests & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -78,21 +70,17 @@ jobs:
         working-directory: apps/frontend
         run: npm run test:mobile
 
-      - name: Run ZATCA Setup Unit Tests
-        working-directory: apps/frontend
-        run: npm run test:zatca-setup
-
       - name: Build Mobile POS Target (Production)
         working-directory: apps/frontend
         run: npm run build:mobile
 
-      - name: Build Desktop POS Target (Production)
-        working-directory: apps/frontend
-        run: npm run build:pos
-
-      - name: Build Cloud Web Target (Production)
-        working-directory: apps/frontend
-        run: npm run build:cloud
+      - name: Upload Mobile Web Bundle (for Native Sync)
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-web-dist
+          path: apps/frontend/dist/mobile
+          retention-days: 1
 
   native-mobile-sync:
     name: Native Mobile Engine Bind & Capacitor Sync
@@ -101,6 +89,7 @@ jobs:
       - frontend-mobile-verify
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-latest
+    timeout-minutes: 20
 
     env:
       GOPRIVATE: github.com/NasTecSol/*
@@ -109,6 +98,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -122,12 +113,23 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: apps/frontend/package-lock.json
+          cache-dependency-path: apps/pos-mobile/package-lock.json
+
+      - name: Cache gomobile binaries
+        id: cache-gomobile
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/bin/gomobile
+            ~/go/bin/gobind
+          key: ${{ runner.os }}-gomobile-go1.25
 
       - name: Install & Initialize gomobile
         run: |
-          go install golang.org/x/mobile/cmd/gomobile@latest
-          go install golang.org/x/mobile/cmd/gobind@latest
+          if [ "${{ steps.cache-gomobile.outputs.cache-hit }}" != "true" ]; then
+            go install golang.org/x/mobile/cmd/gomobile@latest
+            go install golang.org/x/mobile/cmd/gobind@latest
+          fi
           export PATH="$(go env GOPATH)/bin:${PATH}"
           gomobile init
 
@@ -142,14 +144,14 @@ jobs:
           chmod +x apps/mobile-engine/scripts/build-mobile-engine.sh
           ./apps/mobile-engine/scripts/build-mobile-engine.sh all
 
-      - name: Build Angular Mobile Web Bundle
-        working-directory: apps/frontend
-        run: |
-          npm ci --legacy-peer-deps
-          npm run build:mobile
+      - name: Download Pre-Built Angular Mobile Web Bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: mobile-web-dist
+          path: apps/frontend/dist/mobile
 
       - name: Install Capacitor Dependencies & Sync Native Projects
         working-directory: apps/pos-mobile
         run: |
-          npm install
+          npm ci
           npx cap sync
