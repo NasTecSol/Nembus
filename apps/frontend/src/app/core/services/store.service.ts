@@ -1,8 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { NavPermissionService } from './nav-permission.service';
+import { CurrencyService } from './currency.service';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 
 export interface StoreData {
   id: number;
@@ -28,6 +30,7 @@ export interface PriceListTab {
   type: string; // 'retail', 'wholesale', 'promotional'
   label: string; // Display label for tab
   isDefault: boolean;
+  currencyCode?: string;
 }
 
 export type SalesMode = 'retail' | 'wholesale' | 'all';
@@ -73,10 +76,13 @@ export class StoreService {
   public paymentOptions$: Observable<any[]> = this.paymentOptionsSubject.asObservable();
 
   private allPriceListTabs: PriceListTab[] = [];
+  private activeCurrencyStoreId: number | null = null;
 
   constructor(
     private http: HttpClient,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    @Optional() private currencyService?: CurrencyService,
+    @Optional() private capabilities?: AppCapabilitiesService
   ) {
     this.loadStoreFromLocalStorage();
   }
@@ -118,6 +124,128 @@ export class StoreService {
 
     // Extract and set payment options
     this.extractPaymentOptions(store);
+
+    // Resolve display currency from the store's default (or first active) price list
+    if (store?.id) {
+      this.syncStoreCurrencyAndTabs(store);
+    }
+  }
+
+  /**
+   * Refresh store price lists & currency from backend for the currently bound store
+   * (e.g. right after POS login once JWT is available).
+   */
+  refreshStorePriceLists(): void {
+    const store = this.storeDataSubject.getValue();
+    if (store?.id) {
+      this.syncStoreCurrencyAndTabs(store);
+    }
+  }
+
+  private syncStoreCurrencyAndTabs(store: StoreData): void {
+    const storeId = Number(store.id);
+    if (!Number.isInteger(storeId) || storeId <= 0 || !this.currencyService) {
+      return;
+    }
+    this.activeCurrencyStoreId = storeId;
+
+    // Immediate local resolution from metadata.price_lists if available
+    const metaLists = Array.isArray(store.metadata?.price_lists) ? store.metadata.price_lists : [];
+    const activeMetaLists = metaLists.filter((pl: any) => pl?.is_active !== false);
+    const localDefault = activeMetaLists.find((pl: any) => pl?.is_default && pl?.currency_code);
+    const localFirst = activeMetaLists.find((pl: any) => pl?.currency_code);
+    const localCode = localDefault?.currency_code || localFirst?.currency_code;
+    if (typeof localCode === 'string' && localCode.trim() !== '') {
+      this.currencyService.setCurrency(localCode);
+    }
+
+    if (!localStorage.getItem('token')) {
+      return;
+    }
+
+    this.getStoreDefaultPriceList(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const data = res?.data ?? res;
+        const code =
+          data?.price_list?.currency_code ??
+          data?.currency_code ??
+          res?.price_list?.currency_code ??
+          res?.currency_code;
+        if (typeof code === 'string' && code.trim() !== '') {
+          this.currencyService?.setCurrency(code);
+          console.info(`💱 [Currency] Store ${storeId} default price list currency: ${this.currencyService?.code}`);
+          this.syncPosTabsFromStorePriceLists(storeId);
+          return;
+        }
+        console.info(`💱 [Currency] Store ${storeId} price-list-default had no currency_code, checking store price lists...`);
+        this.fallbackToStorePriceListsCurrency(storeId);
+      },
+      error: () => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        console.info(`💱 [Currency] Store ${storeId} price-list-default unavailable, checking store price lists...`);
+        this.fallbackToStorePriceListsCurrency(storeId);
+      },
+    });
+  }
+
+  private syncPosTabsFromStorePriceLists(storeId: number): void {
+    if (!this.capabilities?.isPos) return;
+    this.getStorePriceLists(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const rows = this.unwrapPriceListRows(res);
+        if (rows.length > 0) {
+          this.applyPriceListRows(rows);
+        }
+      },
+      error: () => {
+        // Keep existing metadata tabs if offline/unavailable
+      },
+    });
+  }
+
+  private fallbackToStorePriceListsCurrency(storeId: number): void {
+    const logOrgOrDefaultFallback = (reason: string) => {
+      const hasStoredCurrency = Boolean(localStorage.getItem('currency_code'));
+      const source = hasStoredCurrency ? 'organization/stored currency' : 'default fallback';
+      console.info(`💱 [Currency] ${reason} for store ${storeId} — using ${source}: ${this.currencyService?.code}`);
+    };
+
+    this.getStorePriceLists(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const rows = this.unwrapPriceListRows(res);
+        if (this.capabilities?.isPos && rows.length > 0) {
+          this.applyPriceListRows(rows);
+        }
+        const activeRows = rows.filter((pl: any) => pl?.is_active !== false);
+        const def = activeRows.find((pl: any) => pl?.is_default && pl?.currency_code);
+        const first = activeRows.find((pl: any) => pl?.currency_code);
+        const code = def?.currency_code || first?.currency_code;
+        if (typeof code === 'string' && code.trim() !== '') {
+          this.currencyService?.setCurrency(code);
+          console.info(
+            `💱 [Currency] Store ${storeId} ${def ? 'default' : 'first active'} price list currency: ${this.currencyService?.code}`
+          );
+        } else {
+          logOrgOrDefaultFallback('No currency_code found in store price lists');
+        }
+      },
+      error: () => {
+        logOrgOrDefaultFallback('Failed to load store price lists');
+      },
+    });
+  }
+
+  private unwrapPriceListRows(res: any): any[] {
+    return Array.isArray(res)
+      ? res
+      : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.data?.price_lists)
+          ? res.data.price_lists
+          : [];
   }
 
   /**
@@ -125,7 +253,10 @@ export class StoreService {
    */
   private extractPriceLists(store: StoreData): void {
     const priceLists = store.metadata?.price_lists || [];
-    
+    this.applyPriceListRows(priceLists);
+  }
+
+  private applyPriceListRows(priceLists: any[]): void {
     // Filter active price lists only
     const activePriceLists = priceLists.filter((pl: any) => pl.is_active);
 
@@ -136,7 +267,8 @@ export class StoreService {
       name: pl.name,
       type: pl.price_list_type || 'retail',
       label: this.getPriceListLabel(pl.price_list_type || 'retail'),
-      isDefault: pl.is_default || false
+      isDefault: pl.is_default || false,
+      currencyCode: pl.currency_code
     }));
 
     // Sort: default first, then by type
@@ -188,6 +320,9 @@ export class StoreService {
    */
   setActivePriceList(priceList: PriceListTab): void {
     this.activePriceListSubject.next(priceList);
+    if (priceList?.currencyCode) {
+      this.currencyService?.setCurrency(priceList.currencyCode);
+    }
     console.log('✅ Active price list changed to:', priceList);
   }
   /**
@@ -428,6 +563,34 @@ export class StoreService {
     }
 
     return requestedMode === 'all' ? 'all' : requestedMode;
+  }
+
+  getStorePriceLists(storeId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/api/stores/${storeId}/price-lists`);
+  }
+
+  getStoreDefaultPriceList(storeId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/api/stores/${storeId}/price-list-default`);
+  }
+
+  replaceStorePriceLists(
+    storeId: number,
+    priceListIds: number[],
+    defaultPriceListId?: number | null
+  ): Observable<any> {
+    const payload: { price_list_ids: number[]; default_price_list_id?: number } = {
+      price_list_ids: priceListIds,
+    };
+    if (defaultPriceListId !== undefined && defaultPriceListId !== null && defaultPriceListId > 0) {
+      payload.default_price_list_id = defaultPriceListId;
+    }
+    return this.http.put<any>(`${this.apiUrl}/api/stores/${storeId}/price-lists`, payload);
+  }
+
+  setStoreDefaultPriceList(storeId: number, priceListId: number): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/api/stores/${storeId}/price-list-default`, {
+      price_list_id: priceListId,
+    });
   }
 
   private getStoredSalesMode(): SalesMode {
