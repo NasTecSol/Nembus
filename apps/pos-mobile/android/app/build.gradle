@@ -2,17 +2,17 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
 android {
-    namespace "com.nembus.pos"
+    namespace "com.nastecsol.nembus"
     compileSdk rootProject.ext.compileSdkVersion
     kotlinOptions {
         jvmTarget = '17'
     }
     defaultConfig {
-        applicationId "com.nembus.pos"
+        applicationId "com.nastecsol.nembus"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 11
+        versionName "1.0.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -88,8 +88,15 @@ final class PriceCheckViewModel: ObservableObject {
         req.httpMethod = "GET"
         req.timeoutInterval = 8
 
+        print("[PriceCheck] GET \(url.absoluteString)")
+
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            let rawBody = String(data: data, encoding: .utf8) ?? "<non-UTF8 data: \(data.count) bytes>"
+            print("[PriceCheck] Status: \(statusCode)")
+            print("[PriceCheck] Response: \(rawBody)")
+
             let decoded = try? JSONDecoder().decode(PriceCheckLookupResponse.self, from: data)
             if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode), let item = decoded, item.found {
                 product = item
@@ -99,6 +106,7 @@ final class PriceCheckViewModel: ObservableObject {
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             }
         } catch {
+            print("[PriceCheck] Error: \(error.localizedDescription)")
             notFoundMessage = "Network error: \(error.localizedDescription)"
             UINotificationFeedbackGenerator().notificationOccurred(.error)
         }

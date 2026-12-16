@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.nembus.pos',
+  appId: 'com.nastecsol.nembus',
   appName: 'Nembus POS',
   webDir: '../frontend/dist/mobile',
   server: {
