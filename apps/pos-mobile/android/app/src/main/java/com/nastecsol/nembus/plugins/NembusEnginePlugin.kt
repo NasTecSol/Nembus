@@ -1,4 +1,4 @@
-package com.nembus.pos.plugins
+package com.nastecsol.nembus.plugins
 
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
