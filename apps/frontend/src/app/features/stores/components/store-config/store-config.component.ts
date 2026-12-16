@@ -9,7 +9,7 @@ import { HttpClient } from "@angular/common/http";
 import { environment } from "../../../../../environments/environment";
 import { ToastrService } from "ngx-toastr";
 import { StoreService } from "../../../../core/services/store.service";
-import { Subscription } from "rxjs";
+import { Subscription, firstValueFrom } from "rxjs";
 import { OnDestroy } from "@angular/core";
 
 interface Store {
@@ -153,6 +153,8 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
 
   // Global Data
   public allPriceLists: any[] = [];
+  public loadingStorePriceLists = false;
+  public defaultStorePriceListId: number | null = null;
   public allUsers: User[] = [];
 
   // Form Data for Additions
@@ -327,6 +329,7 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
   }
 
   async loadStoreDetails(storeId: number): Promise<void> {
+    await this.loadStorePriceLists(storeId);
     if (this.selectedStore?.is_warehouse) {
       await this.loadStorageLocations(storeId);
     }
@@ -444,6 +447,51 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
     return this.selectedStore?.metadata?.payment_options || [];
   }
 
+  async loadStorePriceLists(storeId: number): Promise<void> {
+    if (!this.selectedStore) return;
+    this.loadingStorePriceLists = true;
+    try {
+      const response: any = await firstValueFrom(this.storeService.getStorePriceLists(storeId));
+      const rows: any[] = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.data)
+          ? response.data
+          : Array.isArray(response?.data?.price_lists)
+            ? response.data.price_lists
+            : [];
+
+      if (rows.length > 0) {
+        this.selectedStore.metadata.price_lists = rows.map((pl: any) => ({
+          ...pl,
+          is_default: Boolean(pl.is_default),
+          is_active: pl.is_active !== false,
+        }));
+      }
+
+      const explicitDefault = (this.selectedStore.metadata.price_lists || []).find((pl: any) => pl.is_default);
+      if (explicitDefault?.id) {
+        this.defaultStorePriceListId = Number(explicitDefault.id);
+      } else {
+        try {
+          const defRes: any = await firstValueFrom(this.storeService.getStoreDefaultPriceList(storeId));
+          const defData = defRes?.data ?? defRes;
+          const defId = Number(defData?.price_list_id ?? defData?.price_list?.id ?? defData?.id);
+          this.defaultStorePriceListId = Number.isInteger(defId) && defId > 0 ? defId : null;
+        } catch {
+          this.defaultStorePriceListId = null;
+        }
+      }
+
+      this.originalStoreStr = JSON.stringify(this.selectedStore);
+    } catch (error) {
+      console.warn('Could not load store price lists from dedicated endpoint, using store metadata:', error);
+      const explicitDefault = (this.selectedStore.metadata?.price_lists || []).find((pl: any) => pl.is_default);
+      this.defaultStorePriceListId = explicitDefault?.id ? Number(explicitDefault.id) : null;
+    } finally {
+      this.loadingStorePriceLists = false;
+    }
+  }
+
   getPriceLists(): any[] {
     return this.selectedStore?.metadata?.price_lists || [];
   }
@@ -465,6 +513,22 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
         metadata: this.selectedStore.metadata
       };
       await this.http.patch(url, payload).toPromise();
+
+      const assignedLists = this.getPriceLists();
+      const priceListIds = assignedLists
+        .map((pl: any) => Number(pl.id))
+        .filter((id: number) => Number.isInteger(id) && id > 0);
+      const defaultEntry = assignedLists.find((pl: any) => pl.is_default);
+      const defaultId = defaultEntry?.id
+        ? Number(defaultEntry.id)
+        : (this.defaultStorePriceListId && priceListIds.includes(this.defaultStorePriceListId)
+            ? this.defaultStorePriceListId
+            : null);
+
+      await firstValueFrom(
+        this.storeService.replaceStorePriceLists(this.selectedStore.id, priceListIds, defaultId)
+      );
+
       this.originalStoreStr = JSON.stringify(this.selectedStore);
       if (showToast) this.toasty.success('Store updated successfully');
       
@@ -501,7 +565,37 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
 
   // Price Lists
   isPriceListSelected(priceListId: number): boolean {
-    return this.getPriceLists().some(pl => pl.id === priceListId);
+    return this.getPriceLists().some(pl => Number(pl.id) === Number(priceListId));
+  }
+
+  isDefaultPriceList(priceListId: number): boolean {
+    const selected = this.getPriceLists().find(pl => Number(pl.id) === Number(priceListId));
+    if (selected) {
+      return Boolean(selected.is_default) || Number(this.defaultStorePriceListId) === Number(priceListId);
+    }
+    return false;
+  }
+
+  setDefaultPriceList(priceList: any, event?: Event): void {
+    event?.stopPropagation();
+    if (!this.selectedStore || !this.selectedStore.metadata) return;
+    if (!this.selectedStore.metadata.price_lists) {
+      this.selectedStore.metadata.price_lists = [];
+    }
+
+    const targetId = Number(priceList.id);
+    const currentLists = this.selectedStore.metadata.price_lists;
+    const exists = currentLists.some(pl => Number(pl.id) === targetId);
+    if (!exists) {
+      currentLists.push({ ...priceList, is_active: priceList.is_active !== false, is_default: true });
+    }
+
+    this.selectedStore.metadata.price_lists = currentLists.map((pl: any) => ({
+      ...pl,
+      is_default: Number(pl.id) === targetId,
+    }));
+    this.defaultStorePriceListId = targetId;
+    this.toasty.info(`"${priceList.name}" set as store default. Click Update Store to save.`);
   }
 
   async togglePriceList(priceList: any): Promise<void> {
@@ -509,13 +603,31 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
     if (!this.selectedStore.metadata.price_lists) {
       this.selectedStore.metadata.price_lists = [];
     }
+    const targetId = Number(priceList.id);
     const currentLists = this.selectedStore.metadata.price_lists;
-    const existingIndex = currentLists.findIndex(pl => pl.id === priceList.id);
-    
+    const existingIndex = currentLists.findIndex(pl => Number(pl.id) === targetId);
+
     if (existingIndex >= 0) {
+      const wasDefault = Boolean(currentLists[existingIndex]?.is_default) || this.defaultStorePriceListId === targetId;
       currentLists.splice(existingIndex, 1);
+      if (wasDefault) {
+        if (currentLists.length > 0) {
+          currentLists[0] = { ...currentLists[0], is_default: true };
+          this.defaultStorePriceListId = Number(currentLists[0].id);
+        } else {
+          this.defaultStorePriceListId = null;
+        }
+      }
     } else {
-      currentLists.push(priceList);
+      const shouldBeDefault = currentLists.length === 0 || !currentLists.some(pl => pl.is_default);
+      currentLists.push({
+        ...priceList,
+        is_active: priceList.is_active !== false,
+        is_default: shouldBeDefault,
+      });
+      if (shouldBeDefault) {
+        this.defaultStorePriceListId = targetId;
+      }
     }
     this.toasty.info('Price lists modified. Click Update Store to save.');
   }
