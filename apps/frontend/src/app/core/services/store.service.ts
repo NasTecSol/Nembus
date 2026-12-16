@@ -1,8 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { NavPermissionService } from './nav-permission.service';
+import { CurrencyService } from './currency.service';
+import { AppCapabilitiesService } from '../config/app-capabilities';
 
 export interface StoreData {
   id: number;
@@ -73,10 +75,13 @@ export class StoreService {
   public paymentOptions$: Observable<any[]> = this.paymentOptionsSubject.asObservable();
 
   private allPriceListTabs: PriceListTab[] = [];
+  private activeCurrencyStoreId: number | null = null;
 
   constructor(
     private http: HttpClient,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    @Optional() private currencyService?: CurrencyService,
+    @Optional() private capabilities?: AppCapabilitiesService
   ) {
     this.loadStoreFromLocalStorage();
   }
@@ -118,6 +123,93 @@ export class StoreService {
 
     // Extract and set payment options
     this.extractPaymentOptions(store);
+
+    // In Backoffice, resolve display currency from the store's default (or first active) price list
+    if (!this.capabilities?.isPos && store?.id) {
+      this.syncBackofficeStoreCurrency(store);
+    }
+  }
+
+  private syncBackofficeStoreCurrency(store: StoreData): void {
+    const storeId = Number(store.id);
+    if (!Number.isInteger(storeId) || storeId <= 0 || !this.currencyService) {
+      return;
+    }
+    this.activeCurrencyStoreId = storeId;
+
+    // Immediate local resolution from metadata.price_lists if available
+    const metaLists = Array.isArray(store.metadata?.price_lists) ? store.metadata.price_lists : [];
+    const activeMetaLists = metaLists.filter((pl: any) => pl?.is_active !== false);
+    const localDefault = activeMetaLists.find((pl: any) => pl?.is_default && pl?.currency_code);
+    const localFirst = activeMetaLists.find((pl: any) => pl?.currency_code);
+    const localCode = localDefault?.currency_code || localFirst?.currency_code;
+    if (typeof localCode === 'string' && localCode.trim() !== '') {
+      this.currencyService.setCurrency(localCode);
+    }
+
+    if (!localStorage.getItem('token')) {
+      return;
+    }
+
+    this.getStoreDefaultPriceList(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const data = res?.data ?? res;
+        const code =
+          data?.price_list?.currency_code ??
+          data?.currency_code ??
+          res?.price_list?.currency_code ??
+          res?.currency_code;
+        if (typeof code === 'string' && code.trim() !== '') {
+          this.currencyService?.setCurrency(code);
+          console.info(`💱 [Currency] Store ${storeId} default price list currency: ${this.currencyService?.code}`);
+          return;
+        }
+        console.info(`💱 [Currency] Store ${storeId} price-list-default had no currency_code, checking store price lists...`);
+        this.fallbackToStorePriceListsCurrency(storeId);
+      },
+      error: () => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        console.info(`💱 [Currency] Store ${storeId} price-list-default unavailable, checking store price lists...`);
+        this.fallbackToStorePriceListsCurrency(storeId);
+      },
+    });
+  }
+
+  private fallbackToStorePriceListsCurrency(storeId: number): void {
+    const logOrgOrDefaultFallback = (reason: string) => {
+      const hasStoredCurrency = Boolean(localStorage.getItem('currency_code'));
+      const source = hasStoredCurrency ? 'organization/stored currency' : 'default fallback';
+      console.info(`💱 [Currency] ${reason} for store ${storeId} — using ${source}: ${this.currencyService?.code}`);
+    };
+
+    this.getStorePriceLists(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const rows: any[] = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
+            ? res.data
+            : Array.isArray(res?.data?.price_lists)
+              ? res.data.price_lists
+              : [];
+        const activeRows = rows.filter((pl: any) => pl?.is_active !== false);
+        const def = activeRows.find((pl: any) => pl?.is_default && pl?.currency_code);
+        const first = activeRows.find((pl: any) => pl?.currency_code);
+        const code = def?.currency_code || first?.currency_code;
+        if (typeof code === 'string' && code.trim() !== '') {
+          this.currencyService?.setCurrency(code);
+          console.info(
+            `💱 [Currency] Store ${storeId} ${def ? 'default' : 'first active'} price list currency: ${this.currencyService?.code}`
+          );
+        } else {
+          logOrgOrDefaultFallback('No currency_code found in store price lists');
+        }
+      },
+      error: () => {
+        logOrgOrDefaultFallback('Failed to load store price lists');
+      },
+    });
   }
 
   /**
@@ -428,6 +520,34 @@ export class StoreService {
     }
 
     return requestedMode === 'all' ? 'all' : requestedMode;
+  }
+
+  getStorePriceLists(storeId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/api/stores/${storeId}/price-lists`);
+  }
+
+  getStoreDefaultPriceList(storeId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/api/stores/${storeId}/price-list-default`);
+  }
+
+  replaceStorePriceLists(
+    storeId: number,
+    priceListIds: number[],
+    defaultPriceListId?: number | null
+  ): Observable<any> {
+    const payload: { price_list_ids: number[]; default_price_list_id?: number } = {
+      price_list_ids: priceListIds,
+    };
+    if (defaultPriceListId !== undefined && defaultPriceListId !== null && defaultPriceListId > 0) {
+      payload.default_price_list_id = defaultPriceListId;
+    }
+    return this.http.put<any>(`${this.apiUrl}/api/stores/${storeId}/price-lists`, payload);
+  }
+
+  setStoreDefaultPriceList(storeId: number, priceListId: number): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/api/stores/${storeId}/price-list-default`, {
+      price_list_id: priceListId,
+    });
   }
 
   private getStoredSalesMode(): SalesMode {
