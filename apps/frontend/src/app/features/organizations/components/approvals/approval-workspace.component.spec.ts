@@ -251,7 +251,11 @@ describe('Pending approval API integration', () => {
       'Post goods receipt note',
     );
     expect(fixture.nativeElement.querySelector('.preview-banner')).toBeNull();
-    fixture.nativeElement.querySelector('.card-open').click();
+    const openTrigger =
+      fixture.nativeElement.querySelector('.clickable-row') ??
+      fixture.nativeElement.querySelector('.card-open');
+    expect(openTrigger).not.toBeNull();
+    openTrigger.click();
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelectorAll('.decision-actions button').length,

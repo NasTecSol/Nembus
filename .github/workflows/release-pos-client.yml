@@ -29,10 +29,15 @@ on:
           - stable
         default: qa
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-release:
     name: Build and Deploy Release to Nembus Cloud
     runs-on: windows-latest
+    timeout-minutes: 20
 
     env:
       CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
@@ -44,17 +49,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+
+      - name: Fetch release tags
+        shell: bash
+        run: git fetch --tags --no-recurse-submodules
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/frontend/package-lock.json
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25'
+          go-version: '1.25.x'
+          cache: true
+          cache-dependency-path: |
+            apps/pos-client/go.sum
+            packages/core/go.sum
 
       - name: Determine Version Tag
         id: versioning
@@ -84,20 +99,28 @@ jobs:
           Write-Host "Resolved Version Tag: $newTag"
           echo "VERSION=$newTag" >> $env:GITHUB_OUTPUT
 
-      - name: Install Wails CLI
+      - name: Cache Go CLI tools (wails & swag)
+        id: cache-go-tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/bin/wails.exe
+            ~/go/bin/swag.exe
+          key: ${{ runner.os }}-pos-cli-tools-go1.25
+
+      - name: Install Wails & Swag CLIs
+        if: steps.cache-go-tools.outputs.cache-hit != 'true'
         run: |
           go install github.com/wailsapp/wails/v2/cmd/wails@latest
+          go install github.com/swaggo/swag/cmd/swag@latest
 
       - name: Install Frontend Dependencies
-        run: |
-          cd apps/frontend
-          npm ci --legacy-peer-deps
+        working-directory: apps/frontend
+        run: npm ci --legacy-peer-deps
 
       - name: Generate Swagger Docs
-        run: |
-          go install github.com/swaggo/swag/cmd/swag@latest
-          cd apps/pos-client
-          swag init -o docs/swagger --parseDependency --parseInternal
+        working-directory: apps/pos-client
+        run: swag init -o docs/swagger --parseDependency --parseInternal
 
       - name: Run POS Client Tests
         shell: powershell
@@ -153,11 +176,7 @@ jobs:
           $uploadUrl = "$env:CLOUD_URL/api/v1/releases/upload"
           $filePath = (Resolve-Path "apps/pos-client/build/bin/nembus-client.exe").Path
           Write-Host "Uploading release $env:VERSION ($env:CHANNEL) to $uploadUrl..."
-          
-          $headers = @{
-              "X-Release-Secret" = "$env:RELEASE_SECRET"
-          }
-          
+
           # Form multipart request with curl.exe (standard in Windows GitHub Actions runner)
           & curl.exe -s -S -X POST $uploadUrl `
               -H "X-Release-Secret: $env:RELEASE_SECRET" `
@@ -172,7 +191,7 @@ jobs:
 
           Write-Host "HTTP Response Code: $httpCode"
           Get-Content upload_response.json
-          
+
           if ($httpCode -ne "201" -and $httpCode -ne "200") {
               Write-Error "Failed to upload release to Cloud Server. HTTP Code: $httpCode"
               exit 1

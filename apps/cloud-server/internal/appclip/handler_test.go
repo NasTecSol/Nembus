@@ -173,14 +173,50 @@ func TestGetAASAIncludesTeamIDPrefix(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "4Y49KAWKZE.com.nembus.pos.Clip") {
+	if !strings.Contains(body, "4Y49KAWKZE.com.nastecsol.nembus.Clip") {
 		t.Fatalf("expected clip appID with team prefix, got: %s", body)
 	}
-	if !strings.Contains(body, "4Y49KAWKZE.com.nembus.pos") {
+	if !strings.Contains(body, "4Y49KAWKZE.com.nastecsol.nembus") {
 		t.Fatalf("expected parent appID with team prefix, got: %s", body)
 	}
 	if !strings.Contains(body, "/clip/o/*") || !strings.Contains(body, "/clip/p/*") {
 		t.Fatalf("expected /clip/o/* and /clip/p/* components, got: %s", body)
+	}
+}
+
+func TestGetAssetLinksReturnsAndroidAppLinks(t *testing.T) {
+	r := setupTestRouter(newMemStore(), &mockResolver{})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/.well-known/assetlinks.json", nil)
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	var statements []struct {
+		Relation []string `json:"relation"`
+		Target   struct {
+			Namespace              string   `json:"namespace"`
+			PackageName            string   `json:"package_name"`
+			SHA256CertFingerprints []string `json:"sha256_cert_fingerprints"`
+		} `json:"target"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &statements); err != nil {
+		t.Fatalf("expected valid JSON array, got error %v: %s", err, w.Body.String())
+	}
+	if len(statements) != 1 {
+		t.Fatalf("expected 1 statement, got %d", len(statements))
+	}
+	st := statements[0]
+	if len(st.Relation) != 1 || st.Relation[0] != "delegate_permission/common.handle_all_urls" {
+		t.Fatalf("unexpected relation: %v", st.Relation)
+	}
+	if st.Target.Namespace != "android_app" || st.Target.PackageName != "com.nastecsol.nembus" {
+		t.Fatalf("unexpected target: %+v", st.Target)
+	}
+	wantFP := "E0:AB:1C:59:D1:93:D2:52:69:90:8E:FB:05:00:85:A8:F3:1E:0E:CE:D1:A6:06:D8:2D:28:8D:92:FB:9A:7A:24"
+	if len(st.Target.SHA256CertFingerprints) != 1 || st.Target.SHA256CertFingerprints[0] != wantFP {
+		t.Fatalf("unexpected fingerprints: %v", st.Target.SHA256CertFingerprints)
 	}
 }
 

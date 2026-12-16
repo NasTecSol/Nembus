@@ -9,7 +9,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.nembus.pos</string>
+		<string>group.com.nastecsol.nembus</string>
 	</array>
 </dict>
 </plist>

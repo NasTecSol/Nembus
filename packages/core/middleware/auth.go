@@ -274,6 +274,15 @@ func JWTAuthMiddleware() gin.HandlerFunc {
 		}
 
 		c.Set(string(ClaimsKey), claims)
+		if tokenUse, _ := claims["token_use"].(string); tokenUse == "kitchen_station" {
+			allowed := (c.Request.Method == http.MethodGet && c.Request.URL.Path == "/api/kitchen/display/tasks") ||
+				(c.Request.Method == http.MethodPatch && strings.HasPrefix(c.Request.URL.Path, "/api/kitchen/display/tasks/") && strings.HasSuffix(c.Request.URL.Path, "/status"))
+			if !allowed {
+				c.JSON(http.StatusForbidden, gin.H{"error": "station session is limited to its kitchen display"})
+				c.Abort()
+				return
+			}
+		}
 
 		c.Next()
 	}

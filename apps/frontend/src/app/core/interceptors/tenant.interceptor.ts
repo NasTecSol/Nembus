@@ -10,7 +10,8 @@ import { Observable } from 'rxjs';
 export class TenantInterceptor implements HttpInterceptor {
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || localStorage.getItem('pos_m2m_tenant_id') || '';
+    const stationDisplayRequest = !!sessionStorage.getItem('kitchen_display_token') && req.url.includes('/api/kitchen/display/');
+    const tenantId = stationDisplayRequest ? '' : (localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || localStorage.getItem('pos_m2m_tenant_id') || '');
 
     if (req.url.includes('/api/auth/login')) {
       const loginRequest = req.clone({

@@ -597,6 +597,7 @@ export class PosSignInComponent implements OnInit {
       localStorage.setItem("token", token);
       localStorage.setItem("decoded", JSON.stringify(decoded));
       this.authService.syncCurrencyAfterLogin(token, decoded);
+      this.storeService.refreshStorePriceLists();
       localStorage.removeItem("cashier_mode");
       localStorage.removeItem("cashier_id");
       this.sessionService.clearSession();
@@ -747,6 +748,7 @@ export class PosSignInComponent implements OnInit {
       localStorage.setItem("token", token);
       localStorage.setItem("decoded", JSON.stringify(decoded));
       this.authService.syncCurrencyAfterLogin(token, decoded);
+      this.storeService.refreshStorePriceLists();
       localStorage.setItem("cashier_mode", "true");
       localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -886,6 +888,7 @@ export class PosSignInComponent implements OnInit {
               localStorage.setItem("organization_id", String(cashierOrgId));
             }
             this.authService.syncCurrencyAfterLogin(token, decoded, cashierOrgId);
+            this.storeService.refreshStorePriceLists();
             localStorage.setItem("cashier_mode", "true");
             localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
@@ -979,6 +982,7 @@ export class PosSignInComponent implements OnInit {
           localStorage.setItem("organization_id", String(adminOrgId));
         }
         this.authService.syncCurrencyAfterLogin(token, decoded, adminOrgId);
+        this.storeService.refreshStorePriceLists();
         localStorage.removeItem("cashier_mode");
         localStorage.removeItem("cashier_id");
         if (!this.capabilities.isPos) {

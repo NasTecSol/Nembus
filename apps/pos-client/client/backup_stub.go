@@ -277,6 +277,8 @@ func restoreSQL(sqlFilePath, dbURL string) error {
 	var inCopy bool
 	var copyCmd string
 	var copyData bytes.Buffer
+	var copyTables, nonEmptyTables int
+	var totalCopiedRows int64
 	skipAdministrativeSection := false
 
 	for scanner.Scan() {
@@ -289,8 +291,11 @@ func restoreSQL(sqlFilePath, dbURL string) error {
 				res, err := conn.PgConn().CopyFrom(ctx, bytes.NewReader(copyData.Bytes()), copyCmd)
 				if err != nil {
 					return fmt.Errorf("restore COPY failed (%s): %w", copyCmd, err)
-				} else {
-					log.Printf("Restored %d rows via COPY", res.RowsAffected())
+				}
+				copyTables++
+				if rows := res.RowsAffected(); rows > 0 {
+					nonEmptyTables++
+					totalCopiedRows += rows
 				}
 				inCopy = false
 				copyCmd = ""
@@ -353,6 +358,10 @@ func restoreSQL(sqlFilePath, dbURL string) error {
 		if err := executeStatements(ctx, conn, currentSQL.String()); err != nil {
 			return err
 		}
+	}
+
+	if copyTables > 0 {
+		log.Printf("Restored %d rows across %d non-empty tables (%d total COPY blocks)", totalCopiedRows, nonEmptyTables, copyTables)
 	}
 
 	// COPY preserves explicit IDs, including any stale sequence state from the
