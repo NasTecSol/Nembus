@@ -273,6 +273,12 @@
               "zone.js/testing"
             ],
             "tsConfig": "tsconfig.spec.json",
+            "fileReplacements": [
+              {
+                "replace": "src/app/core/services/pglite-web-bridge.service.ts",
+                "with": "src/app/core/services/pglite-web-bridge.service.spec-stub.ts"
+              }
+            ],
             "inlineStyleLanguage": "scss",
             "assets": [
               "src/assets",

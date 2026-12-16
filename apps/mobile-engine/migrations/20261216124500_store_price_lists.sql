@@ -1,3 +1,4 @@
+-- +goose Up
 -- Store-level price list assignments and default resolution support.
 CREATE TABLE IF NOT EXISTS store_price_lists (
     id SERIAL PRIMARY KEY,
@@ -29,6 +30,7 @@ WHERE s.default_price_list_id IS NOT NULL
 ON CONFLICT (store_id, price_list_id) DO NOTHING;
 
 -- Record change log for offline POS sync when trigger function is present.
+-- +goose StatementBegin
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
@@ -38,3 +40,4 @@ BEGIN
             FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('store_price_lists');
     END IF;
 END $$;
+-- +goose StatementEnd
