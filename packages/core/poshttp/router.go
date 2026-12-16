@@ -87,6 +87,7 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 	}
 
 	r.GET("/health", healthCheck)
+	r.GET("/api/customer-display/state", handler.GetCustomerDisplayState)
 
 	if cfg.Env == "development" || cfg.Env == "dev" {
 		devHandler := handler.NewDevHandler()
@@ -157,6 +158,8 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 
 	// Local onboarding bootstraps a locally signed JWT using the shared M2M key.
 	router.RegisterM2MRoutes(r.Group("/api"), handler.NewM2MHandler())
+	kitchenHandler := handler.NewKitchenHandler()
+	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
 
 	api := r.Group("/api")
 	api.Use(middleware.JWTAuthMiddleware())
@@ -211,9 +214,11 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 		router.RegisterUomPackagingTemplateRoutes(api, uomPackagingTemplateHandler)
 		restaurantHandler := handler.NewRestaurantHandler(restaurantUC)
 		router.RegisterRestaurantRoutes(api, restaurantHandler)
+		router.RegisterKitchenRoutes(api, kitchenHandler)
 		customerHandler := handler.NewCustomerHandler(customerUC)
 		customerHandler.EnableLocalCreationSync()
 		router.RegisterCustomerRoutes(api, customerHandler)
+		api.POST("/customer-display/state", handler.PublishCustomerDisplayState)
 		businessPartnerHandler := handler.NewBusinessPartnerHandler(businessPartnerUC)
 		router.RegisterBusinessPartnerRoutes(api, businessPartnerHandler)
 		bpPriceContractHandler := handler.NewBPPriceContractHandler(bpPriceContractUC)

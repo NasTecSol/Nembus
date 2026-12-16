@@ -452,6 +452,105 @@ CREATE TABLE restaurant_order_items (
     updated_at                TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Kitchen operations are tracked per station task, not only on the parent order.
+CREATE TABLE kitchen_stations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    code VARCHAR(50) NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    output_mode VARCHAR(16) NOT NULL DEFAULT 'display'
+        CHECK (output_mode IN ('display', 'printer', 'both')),
+    output_device_id TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    display_order INTEGER NOT NULL DEFAULT 0,
+    metadata JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (store_id, code)
+);
+
+CREATE TABLE kitchen_station_menu_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    station_id UUID NOT NULL REFERENCES kitchen_stations(id) ON DELETE CASCADE,
+    menu_item_id INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (station_id, menu_item_id)
+);
+
+CREATE TABLE kitchen_station_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    order_id UUID NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,
+    order_item_id UUID NOT NULL REFERENCES restaurant_order_items(id) ON DELETE CASCADE,
+    station_id UUID NOT NULL REFERENCES kitchen_stations(id) ON DELETE RESTRICT,
+    submission_id UUID NOT NULL,
+    item_snapshot JSONB NOT NULL DEFAULT '{}',
+    quantity DECIMAL(15,3) NOT NULL DEFAULT 1,
+    status VARCHAR(20) NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'preparing', 'ready', 'served', 'cancelled')),
+    version INTEGER NOT NULL DEFAULT 1,
+    queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at TIMESTAMP,
+    ready_at TIMESTAMP,
+    served_at TIMESTAMP,
+    cancelled_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (order_item_id, station_id, submission_id)
+);
+
+CREATE INDEX idx_kitchen_station_tasks_station_status
+    ON kitchen_station_tasks (station_id, status, queued_at);
+CREATE INDEX idx_kitchen_station_tasks_order
+    ON kitchen_station_tasks (order_id, created_at);
+
+CREATE TABLE kitchen_station_task_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    task_id UUID NOT NULL REFERENCES kitchen_station_tasks(id) ON DELETE CASCADE,
+    from_status VARCHAR(20),
+    to_status VARCHAR(20) NOT NULL,
+    changed_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    device_id TEXT,
+    notes TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE kitchen_print_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    task_id UUID NOT NULL REFERENCES kitchen_station_tasks(id) ON DELETE CASCADE,
+    station_id UUID NOT NULL REFERENCES kitchen_stations(id) ON DELETE CASCADE,
+    device_id TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    payload JSONB NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'printing', 'printed', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    claimed_at TIMESTAMP,
+    printed_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_kitchen_print_jobs_device_status
+    ON kitchen_print_jobs (device_id, status, created_at);
+
+-- Preserve the existing store-wide KDS experience for every existing menu item.
+INSERT INTO kitchen_stations (store_id, code, name, output_mode)
+SELECT s.id, 'GENERAL', 'General Kitchen', 'display'
+FROM stores s
+ON CONFLICT (store_id, code) DO NOTHING;
+
+INSERT INTO kitchen_station_menu_items (store_id, station_id, menu_item_id)
+SELECT mi.store_id, ks.id, mi.id
+FROM menu_items mi
+JOIN kitchen_stations ks ON ks.store_id = mi.store_id AND ks.code = 'GENERAL'
+ON CONFLICT (station_id, menu_item_id) DO NOTHING;
+
 CREATE TABLE restaurant_order_status_history (
     id                  BIGSERIAL PRIMARY KEY,
     restaurant_order_id UUID         NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,

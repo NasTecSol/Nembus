@@ -135,6 +135,16 @@ DROP TRIGGER IF EXISTS trg_sync_restaurant_orders ON restaurant_orders;
 CREATE TRIGGER trg_sync_restaurant_orders AFTER INSERT OR UPDATE ON restaurant_orders FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_orders');
 DROP TRIGGER IF EXISTS trg_sync_restaurant_order_items ON restaurant_order_items;
 CREATE TRIGGER trg_sync_restaurant_order_items AFTER INSERT OR UPDATE ON restaurant_order_items FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_order_items');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_stations ON kitchen_stations;
+CREATE TRIGGER trg_sync_kitchen_stations AFTER INSERT OR UPDATE ON kitchen_stations FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_stations');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_menu_items ON kitchen_station_menu_items;
+CREATE TRIGGER trg_sync_kitchen_station_menu_items AFTER INSERT OR UPDATE ON kitchen_station_menu_items FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_menu_items');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_tasks ON kitchen_station_tasks;
+CREATE TRIGGER trg_sync_kitchen_station_tasks AFTER INSERT OR UPDATE ON kitchen_station_tasks FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_tasks');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_task_events ON kitchen_station_task_events;
+CREATE TRIGGER trg_sync_kitchen_station_task_events AFTER INSERT OR UPDATE ON kitchen_station_task_events FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_task_events');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_print_jobs ON kitchen_print_jobs;
+CREATE TRIGGER trg_sync_kitchen_print_jobs AFTER INSERT OR UPDATE ON kitchen_print_jobs FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_print_jobs');
 `
 
 // OrderSubmitter submits a fulfilled sales order to ZATCA (satisfied by *localzatca.Reporter and *corezatca.Service).

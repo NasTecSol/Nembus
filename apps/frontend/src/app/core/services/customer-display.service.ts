@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { CartState } from '../store/cart/cart.state';
 import { CartStateModel } from '../store/cart/cart.model';
+import { environment } from '../../../environments/environment';
+import { HttpClient } from '@angular/common/http';
 
 @Injectable({
   providedIn: 'root'
@@ -10,8 +12,15 @@ export class CustomerDisplayService {
   private channel = new BroadcastChannel('npos_customer_display');
   private displayWindow: Window | null = null;
   private isBroadcasting = false;
+  private stateApiBase = environment.baseUrl;
 
-  constructor(private store: Store) {
+  constructor(private store: Store, private http: HttpClient) {
+    const bridge = (window as any)?.go?.main?.App;
+    if (bridge?.GetLocalDisplayBaseURL) {
+      Promise.resolve(bridge.GetLocalDisplayBaseURL()).then((base: string) => this.stateApiBase = base).catch(() => undefined);
+    } else if (window.location.origin.startsWith('http')) {
+      this.stateApiBase = window.location.origin;
+    }
     // Listen for requests from the customer display (e.g. on reload) to send the current cart state
     this.channel.onmessage = (event) => {
       if (event.data && event.data.type === 'REQUEST_CURRENT_CART') {
@@ -66,8 +75,23 @@ export class CustomerDisplayService {
 
     // Opens the entrypoint index.html with a query parameter route indicating the target subroute.
     // This allows Wails to load the file successfully (no 404) and Angular handles the routing client-side.
+    const wailsApp = (window as any)?.go?.main?.App;
+    const baseUrl = wailsApp?.GetLocalDisplayBaseURL
+      ? await wailsApp.GetLocalDisplayBaseURL()
+      : (window.location.origin.startsWith('http') ? window.location.origin : environment.baseUrl);
+    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/index.html?route=customer-display`;
+    if (wailsApp?.OpenExternalDisplayWindow) {
+      try {
+        await wailsApp.OpenExternalDisplayWindow(displayUrl, left, top, width, height);
+        console.log('✅ CustomerDisplay: Edge app window launched');
+        setTimeout(() => this.broadcastCart(this.store.selectSnapshot(CartState.selectCart)), 1000);
+        return;
+      } catch (error) {
+        console.warn('Could not launch customer display in Edge; using a browser window.', error);
+      }
+    }
     this.displayWindow = window.open(
-      '/index.html?route=customer-display',
+      displayUrl,
       'NPOS_CustomerDisplay',
       `left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes`
     );
@@ -109,16 +133,13 @@ export class CustomerDisplayService {
     qrDataUrl?: string | null,
     qrMode: 'order_tracker' | 'receipt' = 'receipt'
   ): void {
+    const state = { type: 'ORDER_COMPLETED', payload: cart, qrDataUrl: qrDataUrl ?? null, qrMode };
     try {
-      this.channel.postMessage({
-        type: 'ORDER_COMPLETED',
-        payload: cart,
-        qrDataUrl: qrDataUrl ?? null,
-        qrMode
-      });
+      this.channel.postMessage(state);
     } catch (e) {
       console.error('CustomerDisplayService: Failed to broadcast order completed', e);
     }
+    this.publishState(state);
   }
 
   private broadcastCart(cart: CartStateModel): void {
@@ -130,5 +151,12 @@ export class CustomerDisplayService {
     } catch (e) {
       console.error('CustomerDisplayService: Failed to broadcast cart update', e);
     }
+    this.publishState({ type: 'CART_UPDATE', payload: cart });
+  }
+
+  private publishState(state: unknown): void {
+    this.http.post(`${this.stateApiBase.replace(/\/$/, '')}/api/customer-display/state`, state).subscribe({
+      error: error => console.debug('Customer display local API is not available:', error?.message || error)
+    });
   }
 }
