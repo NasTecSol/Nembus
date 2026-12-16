@@ -4,8 +4,8 @@ import "testing"
 
 func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 	entities := PullEntityTypes()
-	if len(entities) != 33 {
-		t.Fatalf("expected 33 PullEntityTypes, got %d", len(entities))
+	if len(entities) != 34 {
+		t.Fatalf("expected 34 PullEntityTypes, got %d", len(entities))
 	}
 	for idx, entity := range entities {
 		if got := PullEntityRank(entity); got != idx {
@@ -29,6 +29,7 @@ func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 		{"products", "product_variants"},
 		{"product_variants", "product_barcodes"},
 		{"price_lists", "product_prices"},
+		{"price_lists", "store_price_lists"},
 		{"products", "product_prices"},
 		{"menu_categories", "menu_items"},
 		{"stock_counts", "stock_count_lines"},
@@ -40,10 +41,10 @@ func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 		}
 	}
 
-	// Only the 7 join/leaf tables allow hard DELETE tombstones
+	// Only the 8 join/leaf tables allow hard DELETE tombstones
 	leafTables := LeafDeleteEntityTypes()
-	if len(leafTables) != 7 {
-		t.Fatalf("expected 7 LeafDeleteEntityTypes, got %d", len(leafTables))
+	if len(leafTables) != 8 {
+		t.Fatalf("expected 8 LeafDeleteEntityTypes, got %d", len(leafTables))
 	}
 	for _, leaf := range leafTables {
 		if !IsLeafDeleteEntity(leaf) {

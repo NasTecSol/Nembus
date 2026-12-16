@@ -58,6 +58,7 @@ func PullEntityTypes() []string {
 		"organizations",
 		"printing_templates",
 		"store_receipt_settings",
+		"store_price_lists",
 	}
 }
 
@@ -91,6 +92,7 @@ func LeafDeleteEntityTypes() []string {
 		"product_barcodes",
 		"menu_item_availability_schedules",
 		"product_prices",
+		"store_price_lists",
 	}
 }
 
