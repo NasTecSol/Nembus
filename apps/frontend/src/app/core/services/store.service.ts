@@ -30,6 +30,7 @@ export interface PriceListTab {
   type: string; // 'retail', 'wholesale', 'promotional'
   label: string; // Display label for tab
   isDefault: boolean;
+  currencyCode?: string;
 }
 
 export type SalesMode = 'retail' | 'wholesale' | 'all';
@@ -124,13 +125,24 @@ export class StoreService {
     // Extract and set payment options
     this.extractPaymentOptions(store);
 
-    // In Backoffice, resolve display currency from the store's default (or first active) price list
-    if (!this.capabilities?.isPos && store?.id) {
-      this.syncBackofficeStoreCurrency(store);
+    // Resolve display currency from the store's default (or first active) price list
+    if (store?.id) {
+      this.syncStoreCurrencyAndTabs(store);
     }
   }
 
-  private syncBackofficeStoreCurrency(store: StoreData): void {
+  /**
+   * Refresh store price lists & currency from backend for the currently bound store
+   * (e.g. right after POS login once JWT is available).
+   */
+  refreshStorePriceLists(): void {
+    const store = this.storeDataSubject.getValue();
+    if (store?.id) {
+      this.syncStoreCurrencyAndTabs(store);
+    }
+  }
+
+  private syncStoreCurrencyAndTabs(store: StoreData): void {
     const storeId = Number(store.id);
     if (!Number.isInteger(storeId) || storeId <= 0 || !this.currencyService) {
       return;
@@ -163,6 +175,7 @@ export class StoreService {
         if (typeof code === 'string' && code.trim() !== '') {
           this.currencyService?.setCurrency(code);
           console.info(`💱 [Currency] Store ${storeId} default price list currency: ${this.currencyService?.code}`);
+          this.syncPosTabsFromStorePriceLists(storeId);
           return;
         }
         console.info(`💱 [Currency] Store ${storeId} price-list-default had no currency_code, checking store price lists...`);
@@ -172,6 +185,22 @@ export class StoreService {
         if (this.activeCurrencyStoreId !== storeId) return;
         console.info(`💱 [Currency] Store ${storeId} price-list-default unavailable, checking store price lists...`);
         this.fallbackToStorePriceListsCurrency(storeId);
+      },
+    });
+  }
+
+  private syncPosTabsFromStorePriceLists(storeId: number): void {
+    if (!this.capabilities?.isPos) return;
+    this.getStorePriceLists(storeId).subscribe({
+      next: (res) => {
+        if (this.activeCurrencyStoreId !== storeId) return;
+        const rows = this.unwrapPriceListRows(res);
+        if (rows.length > 0) {
+          this.applyPriceListRows(rows);
+        }
+      },
+      error: () => {
+        // Keep existing metadata tabs if offline/unavailable
       },
     });
   }
@@ -186,13 +215,10 @@ export class StoreService {
     this.getStorePriceLists(storeId).subscribe({
       next: (res) => {
         if (this.activeCurrencyStoreId !== storeId) return;
-        const rows: any[] = Array.isArray(res)
-          ? res
-          : Array.isArray(res?.data)
-            ? res.data
-            : Array.isArray(res?.data?.price_lists)
-              ? res.data.price_lists
-              : [];
+        const rows = this.unwrapPriceListRows(res);
+        if (this.capabilities?.isPos && rows.length > 0) {
+          this.applyPriceListRows(rows);
+        }
         const activeRows = rows.filter((pl: any) => pl?.is_active !== false);
         const def = activeRows.find((pl: any) => pl?.is_default && pl?.currency_code);
         const first = activeRows.find((pl: any) => pl?.currency_code);
@@ -212,12 +238,25 @@ export class StoreService {
     });
   }
 
+  private unwrapPriceListRows(res: any): any[] {
+    return Array.isArray(res)
+      ? res
+      : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.data?.price_lists)
+          ? res.data.price_lists
+          : [];
+  }
+
   /**
    * Extract price lists from store metadata and create tabs
    */
   private extractPriceLists(store: StoreData): void {
     const priceLists = store.metadata?.price_lists || [];
-    
+    this.applyPriceListRows(priceLists);
+  }
+
+  private applyPriceListRows(priceLists: any[]): void {
     // Filter active price lists only
     const activePriceLists = priceLists.filter((pl: any) => pl.is_active);
 
@@ -228,7 +267,8 @@ export class StoreService {
       name: pl.name,
       type: pl.price_list_type || 'retail',
       label: this.getPriceListLabel(pl.price_list_type || 'retail'),
-      isDefault: pl.is_default || false
+      isDefault: pl.is_default || false,
+      currencyCode: pl.currency_code
     }));
 
     // Sort: default first, then by type
@@ -280,6 +320,9 @@ export class StoreService {
    */
   setActivePriceList(priceList: PriceListTab): void {
     this.activePriceListSubject.next(priceList);
+    if (priceList?.currencyCode) {
+      this.currencyService?.setCurrency(priceList.currencyCode);
+    }
     console.log('✅ Active price list changed to:', priceList);
   }
   /**
