@@ -30,8 +30,8 @@ func DefaultConfig() Config {
 	return Config{
 		PublicBaseURL: "https://nembus.nashrms.com",
 		AppleTeamID:   "4Y49KAWKZE",
-		AppBundleID:   "com.nembus.pos",
-		ClipBundleID:  "com.nembus.pos.Clip",
+		AppBundleID:   "com.nastecsol.nembus",
+		ClipBundleID:  "com.nastecsol.nembus.Clip",
 	}
 }
 

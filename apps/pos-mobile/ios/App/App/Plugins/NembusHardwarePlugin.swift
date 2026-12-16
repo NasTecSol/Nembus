@@ -17,7 +17,7 @@ public class NembusHardwarePlugin: CAPPlugin, CAPBridgedPlugin, CBCentralManager
     private static let printTimeoutSeconds: TimeInterval = 15.0
     private static let withoutResponseDrainDelaySeconds: TimeInterval = 0.25
 
-    private let bleQueue = DispatchQueue(label: "com.nembus.pos.hardware.ble")
+    private let bleQueue = DispatchQueue(label: "com.nastecsol.nembus.hardware.ble")
     private var centralManager: CBCentralManager?
 
     // Scan state

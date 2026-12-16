@@ -148,10 +148,10 @@ func TestGetAASAIncludesTeamIDPrefix(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "4Y49KAWKZE.com.nembus.pos.Clip") {
+	if !strings.Contains(body, "4Y49KAWKZE.com.nastecsol.nembus.Clip") {
 		t.Fatalf("expected clip appID with team prefix, got: %s", body)
 	}
-	if !strings.Contains(body, "4Y49KAWKZE.com.nembus.pos") {
+	if !strings.Contains(body, "4Y49KAWKZE.com.nastecsol.nembus") {
 		t.Fatalf("expected parent appID with team prefix, got: %s", body)
 	}
 	if !strings.Contains(body, "/clip/o/*") || !strings.Contains(body, "/clip/p/*") {
