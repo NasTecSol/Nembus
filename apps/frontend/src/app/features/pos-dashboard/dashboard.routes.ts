@@ -51,6 +51,13 @@ export const POS_DASHBOARD_ROUTES: Routes = [
       ),
   },
   {
+    path: "kitchen-settings",
+    loadComponent: () =>
+      import("../restaurant/components/kitchen-settings/kitchen-settings.component").then(
+        (m) => m.KitchenSettingsComponent
+      ),
+  },
+  {
     path: "active-orders",
     loadComponent: () =>
       import("../restaurant/components/active-orders/active-orders.component").then(

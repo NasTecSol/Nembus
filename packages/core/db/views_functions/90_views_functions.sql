@@ -4946,3 +4946,8 @@ DROP TRIGGER IF EXISTS trg_change_log_store_receipt_settings ON store_receipt_se
 CREATE TRIGGER trg_change_log_store_receipt_settings
     AFTER INSERT OR UPDATE ON store_receipt_settings
     FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('store_receipt_settings');
+
+DROP TRIGGER IF EXISTS trg_change_log_store_price_lists ON store_price_lists;
+CREATE TRIGGER trg_change_log_store_price_lists
+    AFTER INSERT OR UPDATE OR DELETE ON store_price_lists
+    FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('store_price_lists');

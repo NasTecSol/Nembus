@@ -16,9 +16,10 @@ type DriverStatus struct {
 	Message            string `json:"message"`
 	NeedsDriverRepair  bool   `json:"needs_driver_repair"`
 	WBFReaderDetected  bool   `json:"wbf_reader_detected"`
-	PrimaryReaderStack string `json:"primary_reader_stack,omitempty"`
-	UnsupportedWBF     bool   `json:"unsupported_wbf"`
-	SDKDeviceCount     int    `json:"sdk_device_count"`
+	PrimaryReaderStack string         `json:"primary_reader_stack,omitempty"`
+	UnsupportedWBF     bool           `json:"unsupported_wbf"`
+	USBReaders         []USBReaderPnP `json:"usb_readers,omitempty"`
+	SDKDeviceCount     int            `json:"sdk_device_count"`
 	ReaderReady        bool   `json:"reader_ready"`
 	WinBioNativeMode   bool   `json:"winbio_native_mode"`
 }

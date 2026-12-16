@@ -21,10 +21,15 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-release:
     name: Build and Deploy Biometric Agent to Nembus Cloud
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       contents: write
@@ -33,56 +38,61 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+
+      - name: Fetch release tags
+        run: git fetch --tags --no-recurse-submodules
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25'
+          go-version: '1.25.x'
+          cache: true
+          cache-dependency-path: |
+            apps/biometric-agent/go.sum
+            packages/core/go.sum
 
       - name: Determine Version Tag
         id: versioning
-        shell: powershell
+        shell: bash
         run: |
-          $manualVersion = "${{ inputs.version }}"
-          if ($manualVersion) {
-              $cleanVer = $manualVersion.TrimStart("bio-").TrimStart("v")
-              $newTag = "bio-v$cleanVer"
-          } else {
-              $tags = git tag --sort=-v:refname | Where-Object { $_ -like "bio-v*" }
-              $latestTag = $tags | Select-Object -First 1
-              if (-not $latestTag) {
-                  $newTag = "bio-v1.0.0"
-              } else {
-                  $versionString = $latestTag.TrimStart("bio-v")
-                  $parts = $versionString.Split(".")
-                  if ($parts.Count -eq 3) {
-                      $major = [int]$parts[0]
-                      $minor = [int]$parts[1]
-                      $patch = [int]$parts[2] + 1
-                      $newTag = "bio-v$major.$minor.$patch"
-                  } else {
-                      $newTag = "bio-v1.0.0"
-                  }
-              }
-          }
-          $cleanVersion = $newTag.Replace("bio-", "")
-          Write-Host "Resolved Git Tag: $newTag"
-          Write-Host "Canonical Version: $cleanVersion"
-          echo "GIT_TAG=$newTag" >> $env:GITHUB_OUTPUT
-          echo "VERSION=$cleanVersion" >> $env:GITHUB_OUTPUT
+          set -euo pipefail
+          manual_version="${{ inputs.version }}"
+          if [ -n "$manual_version" ]; then
+            clean_ver="${manual_version#bio-}"
+            clean_ver="${clean_ver#v}"
+            new_tag="bio-v${clean_ver}"
+          else
+            latest_tag="$(git tag --sort=-v:refname | grep -E '^bio-v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+            if [ -z "$latest_tag" ]; then
+              new_tag="bio-v1.0.0"
+            else
+              ver="${latest_tag#bio-v}"
+              IFS='.' read -r major minor patch <<< "$ver"
+              new_tag="bio-v${major}.${minor}.$((patch + 1))"
+            fi
+          fi
+          clean_version="${new_tag#bio-}"
+          echo "Resolved Git Tag: $new_tag"
+          echo "Canonical Version: $clean_version"
+          echo "GIT_TAG=$new_tag" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$clean_version" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux Systray Dependencies (for unit tests)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libayatana-appindicator3-dev libgtk-3-dev
 
       - name: Run Biometric Agent Vet & Tests
-        shell: powershell
         env:
           GOPRIVATE: github.com/NasTecSol/*
           GONOSUMCHECK: github.com/NasTecSol/*
         run: |
           cd apps/biometric-agent
-          go vet ./...
           go test ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go vet ./...
 
-      - name: Build Biometric Agent Executable
+      - name: Cross-Compile Biometric Agent Executable (Windows amd64)
         env:
           VERSION: ${{ steps.versioning.outputs.VERSION }}
           OTEL_ENDPOINT: ${{ secrets.OTEL_ENDPOINT || 'https://otel.nashrms.com' }}
@@ -91,29 +101,23 @@ jobs:
           GONOSUMCHECK: github.com/NasTecSol/*
         run: |
           cd apps/biometric-agent
-          $version = "${{ steps.versioning.outputs.VERSION }}"
-          $otelEndpoint = "$env:OTEL_ENDPOINT"
-          $otelToken = "$env:OTEL_INGEST_TOKEN"
-          $ldflags = "-X main.Version=$version -X main.OTelEndpoint=$otelEndpoint -X main.OTelIngestToken=$otelToken"
-          if (-not (Test-Path "bin")) {
-              New-Item -ItemType Directory -Path "bin" -Force | Out-Null
-          }
-          go build -ldflags "$ldflags" -o bin/nembus-biometric-agent.exe .
+          mkdir -p bin
+          ldflags="-X main.Version=${VERSION} -X main.OTelEndpoint=${OTEL_ENDPOINT} -X main.OTelIngestToken=${OTEL_INGEST_TOKEN}"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "$ldflags" -o bin/nembus-biometric-agent.exe .
 
       - name: Calculate Binary Checksum
         id: checksum
-        shell: powershell
         run: |
-          $exePath = "apps/biometric-agent/bin/nembus-biometric-agent.exe"
-          if (-not (Test-Path $exePath)) {
-              throw "Build failed: $exePath not found"
-          }
-          $hashResult = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLower()
-          Write-Host "Calculated SHA-256 Checksum: $hashResult"
-          echo "SHA256=$hashResult" >> $env:GITHUB_OUTPUT
+          exe_path="apps/biometric-agent/bin/nembus-biometric-agent.exe"
+          if [ ! -f "$exe_path" ]; then
+            echo "Build failed: $exe_path not found" >&2
+            exit 1
+          fi
+          hash_result="$(sha256sum "$exe_path" | awk '{print $1}')"
+          echo "Calculated SHA-256 Checksum: $hash_result"
+          echo "SHA256=$hash_result" >> "$GITHUB_OUTPUT"
 
       - name: Upload Release to Nembus Cloud Server
-        shell: powershell
         env:
           CLOUD_URL: ${{ secrets.CLOUD_URL || 'https://nembus.nashrms.com' }}
           RELEASE_SECRET: ${{ secrets.RELEASE_API_SECRET }}
@@ -122,26 +126,26 @@ jobs:
           MANDATORY: ${{ inputs.is_mandatory == true }}
           NOTES: ${{ inputs.release_notes || 'Automated release build triggered by release-biometric branch' }}
         run: |
-          $uploadUrl = "$env:CLOUD_URL/api/v1/releases/upload"
-          $filePath = (Resolve-Path "apps/biometric-agent/bin/nembus-biometric-agent.exe").Path
-          Write-Host "Uploading release $env:VERSION to $uploadUrl..."
-          & curl.exe -s -S -X POST $uploadUrl `
-              -H "X-Release-Secret: $env:RELEASE_SECRET" `
-              -F "app_name=biometric-agent" `
-              -F "version=$env:VERSION" `
-              -F "channel=stable" `
-              -F "release_notes=$env:NOTES" `
-              -F "checksum_sha256=$env:SHA256" `
-              -F "is_mandatory=$env:MANDATORY" `
-              -F "file=@$filePath" `
-              -o upload_response.json -w "%{http_code}" | Set-Variable httpCode
-          Write-Host "HTTP Response Code: $httpCode"
-          Get-Content upload_response.json
-          if ($httpCode -ne "201" -and $httpCode -ne "200") {
-              Write-Error "Failed to upload Biometric Agent release to Cloud Server. HTTP Code: $httpCode"
-              exit 1
-          }
-          Write-Host "Successfully published Biometric Agent release $env:VERSION to Nembus Cloud Server!"
+          upload_url="${CLOUD_URL}/api/v1/releases/upload"
+          file_path="apps/biometric-agent/bin/nembus-biometric-agent.exe"
+          echo "Uploading release ${VERSION} to ${upload_url}..."
+          http_code="$(curl -s -S -X POST "$upload_url" \
+            -H "X-Release-Secret: ${RELEASE_SECRET}" \
+            -F "app_name=biometric-agent" \
+            -F "version=${VERSION}" \
+            -F "channel=stable" \
+            -F "release_notes=${NOTES}" \
+            -F "checksum_sha256=${SHA256}" \
+            -F "is_mandatory=${MANDATORY}" \
+            -F "file=@${file_path}" \
+            -o upload_response.json -w "%{http_code}")"
+          echo "HTTP Response Code: ${http_code}"
+          cat upload_response.json
+          if [ "$http_code" != "201" ] && [ "$http_code" != "200" ]; then
+            echo "Failed to upload Biometric Agent release to Cloud Server. HTTP Code: ${http_code}" >&2
+            exit 1
+          fi
+          echo "Successfully published Biometric Agent release ${VERSION} to Nembus Cloud Server!"
 
       - name: Create Git Tag
         run: |

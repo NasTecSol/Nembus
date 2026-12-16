@@ -7,7 +7,12 @@ on:
     paths:
       - 'apps/frontend/**'
       - '.github/workflows/deploy-pos-web.yml'
+      - '!**/*.md'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,10 +22,13 @@ jobs:
   build-and-deploy:
     name: Build & Deploy POS Web (dev)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set GHCR owner lowercase
         shell: bash
@@ -42,8 +50,8 @@ jobs:
           context: apps/frontend
           file: apps/frontend/Dockerfile
           push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=pos-web
+          cache-to: type=gha,mode=max,scope=pos-web
           tags: |
             ghcr.io/${{ env.OWNER_LC }}/pos-web:dev
             ghcr.io/${{ env.OWNER_LC }}/pos-web:dev-${{ github.sha }}
@@ -62,8 +70,7 @@ jobs:
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USER }}" --password-stdin
 
             docker compose pull pos-web
-            docker compose up -d --no-deps pos-web
+            docker compose up -d --no-deps --wait pos-web
 
-            sleep 2
             docker compose ps pos-web
             docker image prune -f

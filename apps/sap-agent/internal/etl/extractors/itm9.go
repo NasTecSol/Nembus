@@ -6,9 +6,16 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync/atomic"
 
 	"github.com/NasTecSol/nembus-sap/mappings"
 )
+
+var lastITM9RowCount atomic.Int64
+
+func init() {
+	lastITM9RowCount.Store(-1)
+}
 
 // isITM9Missing reports whether the error means the ITM9 table itself does not exist
 // (pre-UoM-price SAP versions). This is the only failure that may safely fall back to ITM1.
@@ -60,6 +67,8 @@ func queryITM9(ctx context.Context, db *sql.DB, query string, args ...any) ([]ma
 	if scanErrs > 0 {
 		log.Printf("[SAP-AGENT] ⚠️ ITM9: skipped %d unscannable rows", scanErrs)
 	}
-	log.Printf("[SAP-AGENT] ITM9 UoM prices extracted: %d rows", len(items))
+	if count := int64(len(items)); lastITM9RowCount.Swap(count) != count {
+		log.Printf("[SAP-AGENT] ITM9 UoM prices extracted: %d rows", count)
+	}
 	return items, nil
 }

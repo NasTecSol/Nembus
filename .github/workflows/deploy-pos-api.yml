@@ -13,7 +13,12 @@ on:
       - 'go.work'
       - 'deploy/alloy/**'
       - '.github/workflows/deploy-pos-api.yml'
+      - '!**/*.md'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,10 +28,13 @@ jobs:
   build-and-deploy:
     name: Build & Deploy POS API (dev)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set GHCR owner lowercase
         shell: bash
@@ -48,8 +56,8 @@ jobs:
           context: .
           file: Dockerfile
           push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=pos-api
+          cache-to: type=gha,mode=max,scope=pos-api
           tags: |
             ghcr.io/${{ env.OWNER_LC }}/pos-api:dev
             ghcr.io/${{ env.OWNER_LC }}/pos-api:dev-${{ github.sha }}
@@ -99,9 +107,8 @@ jobs:
             # Run tenant & master migrations before restarting API
             docker compose run --rm pos-api /app/migrate-tenants -host-override=""
 
-            docker compose up -d --no-deps pos-api
+            docker compose up -d --no-deps --wait pos-api
             docker network connect nembus-observability-net "$(docker compose ps -q pos-api)" 2>/dev/null || true
 
-            sleep 3
             docker compose ps pos-api
             docker image prune -f
