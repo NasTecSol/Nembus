@@ -2,11 +2,12 @@ package router
 
 import (
 	"github.com/NasTecSol/nembus-core/handler"
+	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/gin-gonic/gin"
 )
 
 func RegisterGlAccountMappingRoutes(r *gin.RouterGroup, h *handler.GlAccountMappingsHandler) {
-	org := r.Group("/organizations/:id")
+	org := r.Group("/organizations/:id", middleware.RequirePermission("accounting:access"))
 	m := org.Group("/gl-account-mappings")
 	{
 		m.POST("", h.CreateGlAccountMapping)
