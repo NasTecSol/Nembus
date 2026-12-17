@@ -75,11 +75,11 @@
   </section>
 
   <div class="mt-6 flex h-10 items-center justify-end gap-3 border-t border-slate-100 pt-4">
-    <button type="button" class="wizard-edit-action wizard-edit-action-secondary" [disabled]="isSubmitting" (click)="skip()">
+    <button *ngIf="!isEditMode" type="button" class="wizard-edit-action wizard-edit-action-secondary" [disabled]="isSubmitting" (click)="skip()">
       <i class="fa fa-forward" aria-hidden="true"></i>
       Skip
     </button>
-    <button type="submit" class="wizard-edit-action wizard-edit-action-primary" [disabled]="isSubmitting">
+    <button type="submit" class="wizard-edit-action wizard-edit-action-primary" [disabled]="isSubmitting || (isEditMode && !hasInventoryChanges)">
       <i class="fa" [ngClass]="isSubmitting ? 'fa-spinner fa-spin' : 'fa-save'" aria-hidden="true"></i>
       {{ isSubmitting ? (isEditMode ? 'Saving inventory…' : ('INVENTORY.SUBMITTING' | translate)) : (isEditMode ? 'Save inventory changes' : ('INVENTORY.SUBMIT' | translate)) }}
     </button>

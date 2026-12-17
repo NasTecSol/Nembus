@@ -76,14 +76,22 @@ export class AddProductComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
-    const productId = Number(this.route.snapshot.paramMap.get("id") || 0);
-    this.isEditMode = productId > 0;
+    const navigationState = this.location.getState() as {
+      productId?: number;
+      organizationId?: number;
+    };
+    const routePath = this.route.snapshot.routeConfig?.path;
+    const isEditRoute = routePath === "edit" || routePath === "edit/:id";
+    const productId = Number(this.route.snapshot.paramMap.get("id") || navigationState?.productId || 0);
+    this.isEditMode = isEditRoute || productId > 0;
     this.addProductService.reset();
     this.completedSteps.clear();
     if (this.isEditMode) {
-      const organizationId = Number(this.route.snapshot.queryParamMap.get("organization_id") || 0);
-      if (!organizationId) {
-        this.router.navigate(["/products/list"]);
+      const organizationId = Number(
+        this.route.snapshot.queryParamMap.get("organization_id") || navigationState?.organizationId || 0
+      );
+      if (!productId || !organizationId) {
+        void this.router.navigate(["/products/list"]);
         return;
       }
       this.isLoading = true;
@@ -94,6 +102,9 @@ export class AddProductComponent implements OnInit, OnDestroy {
           this.addProductService.getVariantAxes(productId).subscribe({
             next: axesResponse => {
               const axes = axesResponse?.data || axesResponse || [];
+              if (axes.length > 0 && !this.addProductService.getHasVariants()) {
+                this.addProductService.setField("has_variants", true);
+              }
               this.addProductService.setVariantAttributes(axes.map((axis: any) => axis.name));
               this.addProductService.setVariantAxesData(axes);
               this.isLoading = false;
