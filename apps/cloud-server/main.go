@@ -200,6 +200,8 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	apiMigration.Use(middleware.AgentAPIKeyMiddleware())
 	router.RegisterSAPMigrationRoutes(apiMigration, sapMigrationHandler)
 
+	kitchenHandler := handler.NewKitchenHandler()
+	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
 	api := r.Group("/api")
 	api.Use(middleware.JWTAuthMiddleware())
 	api.Use(middleware.TenantMiddleware(tenantManager))
@@ -248,6 +250,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterUomPackagingTemplateRoutes(api, uomPackagingTemplateHandler)
 		restaurantHandler := handler.NewRestaurantHandler(restaurantUC)
 		router.RegisterRestaurantRoutes(api, restaurantHandler)
+		router.RegisterKitchenRoutes(api, kitchenHandler)
 		customerHandler := handler.NewCustomerHandler(customerUC)
 		router.RegisterCustomerRoutes(api, customerHandler)
 		businessPartnerHandler := handler.NewBusinessPartnerHandler(businessPartnerUC)
