@@ -102,6 +102,9 @@ export class AddProductComponent implements OnInit, OnDestroy {
           this.addProductService.getVariantAxes(productId).subscribe({
             next: axesResponse => {
               const axes = axesResponse?.data || axesResponse || [];
+              if (axes.length > 0 && !this.addProductService.getHasVariants()) {
+                this.addProductService.setField("has_variants", true);
+              }
               this.addProductService.setVariantAttributes(axes.map((axis: any) => axis.name));
               this.addProductService.setVariantAxesData(axes);
               this.isLoading = false;

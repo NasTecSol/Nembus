@@ -51,7 +51,6 @@ export interface UomRow {
   maxQty: number | null;
   duplicateError?: boolean;
   isManualPrice?: boolean;
-  isSaving?: boolean;
 }
 
 export interface PackagingTemplate {
@@ -85,6 +84,7 @@ export class PriceComponent implements OnInit, OnDestroy {
   uomOptions: { value: string; label: string; code?: string }[] = [];
   pricingRows: PricingRow[] = [this.emptyPricingRow()];
   pendingPriceDelete: PricingRow | null = null;
+  isUpdatingUomConversions = false;
   uomRows: UomRow[] = [];
   packagingTemplates: PackagingTemplate[] = [];
   selectedPackagingTemplateId: number | null = null;
@@ -854,6 +854,10 @@ export class PriceComponent implements OnInit, OnDestroy {
     return this.pricingRows.some(row => this.hasPriceChanged(row));
   }
 
+  get hasUomConversionChanges(): boolean {
+    return this.uomRows.some((row, index) => this.canSaveUomConversion(row, index));
+  }
+
   get hasBarcodeChanges(): boolean {
     return this.pricingRows.some(row => this.hasBarcodeChanged(row));
   }
@@ -904,59 +908,61 @@ export class PriceComponent implements OnInit, OnDestroy {
       row.maxQty !== row.originalMaxQty;
   }
 
-  saveUomConversion(rowIndex: number): void {
+  updateUomConversionsOnly(): void {
     const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
     if (!productId) return;
-    const row = this.uomRows[rowIndex];
-    if (!row?.uomId || !Number(row.convFactor) || Number(row.convFactor) <= 0) {
-      this.toasty.error("Select a pack unit and enter a conversion factor.");
+    const changedRows = this.uomRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row, index }) => this.canSaveUomConversion(row, index));
+    if (!changedRows.length) {
+      this.toasty.success("No UOM conversion changes");
       return;
     }
 
-    const parentUomId = row.conversionId
-      ? null
-      : this.getConversionParentUomId(row, rowIndex);
-    if (!row.conversionId && parentUomId === null) {
-      this.toasty.error("Each packaging unit must reference the base unit or an earlier packaging unit.");
-      return;
-    }
+    this.isUpdatingUomConversions = true;
+    const requests = changedRows.map(({ row, index }) => {
+      const conversionFactor = Number(row.convFactor);
+      const parentUomId = row.conversionId
+        ? null
+        : this.getConversionParentUomId(row, index);
+      const payload = {
+        conversion_factor: String(conversionFactor),
+        is_default: false,
+        metadata: {},
+      };
+      const request = row.conversionId
+        ? this.addProductService.updateUomConversion(row.conversionId, payload)
+        : this.http.post<any>(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
+            from_uom_id: Number(row.uomId),
+            to_uom_id: parentUomId,
+            ...payload,
+          });
+      return request.pipe(
+        tap((response: any) => {
+          if (!row.conversionId) {
+            row.conversionId = Number(response?.data?.id ?? response?.id) || undefined;
+            row.parentUomId = parentUomId ?? undefined;
+          }
+          row.originalConversionFactor = conversionFactor;
+        })
+      );
+    });
 
-    const isNew = !row.conversionId;
-    const payload = {
-      conversion_factor: String(row.convFactor),
-      is_default: false,
-      metadata: {},
-    };
-    const request = row.conversionId
-      ? this.addProductService.updateUomConversion(row.conversionId, payload)
-      : this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
-          from_uom_id: Number(row.uomId),
-          to_uom_id: parentUomId,
-          ...payload,
-        });
-
-    row.isSaving = true;
-    request.subscribe({
-      next: (response: any) => {
-        const conversion = response?.data ?? response;
-        if (isNew && Number(conversion?.id) > 0) {
-          row.conversionId = Number(conversion.id);
-        }
-        row.originalConversionFactor = Number(row.convFactor);
-        row.isSaving = false;
-        this.toasty.success("UOM conversion saved successfully.");
+    forkJoin(requests).subscribe({
+      next: () => {
+        this.isUpdatingUomConversions = false;
+        this.toasty.success("UOM conversion changes saved successfully.");
       },
       error: () => {
-        row.isSaving = false;
-        this.toasty.error("Failed to save UOM conversion.");
+        this.isUpdatingUomConversions = false;
+        this.toasty.error("Failed to save UOM conversion changes.");
       },
     });
   }
 
-  canSaveUomConversion(row: UomRow, rowIndex: number): boolean {
+  private canSaveUomConversion(row: UomRow, rowIndex: number): boolean {
     const factor = Number(row.convFactor);
     if (
-      row.isSaving ||
       !row.uomId ||
       !Number.isFinite(factor) ||
       factor <= 0

@@ -5,7 +5,7 @@
   <section class="pb-5">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
       <div>
-        <h3 class="text-base font-semibold text-slate-900">1. Packaging &amp; units</h3>
+        <h3 class="text-base font-semibold text-slate-900">1. UOM conversion</h3>
         <p class="mt-0.5 text-sm text-slate-500">
           {{ isEditMode ? 'Add packaging units or update their conversion factors.' : 'Build each pack from the unit before it.' }}
         </p>
@@ -89,7 +89,6 @@
                 <th class="px-3.5 py-2">Pack unit</th>
                 <th class="w-56 px-3.5 py-2">Conversion</th>
                 <th class="px-3.5 py-2">Parent unit</th>
-                <th *ngIf="!selectedPackagingTemplate" class="px-3.5 py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -117,21 +116,6 @@
                     <option *ngFor="let opt of getConvUnitOptions(i)" [value]="opt">{{ opt }}</option>
                   </select>
                 </td>
-                <td *ngIf="!selectedPackagingTemplate" class="px-3.5 py-2 text-right">
-                  <div class="inline-flex items-center gap-2">
-                    <button *ngIf="isEditMode" type="button"
-                      class="inline-flex h-8 items-center justify-center rounded-md bg-selectedobj px-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                      [disabled]="!canSaveUomConversion(row, i)"
-                      (click)="saveUomConversion(i)">
-                      {{ row.isSaving ? 'Saving…' : (row.conversionId ? 'Update' : 'Add') }}
-                    </button>
-                    <button *ngIf="!isEditMode || !row.conversionId" type="button"
-                      class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                      (click)="removeUomRow(i)" aria-label="Remove pack">
-                      <i class="fa fa-trash"></i>
-                    </button>
-                  </div>
-                </td>
               </tr>
             </tbody>
           </table>
@@ -139,12 +123,21 @@
       </div>
 
       <div *ngIf="(uomRows.length > 0 || isEditMode) && !selectedPackagingTemplate" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <button type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-selectedobj/30 bg-white px-3 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/10"
-          (click)="addUomRow()">
-          <i class="fa fa-plus text-[10px]"></i>
-          <span>{{ isEditMode ? 'Add packaging unit' : 'Add level' }}</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-selectedobj/30 bg-white px-3 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/10"
+            (click)="addUomRow()">
+            <i class="fa fa-plus text-[10px]"></i>
+            <span>{{ isEditMode ? 'Add packaging unit' : 'Add level' }}</span>
+          </button>
+          <button *ngIf="isEditMode" type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-selectedobj px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="isUpdatingUomConversions || !hasUomConversionChanges"
+            (click)="updateUomConversionsOnly()">
+            <i class="fa fa-balance-scale text-[10px]" aria-hidden="true"></i>
+            {{ isUpdatingUomConversions ? 'Updating…' : 'Update UOM conversions' }}
+          </button>
+        </div>
 
         <div *ngIf="!isEditMode" class="flex flex-wrap items-center gap-3">
           <label class="m-0 inline-flex h-8 cursor-pointer items-center gap-2 text-xs font-medium leading-none text-slate-600">
