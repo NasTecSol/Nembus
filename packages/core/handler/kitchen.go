@@ -297,8 +297,8 @@ func (h *KitchenHandler) SubmitOrder(c *gin.Context) {
 	}
 	defer tx.Rollback(c)
 	var storeID int32
-	var orderNo string
-	if err := tx.QueryRow(c, `SELECT store_id,order_number FROM restaurant_orders WHERE id=$1 FOR UPDATE`, orderID).Scan(&storeID, &orderNo); err != nil {
+	var orderNo, orderType, tableName string
+	if err := tx.QueryRow(c, `SELECT ro.store_id,ro.order_number,COALESCE(ro.order_type,''),COALESCE(rt.table_name,rt.table_number,'') FROM restaurant_orders ro LEFT JOIN restaurant_tables rt ON rt.id=ro.table_id WHERE ro.id=$1 FOR UPDATE OF ro`, orderID).Scan(&storeID, &orderNo, &orderType, &tableName); err != nil {
 		kitchenError(c, 404, "restaurant order not found")
 		return
 	}
@@ -332,19 +332,19 @@ func (h *KitchenHandler) SubmitOrder(c *gin.Context) {
 		return
 	}
 	for _, line := range lines {
-		routes, err := tx.Query(c, `SELECT ks.id,ks.output_mode,COALESCE(ks.output_device_id,'') FROM kitchen_station_menu_items r JOIN kitchen_stations ks ON ks.id=r.station_id WHERE r.store_id=$1 AND r.menu_item_id=$2 AND r.is_active AND ks.is_active ORDER BY ks.display_order,ks.name`, storeID, line.MenuItemID)
+		routes, err := tx.Query(c, `SELECT ks.id,ks.output_mode,COALESCE(ks.output_device_id,''),ks.name FROM kitchen_station_menu_items r JOIN kitchen_stations ks ON ks.id=r.station_id WHERE r.store_id=$1 AND r.menu_item_id=$2 AND r.is_active AND ks.is_active ORDER BY ks.display_order,ks.name`, storeID, line.MenuItemID)
 		if err != nil {
 			kitchenError(c, 500, err.Error())
 			return
 		}
 		type route struct {
-			ID           uuid.UUID
-			Mode, Device string
+			ID                 uuid.UUID
+			Name, Mode, Device string
 		}
 		var stations []route
 		for routes.Next() {
 			var s route
-			if err := routes.Scan(&s.ID, &s.Mode, &s.Device); err != nil {
+			if err := routes.Scan(&s.ID, &s.Mode, &s.Device, &s.Name); err != nil {
 				routes.Close()
 				kitchenError(c, 500, err.Error())
 				return
@@ -354,7 +354,7 @@ func (h *KitchenHandler) SubmitOrder(c *gin.Context) {
 		routes.Close()
 		if len(stations) == 0 {
 			var s route
-			err = tx.QueryRow(c, `SELECT id,output_mode,COALESCE(output_device_id,'') FROM kitchen_stations WHERE store_id=$1 AND code='GENERAL' AND is_active`, storeID).Scan(&s.ID, &s.Mode, &s.Device)
+			err = tx.QueryRow(c, `SELECT id,output_mode,COALESCE(output_device_id,''),name FROM kitchen_stations WHERE store_id=$1 AND code='GENERAL' AND is_active`, storeID).Scan(&s.ID, &s.Mode, &s.Device, &s.Name)
 			if err != nil {
 				kitchenError(c, 409, "menu item has no active kitchen station assignment")
 				return
@@ -397,7 +397,7 @@ func (h *KitchenHandler) SubmitOrder(c *gin.Context) {
 				return
 			}
 			if station.Mode == "printer" || station.Mode == "both" {
-				payload, _ := json.Marshal(gin.H{"order_id": orderID, "order_number": orderNo, "task_id": taskID, "station_id": station.ID, "item_name": line.Name, "quantity": line.Quantity, "notes": line.Notes, "modifiers": json.RawMessage(mods), "combo_components": json.RawMessage(combo), "created_at": time.Now().UTC()})
+				payload, _ := json.Marshal(gin.H{"order_id": orderID, "order_number": orderNo, "order_type": orderType, "table_name": tableName, "task_id": taskID, "station_id": station.ID, "station_name": station.Name, "item_name": line.Name, "quantity": line.Quantity, "notes": line.Notes, "modifiers": json.RawMessage(mods), "combo_components": json.RawMessage(combo), "created_at": time.Now().UTC()})
 				device := station.Device
 				jobStatus := "pending"
 				var lastErr any
@@ -607,7 +607,7 @@ func (h *KitchenHandler) UpdateTaskStatus(c *gin.Context) {
 		kitchenError(c, http.StatusConflict, "invalid kitchen task status transition")
 		return
 	}
-	if _, err = tx.Exec(c, `UPDATE kitchen_station_tasks SET status=$2,version=version+1,started_at=CASE WHEN $2='preparing' THEN COALESCE(started_at,NOW()) ELSE started_at END,ready_at=CASE WHEN $2='ready' THEN NOW() ELSE ready_at END,served_at=CASE WHEN $2='served' THEN NOW() ELSE served_at END,cancelled_at=CASE WHEN $2='cancelled' THEN NOW() ELSE cancelled_at END,updated_at=NOW() WHERE id=$1`, taskID, in.Status); err != nil {
+	if _, err = tx.Exec(c, `UPDATE kitchen_station_tasks SET status=$2::varchar,version=version+1,started_at=CASE WHEN $2::varchar='preparing' THEN COALESCE(started_at,NOW()) ELSE started_at END,ready_at=CASE WHEN $2::varchar='ready' THEN NOW() ELSE ready_at END,served_at=CASE WHEN $2::varchar='served' THEN NOW() ELSE served_at END,cancelled_at=CASE WHEN $2::varchar='cancelled' THEN NOW() ELSE cancelled_at END,updated_at=NOW() WHERE id=$1`, taskID, in.Status); err != nil {
 		kitchenError(c, 500, err.Error())
 		return
 	}

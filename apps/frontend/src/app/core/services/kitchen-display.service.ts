@@ -69,8 +69,14 @@ export class KitchenDisplayService {
     const baseUrl = wailsApp?.GetLocalDisplayBaseURL
       ? await wailsApp.GetLocalDisplayBaseURL()
       : (window.location.origin.startsWith('http') ? window.location.origin : environment.baseUrl);
+    let lanBaseUrl = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || '';
+    if (!lanBaseUrl && wailsApp?.GetDisplayLANBaseURL) {
+      try { lanBaseUrl = (await wailsApp.GetDisplayLANBaseURL())?.trim().replace(/\/$/, '') || ''; }
+      catch { /* the kitchen display can still be opened; pairing will ask for a LAN address */ }
+    }
     const storeId = localStorage.getItem('store_id') || '';
     const storeQuery = storeId ? `&store_id=${encodeURIComponent(storeId)}` : '';
+    const lanQuery = lanBaseUrl ? `&lan_base_url=${encodeURIComponent(lanBaseUrl)}` : '';
     let handoffQuery = '';
     if (wailsApp?.CreateDisplayHandoff) {
       try {
@@ -79,7 +85,9 @@ export class KitchenDisplayService {
           const tenantId = localStorage.getItem('tenantId') || localStorage.getItem('last_cloned_tenant') || '';
           const storeData = localStorage.getItem('store_data') || '';
           const currencyCode = localStorage.getItem('currency_code') || '';
-          const handoffCode = await wailsApp.CreateDisplayHandoff(token, tenantId, storeId, storeData, currencyCode);
+          const m2mToken = localStorage.getItem('pos_m2m_token') || '';
+          const m2mTenantId = localStorage.getItem('pos_m2m_tenant_id') || '';
+          const handoffCode = await wailsApp.CreateDisplayHandoff(token, tenantId, storeId, storeData, currencyCode, m2mToken, m2mTenantId);
           if (handoffCode) {
             handoffQuery = `&handoff=${encodeURIComponent(handoffCode)}`;
           }
@@ -88,7 +96,7 @@ export class KitchenDisplayService {
         console.warn('Could not create display handoff code:', error);
       }
     }
-    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/?route=kitchen-display${storeQuery}${handoffQuery}`;
+    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/?route=kitchen-display${storeQuery}${lanQuery}${handoffQuery}`;
 
     if (wailsApp?.OpenExternalDisplayWindow) {
       try {

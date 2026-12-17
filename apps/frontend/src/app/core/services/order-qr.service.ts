@@ -66,13 +66,19 @@ export class OrderQrService {
   ): Promise<OrderQrResult> {
     const orderId = cart.orderId ? String(cart.orderId) : '';
     const orderNumber = extra.orderNumber || (orderId ? orderId.slice(0, 8).toUpperCase() : '');
+    // Order tracking tokens are created by cloud-server, not by the local POS API.
+    // POS builds use baseUrl for their local engine, so send this one request to
+    // cloudBaseUrl instead. Cloud builds continue using their normal baseUrl.
+    const trackingApiBaseUrl = environment.appMode === 'cloud'
+      ? environment.baseUrl
+      : (environment.cloudBaseUrl || 'https://nembus.nashrms.com');
 
     if (orderId || orderNumber) {
       try {
         const res = await firstValueFrom(
           this.http
             .post<{ token: string; url: string }>(
-              `${environment.baseUrl}/api/clip/order-token`,
+              `${trackingApiBaseUrl}/api/clip/order-token`,
               {
                 order_id: orderId,
                 order_number: orderNumber,

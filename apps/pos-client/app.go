@@ -201,7 +201,9 @@ func (a *App) GetDisplayLANBaseURL() string {
 			}
 		}
 	}
-	return "http://localhost:" + port
+	// Never return localhost for a QR intended for another device. The caller
+	// can ask the user to configure the cashier's LAN address instead.
+	return ""
 }
 
 // OpenExternalDisplayWindow opens a display page in a dedicated browser app window.
@@ -215,6 +217,8 @@ func (a *App) OpenExternalDisplayWindow(url string, left, top, width, height int
 type displayHandoffEntry struct {
 	Token        string `json:"token"`
 	TenantID     string `json:"tenant_id"`
+	M2MToken     string `json:"m2m_token"`
+	M2MTenantID  string `json:"m2m_tenant_id"`
 	StoreID      string `json:"store_id"`
 	StoreData    string `json:"store_data"`
 	CurrencyCode string `json:"currency_code"`
@@ -228,7 +232,7 @@ var (
 
 // CreateDisplayHandoff creates a short-lived, single-use handoff code so an external
 // display window on localhost can authenticate without prompting the cashier again.
-func (a *App) CreateDisplayHandoff(token, tenantID, storeID, storeData, currencyCode string) (string, error) {
+func (a *App) CreateDisplayHandoff(token, tenantID, storeID, storeData, currencyCode, m2mToken, m2mTenantID string) (string, error) {
 	if strings.TrimSpace(token) == "" {
 		return "", fmt.Errorf("session token is required")
 	}
@@ -249,6 +253,8 @@ func (a *App) CreateDisplayHandoff(token, tenantID, storeID, storeData, currency
 	displayHandoffs[code] = displayHandoffEntry{
 		Token:        token,
 		TenantID:     tenantID,
+		M2MToken:     m2mToken,
+		M2MTenantID:  m2mTenantID,
 		StoreID:      storeID,
 		StoreData:    storeData,
 		CurrencyCode: currencyCode,
@@ -1025,6 +1031,8 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 		c.JSON(http.StatusOK, gin.H{
 			"token":         entry.Token,
 			"tenant_id":     entry.TenantID,
+			"m2m_token":     entry.M2MToken,
+			"m2m_tenant_id": entry.M2MTenantID,
 			"store_id":      entry.StoreID,
 			"store_data":    entry.StoreData,
 			"currency_code": entry.CurrencyCode,

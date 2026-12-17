@@ -19,7 +19,7 @@ import { StoreService } from '../../../../core/services/store.service';
       @if (showDeviceSettings) {
       <section class="rounded-xl border bg-white p-4">
         <h2 class="mb-2 font-semibold">Store LAN kitchen hub</h2>
-        <p class="mb-3 text-sm text-slate-600">For mobile POS, enter the cashier computer's LAN address, such as http://192.168.1.20:8080. Both devices must be on the same store network and the cashier POS must be running.</p>
+        <p class="mb-3 text-sm text-slate-600">Enter the cashier computer's LAN address, such as http://192.168.1.20:8080. Mobile POS uses this hub, and station pairing QR codes use it to reach the cashier. Both devices must be on the same store network and the cashier POS must be running.</p>
         <div class="flex flex-wrap gap-2"><input class="min-w-0 flex-1 rounded border p-2" placeholder="http://cashier-ip:8080" [(ngModel)]="hubUrl"><button class="rounded border px-4 py-2" (click)="saveHub()">Save hub</button><button class="rounded border px-4 py-2" (click)="testHub()" [disabled]="testingHub">{{ testingHub ? 'Checking…' : 'Test hub' }}</button></div>
         @if (hubStatus) { <p class="mt-2 text-sm" [class.text-red-700]="hubStatusError" [class.text-green-700]="!hubStatusError">{{ hubStatus }}</p> }
       </section>
