@@ -612,7 +612,9 @@ func (s *SyncService) checkLocalDBHealth(now time.Time) bool {
 		s.dbDownFailures++
 		backoff := localDBBackoffDuration(s.dbDownFailures)
 		s.dbNextRetry = now.Add(backoff)
-		log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		if s.dbDownFailures <= 3 || s.dbDownFailures%10 == 0 {
+			log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		}
 		return false
 	}
 	if s.dbDownFailures > 0 {

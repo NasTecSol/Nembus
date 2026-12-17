@@ -13,6 +13,8 @@ export function CloneTenant(arg1:string):Promise<string>;
 
 export function CloneTenantWithOptions(arg1:string,arg2:boolean):Promise<string>;
 
+export function CreateDisplayHandoff(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<string>;
+
 export function CreateInitialAdmin(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<string>;
 
 export function CreateInitialOrganization(arg1:string,arg2:string):Promise<string>;
@@ -39,15 +41,13 @@ export function GeideaRepeatLast():Promise<geidea.TransactionResult>;
 
 export function GetAppVersion():Promise<string>;
 
-export function GetLocalDisplayBaseURL():Promise<string>;
-
-export function GetDisplayLANBaseURL():Promise<string>;
-
-export function OpenExternalDisplayWindow(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<void>;
-
 export function GetDBStatus():Promise<string>;
 
 export function GetDevToken():Promise<string>;
+
+export function GetDisplayLANBaseURL():Promise<string>;
+
+export function GetLocalDisplayBaseURL():Promise<string>;
 
 export function GetSyncQueueStatus():Promise<sync.SyncQueueStatus>;
 
@@ -58,6 +58,8 @@ export function IsAppSetup():Promise<boolean>;
 export function IsBackendReady():Promise<boolean>;
 
 export function LoadDeviceConfig():Promise<string>;
+
+export function OpenExternalDisplayWindow(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<void>;
 
 export function PrepareForUpdate():Promise<string>;
 

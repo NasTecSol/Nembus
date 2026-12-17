@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from "@angular/common/http";
@@ -9,6 +9,7 @@ import { ToastyService } from "../../../../../../core/services/toasty.service";
 import { forkJoin, Subscription } from "rxjs";
 
 interface VariantStockRow {
+  stockId?: number;
   variantId: number;
   variantName: string;
   sku: string;
@@ -32,6 +33,7 @@ interface ProductVariantOption {
 })
 export class InventoryDetailComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Input() isEditMode = false;
   apiUrl = environment.baseUrl;
   stores: { id: number; name: string }[] = [];
   storageLocations: { id: number; name: string }[] = [];
@@ -43,6 +45,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   productVariants: ProductVariantOption[] = [];
   variantStockRows: VariantStockRow[] = [];
   selectedVariantCards: ProductVariantOption[] = [];
+  private inventoryStockId: number | null = null;
   private variantsSub?: Subscription;
   inventoryPayload: {
     max_stock_level: string;
@@ -92,6 +95,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
 
     if (product) {
       this.inventoryPayload.product_id = product.id ?? product.product_id ?? 0;
+      this.loadExistingInventory(product.inventory);
     }
   }
 
@@ -194,7 +198,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       const requests = this.variantStockRows.map(row => {
         const onHand = Number(row.onHand || 0);
         const available = Math.max(0, onHand - allocated);
-        return this.addProductService.postInventory({
+        const payload = {
           ...this.inventoryPayload,
           store_id: Number(this.inventoryPayload.store_id),
           storage_location_id: Number(this.inventoryPayload.storage_location_id),
@@ -208,7 +212,10 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
           quantity_on_order: String(this.inventoryPayload.quantity_on_order || "0"),
           reorder_level: String(row.reorderLevel || this.inventoryPayload.reorder_level || "0"),
           reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
-        });
+        };
+        return row.stockId
+          ? this.addProductService.updateInventoryStock(row.stockId, payload)
+          : this.addProductService.postInventory(payload);
       });
 
       forkJoin(requests).subscribe({
@@ -247,7 +254,10 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
     };
 
-    this.addProductService.postInventory(payload).subscribe({
+    const saveRequest = this.inventoryStockId
+      ? this.addProductService.updateInventoryStock(this.inventoryStockId, payload)
+      : this.addProductService.postInventory(payload);
+    saveRequest.subscribe({
       next: (res) => {
         console.log("Inventory posted successfully:", res);
         this.successMessage = "Inventory details saved successfully.";
@@ -295,6 +305,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     this.variantStockRows = this.productVariants.map(variant => {
       const existing = existingRows.get(variant.id);
       return {
+        stockId: existing?.stockId,
         variantId: variant.id,
         variantName: variant.variant_name,
         sku: variant.variant_sku,
@@ -314,6 +325,57 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     if (stillExists) {
       this.addVariantCardById(selectedVariantId);
     }
+  }
+
+  private loadExistingInventory(inventory: any): void {
+    const rows = Array.isArray(inventory) ? inventory : [];
+    if (!rows.length) {
+      return;
+    }
+
+    const first = rows[0];
+    this.inventoryStockId = Number(first.stock_id ?? first.id) || null;
+    this.inventoryPayload = {
+      ...this.inventoryPayload,
+      store_id: Number(first.store_id) || null,
+      storage_location_id: Number(first.storage_location_id) || null,
+      product_variant_id: first.product_variant_id == null ? null : Number(first.product_variant_id),
+      quantity_on_hand: String(first.quantity_on_hand ?? 0),
+      quantity_available: String(first.quantity_available ?? 0),
+      quantity_allocated: String(first.quantity_allocated ?? 0),
+      quantity_on_order: String(first.quantity_on_order ?? 0),
+      quantity_in_transit: String(first.quantity_in_transit ?? 0),
+      reorder_level: String(first.reorder_level ?? 0),
+      reorder_quantity: String(first.reorder_quantity ?? 0),
+      max_stock_level: String(first.max_stock_level ?? 0),
+    };
+
+    const byVariant = new Map(rows.map((row: any) => [Number(row.product_variant_id), row]));
+    this.variantStockRows = this.productVariants.map(variant => {
+      const row = byVariant.get(variant.id);
+      return {
+        stockId: Number(row?.stock_id ?? row?.id) || undefined,
+        variantId: variant.id,
+        variantName: variant.variant_name,
+        sku: variant.variant_sku,
+        onHand: String(row?.quantity_on_hand ?? 0),
+        reorderLevel: String(row?.reorder_level ?? 0),
+      };
+    });
+
+    if (this.inventoryPayload.store_id) {
+      this.loadExistingStorageLocations(this.inventoryPayload.store_id, this.inventoryPayload.storage_location_id);
+    }
+  }
+
+  private loadExistingStorageLocations(storeId: number, locationId: number | null): void {
+    this.http.get<any>(`${this.apiUrl}/api/stores/${storeId}/storage-locations`).subscribe({
+      next: res => {
+        this.storageLocations = (res?.data || []).map((loc: any) => ({ id: loc.id, name: loc.name }));
+        this.inventoryPayload.storage_location_id = locationId;
+      },
+      error: err => console.error("Failed to fetch storage locations:", err),
+    });
   }
 
   private addVariantCardById(variantId: number | null): void {

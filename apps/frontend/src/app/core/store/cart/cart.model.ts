@@ -81,6 +81,8 @@ export interface CartStateModel {
     cartId?: string | null;
     /** Backend order UUID returned from POST /api/carts/{id}/checkout */
     orderId?: string | null;
+    /** Human-readable order number (e.g. ORD-1042) */
+    orderNumber?: string | null;
     /** QR returned by ZATCA after successful reporting of this order. */
     receiptQrCodeBase64?: string | null;
     notes?: string;

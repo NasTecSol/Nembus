@@ -765,7 +765,7 @@
         {
           "refId": "A",
           "expr": "sum by (mode, payment_method, connectivity, status) (increase(nembus_mobile_checkouts_total{service_name=\"nembus-mobile-engine\", deployment_environment=~\"$environment\", nembus_tenant_slug=~\"$tenant_slug\", platform=~\"$platform\"}[$__rate_interval]))",
-          "legendFormat": "{{mode}} · {{payment_method}} · {{connectivity}} ({{status}})"
+          "legendFormat": "{{mode}} \u00b7 {{payment_method}} \u00b7 {{connectivity}} ({{status}})"
         }
       ]
     },
@@ -879,6 +879,41 @@
           "limit": 25
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "id": 16,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-mobile-engine\", deployment_environment=~\"$environment\"} |~ \"mobile_ui_error|angular_error|window_error|unhandled_rejection\"",
+          "refId": "A"
+        }
+      ],
+      "title": "Mobile UI & Angular Error Details (Loki)",
+      "type": "logs"
     }
   ]
 }

@@ -10,6 +10,7 @@ export interface Organization {
   code: string;
   legal_name: string | null;
   tax_id: string | null;
+  default_tax_category_id?: number | null;
   currency_code: string;
   fiscal_year_variant: string | null;
   is_active: boolean;

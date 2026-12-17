@@ -691,6 +691,76 @@
           "limit": 25
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 35
+      },
+      "id": 13,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-pos-client\", deployment_environment=~\"$environment\"} |~ \"Local PostgreSQL unreachable|Local PostgreSQL recovered|FATAL: database\"",
+          "refId": "A"
+        }
+      ],
+      "title": "POS Local PostgreSQL Unreachable & Recovery",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 35
+      },
+      "id": 14,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-pos-client\", deployment_environment=~\"$environment\"} |~ \"Change-log pull failed|Batch [0-9]+ rejected|ownership violation|keepalive ping failed\"",
+          "refId": "A"
+        }
+      ],
+      "title": "gRPC Sync Transport & Store Ownership Errors",
+      "type": "logs"
     }
   ]
 }

@@ -7,10 +7,12 @@ import { firstValueFrom } from 'rxjs';
 export class KitchenPrintWorkerService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
+  private authPausedToken: string | null = null;
 
   constructor(private kitchenApi: KitchenApiService, private printer: ReceiptPrinterService) {}
 
   start(): void {
+    this.authPausedToken = null;
     if (this.timer) return;
     this.timer = setInterval(() => void this.poll(), 4000);
     void this.poll();
@@ -21,9 +23,27 @@ export class KitchenPrintWorkerService {
     this.timer = null;
   }
 
+  private currentAuthToken(): string {
+    try {
+      return (
+        sessionStorage.getItem('kitchen_display_token') ||
+        localStorage.getItem('token') ||
+        localStorage.getItem('auth_token') ||
+        ''
+      ).trim();
+    } catch {
+      return '';
+    }
+  }
+
   private async poll(): Promise<void> {
     const deviceId = localStorage.getItem('kitchen_printer_device_id')?.trim();
     if (!deviceId || this.polling) return;
+    const token = this.currentAuthToken();
+    if (!token || (this.authPausedToken !== null && this.authPausedToken === token)) {
+      return;
+    }
+    this.authPausedToken = null;
     this.polling = true;
     try {
       const response: any = await firstValueFrom(this.kitchenApi.claimPrintJob(deviceId));
@@ -36,7 +56,10 @@ export class KitchenPrintWorkerService {
       } catch (error: any) {
         await firstValueFrom(this.kitchenApi.updatePrintJob(job.id, deviceId, 'failed', error?.message || 'Kitchen ticket print failed.'));
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.status === 401) {
+        this.authPausedToken = token;
+      }
       console.debug('Kitchen print queue is unavailable:', error);
     } finally {
       this.polling = false;

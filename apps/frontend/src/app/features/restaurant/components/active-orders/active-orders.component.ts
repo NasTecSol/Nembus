@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, NgZone } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { forkJoin, of } from "rxjs";
 import { catchError } from "rxjs/operators";
@@ -14,6 +15,7 @@ import {
 } from "../../../../core/services/restaurant-api.service";
 import { toApiPathId } from "../../../../core/utils/api-ids";
 import { KitchenApiService, KitchenTask, KitchenStation } from "../../../../core/services/kitchen-api.service";
+import { OrderQrService, OrderQrResult } from "../../../../core/services/order-qr.service";
 
 export interface RestaurantOrderItemUI {
   name: string;
@@ -34,6 +36,7 @@ export interface RestaurantOrderUI {
   waiter: string;
   status: "PENDING" | "PREPARING" | "READY" | "SERVED";
   createdAt?: string;
+  orderNumber?: string;
   kitchenTaskId?: string;
   kitchenTaskVersion?: number;
 }
@@ -57,6 +60,11 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   public stations: KitchenStation[] = [];
   public selectedStationId: string = '';
   public pairingUrl: string | null = null;
+  public pairingQrDataUrl: string | null = null;
+  public orderQrDataUrl: string | null = null;
+  public orderQrUrl: string | null = null;
+  public orderQrTitle = '';
+  public orderQrMode: 'order_tracker' | 'receipt' | null = null;
 
   private channel: BroadcastChannel | null = null;
   private pollIntervalId: any = null;
@@ -78,6 +86,8 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   constructor(
     private restaurantApi: RestaurantApiService,
     private kitchenApi: KitchenApiService,
+    private orderQr: OrderQrService,
+    private router: Router,
     private ngZone: NgZone
   ) {}
 
@@ -201,6 +211,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
             return {
               id: `${snapshot.order_number || task.order_id}-${task.id.slice(0, 8)}`,
               rawId: task.order_id,
+              orderNumber: snapshot.order_number || task.order_id,
               kitchenTaskId: task.id,
               kitchenTaskVersion: task.version,
               table: task.table_name || snapshot.order_number || 'Order',
@@ -317,14 +328,61 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       next: async response => {
         const code = response?.data?.code;
         if (!code) return;
-        let base = window.location.origin;
+        let base = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || window.location.origin;
         const bridge = (window as any)?.go?.main?.App;
         if (bridge?.GetDisplayLANBaseURL) {
           try { base = await bridge.GetDisplayLANBaseURL(); } catch { /* use current origin */ }
         }
         this.pairingUrl = `${String(base).replace(/\/$/, '')}/index.html?route=kitchen-display&pair_code=${encodeURIComponent(code)}`;
+        this.pairingQrDataUrl = await this.orderQr.renderQrDataUrl(this.pairingUrl, 360);
       },
       error: error => console.warn('Could not create station pairing code', error)
+    });
+  }
+
+  async showOrderQr(order: RestaurantOrderUI): Promise<void> {
+    const items = order.parsedItems.map((item, index) => ({
+      id: index,
+      name: item.name,
+      price: 0,
+      quantity: Number(item.quantity) || 1
+    }));
+    const cart: any = {
+      items,
+      subTotal: 0,
+      taxAmount: 0,
+      totalAmount: 0,
+      totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
+      orderId: String(order.rawId)
+    };
+    const extra = {
+      storeId: this.storeId,
+      storeName: this.storeName,
+      orderNumber: order.orderNumber || order.id,
+      currency: localStorage.getItem('currency_code') || 'PKR'
+    };
+    const result: OrderQrResult = await this.orderQr.generateOrderTrackingQr(cart, extra);
+    this.orderQrDataUrl = result.dataUrl;
+    this.orderQrMode = result.mode;
+    this.orderQrUrl = result.url || null;
+    this.orderQrTitle = extra.orderNumber;
+  }
+
+  closeQr(): void {
+    this.orderQrDataUrl = null;
+    this.orderQrUrl = null;
+    this.orderQrMode = null;
+  }
+
+  openKitchenSettings(): void {
+    const currentPath = this.router.url.split('?')[0];
+    const target = currentPath.startsWith('/dashboard/')
+      ? '/dashboard/kitchen-settings'
+      : currentPath.startsWith('/backoffice/')
+        ? '/backoffice/restaurant/kitchen-settings'
+        : '/restaurant/kitchen-settings';
+    void this.router.navigateByUrl(target).then(navigated => {
+      if (!navigated) console.error(`Angular router did not activate ${target}`);
     });
   }
 
@@ -406,6 +464,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
     return {
       id: order.order_number || `ORD-${order.id}`,
       rawId: order.id ?? 0,
+      orderNumber: order.order_number || String(order.id ?? ''),
       table: tableName,
       isTakeaway,
       items: itemsDesc,
