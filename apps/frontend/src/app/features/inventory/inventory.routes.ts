@@ -13,6 +13,10 @@ export const INVENTORY_ROUTES: Routes = [
     component: AddProductComponent,
   },
   {
+    path: "edit-product/:id",
+    component: AddProductComponent,
+  },
+  {
     path: "product-detail/:id",
     component: ProductDetailComponent,
   },

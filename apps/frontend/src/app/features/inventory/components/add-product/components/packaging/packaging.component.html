@@ -7,13 +7,14 @@
       </h3>
     </div>
 
-    <div class="mb-4 flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5">
+    <div class="mb-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+      <div class="flex flex-wrap items-center gap-2.5">
       <button
         *ngFor="let preset of attributePresets"
         type="button"
-        [disabled]="hasAttribute(preset)"
+        [disabled]="hasAttribute(preset) || attributes.length >= 6"
         (click)="addPresetAttribute(preset)"
-        class="rounded-full border px-2.5 py-1 text-xs font-medium transition"
+        class="rounded-full border px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed"
         [ngClass]="hasAttribute(preset)
           ? 'border-selectedobj/30 bg-selectedobj/10 text-selectedobj opacity-80 cursor-default'
           : 'border-slate-200 bg-white text-slate-600 hover:border-selectedobj hover:text-selectedobj'"
@@ -34,22 +35,49 @@
       </div>
 
       <button type="button"
+        [disabled]="attributes.length >= 6"
         class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-selectedobj px-2.5 text-xs font-semibold text-white transition hover:opacity-90"
         (click)="showCustomAttributeInput ? addAttribute() : openCustomAttribute()"
         aria-label="Add attribute" title="Add attribute">
         <i class="fa fa-plus text-xs"></i>
         <span>Add</span>
       </button>
+      </div>
     </div>
 
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" *ngIf="attributes.length > 0; else noAttributes">
       <div *ngFor="let attribute of attributes; let i = index; trackBy: trackByAttribute"
         class="rounded-lg border border-slate-200 bg-white p-3.5">
         <div class="mb-2.5 flex items-center justify-between gap-2">
-          <p class="text-sm font-semibold text-slate-900">{{ attribute.name }}</p>
-          <button type="button" class="text-xs font-medium text-rose-500 hover:text-rose-600" (click)="removeAttribute(i)">
-            <span translate>INVENTORY.PRODUCT_VARIANTS_REMOVE</span>
-          </button>
+          <div>
+            <p class="text-sm font-semibold text-slate-900">{{ attribute.name }}</p>
+            <p class="mt-0.5 text-[11px] text-slate-400">{{ attribute.values.length }} value{{ attribute.values.length === 1 ? '' : 's' }}</p>
+          </div>
+          <div class="flex items-center gap-0.5">
+            <button
+              type="button"
+              (click)="moveAttribute(i, -1)"
+              [disabled]="i === 0"
+              class="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30"
+              aria-label="Move axis up"
+              title="Move up"
+            >
+              <i class="fa fa-chevron-up text-[10px]"></i>
+            </button>
+            <button
+              type="button"
+              (click)="moveAttribute(i, 1)"
+              [disabled]="i === attributes.length - 1"
+              class="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30"
+              aria-label="Move axis down"
+              title="Move down"
+            >
+              <i class="fa fa-chevron-down text-[10px]"></i>
+            </button>
+            <button type="button" class="ml-1 text-xs font-medium text-rose-500 hover:text-rose-600" (click)="removeAttribute(i)">
+              <span translate>INVENTORY.PRODUCT_VARIANTS_REMOVE</span>
+            </button>
+          </div>
         </div>
 
         <div class="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-selectedobj focus-within:ring-2 focus-within:ring-selectedobj/15">
@@ -61,17 +89,18 @@
               &times;
             </button>
           </span>
-          <input class="min-w-[80px] flex-1 border-0 bg-transparent py-0.5 text-xs font-normal text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400" type="text"
+          <input class="!m-0 h-10 flex-1 min-w-[80px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15" type="text"
             [(ngModel)]="attribute.inputValue" [name]="'attributeInput_' + i"
             [placeholder]="attribute.values.length > 0 ? 'Add value...' : 'Type value & press Enter'"
+            [attr.aria-label]="'Values for ' + attribute.name"
             (keydown)="onValueKeydown(attribute, $event)"
             (blur)="onValueBlur(attribute)" />
         </div>
       </div>
     </div>
 
-    <p *ngIf="attributes.length > 0" class="mt-2.5 text-[11px] text-slate-400">
-      Tip: Press Enter or comma to add values — variants update automatically.
+    <p *ngIf="attributes.length > 0" class="mt-2.5 text-[11px]" [ngClass]="hasIncompleteAxes ? 'text-amber-600' : 'text-slate-400'">
+      {{ hasIncompleteAxes ? 'Add a value to every axis before saving.' : 'Press Enter, comma, or paste a list of values — variants update automatically.' }}
     </p>
 
     <ng-template #noAttributes>
@@ -105,8 +134,9 @@
               <p class="font-medium text-slate-900">{{ variant.variantName }}</p>
             </td>
             <td class="px-4 py-3">
-              <input class="input w-full max-w-[220px] border-slate-200 text-left font-mono text-xs" type="text" [(ngModel)]="variant.sku" [name]="'variantSku_' + i"
+              <input class="input general-input w-full max-w-[220px] font-mono text-sm" [class.border-rose-400]="variantSkuErrors[i]" type="text" [(ngModel)]="variant.sku" [name]="'variantSku_' + i"
                 (ngModelChange)="onVariantRowChange()" />
+              <span *ngIf="variantSkuErrors[i]" class="mt-1 text-[11px] text-rose-600 block">{{ 'INVENTORY.DUPLICATE_SKU' | translate }}</span>
             </td>
             <td class="px-4 py-3">
               <label class="inline-flex cursor-pointer items-center gap-2.5">
@@ -140,9 +170,15 @@
     </div>
   </div>
 
-  <div class="mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4">
-    <button type="submit" [disabled]="isSaving" class="btn-primary h-10 !w-auto px-6 disabled:opacity-60">
-      {{ isSaving ? 'Creating variants...' : 'Create variants' }}
+  <div class="mt-6 flex min-h-10 flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+    <button *ngIf="isEditMode" type="button" (click)="saveAxesOnly()" [disabled]="isSaving || hasIncompleteAxes"
+      class="wizard-edit-action wizard-edit-action-secondary">
+      <i class="fa fa-sliders-h" aria-hidden="true"></i>
+      {{ isSaving ? 'Saving…' : 'Save axes' }}
+    </button>
+    <button type="button" (click)="saveVariantsOnly()" [disabled]="isSaving || !canSaveVariants" class="wizard-edit-action wizard-edit-action-primary">
+      <i class="fa fa-check" aria-hidden="true"></i>
+      {{ isSaving ? (isEditMode ? 'Saving variants...' : 'Creating variants...') : (isEditMode ? 'Save variants' : 'Create variants') }}
     </button>
   </div>
 </form>

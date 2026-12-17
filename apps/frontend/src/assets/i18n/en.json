@@ -477,6 +477,7 @@
     "PACKAGING": "Packaging",
     "PRICING": "Pricing",
     "ITEM_NAME": "Item Name",
+    "FIELD_REQUIRED": "This field is required.",
     "ITEM_TYPE": "Item Type",
     "CODE_BAR": "Bar Code",
     "DESCRIPTION": "Description",
