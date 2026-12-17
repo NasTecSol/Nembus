@@ -18,6 +18,10 @@ export function CloneTenantWithOptions(arg1, arg2) {
   return window['go']['main']['App']['CloneTenantWithOptions'](arg1, arg2);
 }
 
+export function CreateDisplayHandoff(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['CreateDisplayHandoff'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function CreateInitialAdmin(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['CreateInitialAdmin'](arg1, arg2, arg3, arg4, arg5);
 }
