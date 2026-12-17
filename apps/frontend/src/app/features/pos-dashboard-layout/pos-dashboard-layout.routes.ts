@@ -11,6 +11,13 @@ export const POS_DASHBOARD_LAYOUT_ROUTES: Routes = [
     canActivateChild: [AuthGuard],
     children: [
       {
+        path: "kitchen-settings",
+        loadComponent: () =>
+          import("../restaurant/components/kitchen-settings/kitchen-settings.component").then(
+            (m) => m.KitchenSettingsComponent
+          ),
+      },
+      {
         path: "",
         loadChildren: () =>
           import("../pos-dashboard/dashboard.routes").then(

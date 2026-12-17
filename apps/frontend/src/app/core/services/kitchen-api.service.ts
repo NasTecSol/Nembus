@@ -46,7 +46,14 @@ export class KitchenApiService {
   private get baseUrl(): string {
     const paired = !!sessionStorage.getItem('kitchen_display_token');
     const hub = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '');
-    return `${paired ? window.location.origin : (hub || environment.baseUrl).replace(/\/$/, '')}/api/kitchen`;
+    // Cloud Back Office must always write station configuration to cloud. The
+    // LAN hub is a mobile-POS transport only; desktop POS talks to its own API.
+    const apiRoot = paired
+      ? window.location.origin
+      : environment.appMode === 'mobile'
+        ? (hub || environment.baseUrl)
+        : environment.baseUrl;
+    return `${apiRoot.replace(/\/$/, '')}/api/kitchen`;
   }
   private get displayHeaders(): HttpHeaders {
     const token = sessionStorage.getItem('kitchen_display_token');
