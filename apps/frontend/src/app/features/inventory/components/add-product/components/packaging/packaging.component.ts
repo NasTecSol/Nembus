@@ -1,8 +1,8 @@
-import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, Subscription } from "rxjs";
+import { forkJoin, Observable, of, Subscription, switchMap } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
 
@@ -29,14 +29,17 @@ interface VariantRow {
 })
 export class PackagingComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Input() isEditMode = false;
   readonly attributePresets = ["Size", "Color", "Flavor", "Weight"];
   newAttributeName = "";
   showCustomAttributeInput = false;
   attributes: VariantAttribute[] = [];
   variantRows: VariantRow[] = [];
   isSaving = false;
+  variantSkuErrors: { [index: number]: boolean } = {};
 
   private attributeSub?: Subscription;
+  private axesDataSub?: Subscription;
 
   constructor(
     public addProductService: AddProductService,
@@ -47,14 +50,35 @@ export class PackagingComponent implements OnInit, OnDestroy {
     this.attributeSub = this.addProductService
       .getVariantAttributes$()
       .subscribe(attributes => this.setupAttributes(attributes));
+    this.axesDataSub = this.addProductService
+      .getVariantAxesData$()
+      .subscribe(axes => {
+        if (axes.length) {
+          this.attributes = axes.map(axis => ({ ...axis, inputValue: "" }));
+          this.regenerateVariants();
+        }
+      });
   }
 
   ngOnDestroy(): void {
     this.attributeSub?.unsubscribe();
+    this.axesDataSub?.unsubscribe();
   }
 
   get productName(): string {
     return (this.addProductService.getPayload()?.name || "Product").trim();
+  }
+
+  get combinationCount(): number {
+    return this.getCombinationCount(this.attributes);
+  }
+
+  get hasIncompleteAxes(): boolean {
+    return this.attributes.some(attribute => attribute.values.length === 0);
+  }
+
+  get canSaveVariants(): boolean {
+    return this.variantRows.length > 0 && !this.hasIncompleteAxes && this.combinationCount <= 400;
   }
 
   setupAttributes(attributeNames: string[]): void {
@@ -89,6 +113,10 @@ export class PackagingComponent implements OnInit, OnDestroy {
     if (this.hasAttribute(name)) {
       return;
     }
+    if (this.attributes.length >= 6) {
+      this.toasty.error("A product can have at most 6 variant axes.");
+      return;
+    }
     this.attributes = [
       ...this.attributes,
       { name, inputValue: "", values: [] },
@@ -121,6 +149,9 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
     const nextAttributes = [...this.attributes];
     names.forEach(name => {
+      if (nextAttributes.length >= 6) {
+        return;
+      }
       const lowerName = name.toLowerCase();
       if (existingNames.has(lowerName)) {
         return;
@@ -135,6 +166,9 @@ export class PackagingComponent implements OnInit, OnDestroy {
     });
 
     this.attributes = nextAttributes;
+    if (names.length > 0 && this.attributes.length >= 6) {
+      this.toasty.warning("Variant axes are limited to 6.");
+    }
     this.newAttributeName = "";
     this.showCustomAttributeInput = false;
     this.syncAttributeNamesToService();
@@ -151,6 +185,21 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
   removeAttribute(index: number): void {
     this.attributes.splice(index, 1);
+    this.syncAttributeNamesToService();
+    this.regenerateVariants();
+  }
+
+  moveAttribute(index: number, direction: -1 | 1): void {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= this.attributes.length) {
+      return;
+    }
+
+    [this.attributes[index], this.attributes[targetIndex]] = [
+      this.attributes[targetIndex],
+      this.attributes[index],
+    ];
+
     this.syncAttributeNamesToService();
     this.regenerateVariants();
   }
@@ -176,7 +225,6 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
   commitAttributeValues(attribute: VariantAttribute): void {
     const parsed = this.parseValues(attribute.inputValue);
-    attribute.inputValue = "";
     if (parsed.length === 0) {
       return;
     }
@@ -184,10 +232,20 @@ export class PackagingComponent implements OnInit, OnDestroy {
     const existingLower = new Set(attribute.values.map(v => v.toLowerCase()));
     const added = parsed.filter(v => !existingLower.has(v.toLowerCase()));
     if (added.length === 0) {
+      attribute.inputValue = "";
+      return;
+    }
+
+    const nextAttributes = this.attributes.map(current =>
+      current === attribute ? { ...current, values: [...current.values, ...added] } : current
+    );
+    if (this.getCombinationCount(nextAttributes) > 400) {
+      this.toasty.error("These values would create more than 400 combinations. Reduce the values first.");
       return;
     }
 
     attribute.values = [...attribute.values, ...added];
+    attribute.inputValue = "";
     this.regenerateVariants();
   }
 
@@ -267,15 +325,71 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
   onVariantRowChange(): void {
     this.syncVariantsToService();
+    this.checkVariantSkuDuplicates();
+  }
+
+  private checkVariantSkuDuplicates(): void {
+    const seen = new Set<string>();
+    const next: { [index: number]: boolean } = {};
+    this.variantRows.forEach((row, i) => {
+      const sku = (row.sku || '').trim().toLowerCase();
+      next[i] = false;
+      if (!sku) {
+        return;
+      }
+      if (seen.has(sku)) {
+        next[i] = true;
+      }
+      seen.add(sku);
+    });
+    this.variantSkuErrors = next;
   }
 
   onSubmit(): void {
     this.syncVariantsToService();
+    if (this.hasIncompleteAxes) {
+      this.toasty.error("Add at least one value for every variant axis.");
+      return;
+    }
     if (this.variantRows.length === 0) {
       this.toasty.error("Please generate at least one variant.");
       return;
     }
-    this.saveProductVariants();
+    this.saveProductVariants(true);
+  }
+
+  saveAxesOnly(): void {
+    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    if (!productId) {
+      this.toasty.error("Save the product basics before saving variant axes.");
+      return;
+    }
+    if (this.hasIncompleteAxes) {
+      this.toasty.error("Add a value to every variant axis.");
+      return;
+    }
+
+    const axes = this.attributes.map(attribute => ({
+      name: attribute.name.trim(),
+      values: [...attribute.values],
+    }));
+    this.isSaving = true;
+    this.addProductService.saveVariantAxes(productId, axes).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.toasty.success("Variant axes saved successfully.");
+      },
+      error: () => {
+        this.isSaving = false;
+        this.toasty.error("Failed to save variant axes.");
+      },
+    });
+  }
+
+  saveVariantsOnly(): void {
+    // A new product must persist axes before its first variants; edit mode can
+    // update variants independently after axes have already been saved.
+    this.saveProductVariants(!this.addProductService.getCreatedProduct()?.id);
   }
 
   trackByAttribute(_: number, attribute: VariantAttribute): string {
@@ -404,6 +518,14 @@ export class PackagingComponent implements OnInit, OnDestroy {
     return values;
   }
 
+  private getCombinationCount(attributes: VariantAttribute[]): number {
+    const axesWithValues = attributes.filter(attribute => attribute.values.length > 0);
+    if (axesWithValues.length === 0) {
+      return 0;
+    }
+    return axesWithValues.reduce((total, attribute) => total * attribute.values.length, 1);
+  }
+
   private buildCombinations(): Array<Record<string, string>> {
     let combinations: Array<Record<string, string>> = [{}];
 
@@ -498,44 +620,92 @@ export class PackagingComponent implements OnInit, OnDestroy {
     );
   }
 
-  private saveProductVariants(): void {
+  private saveProductVariants(saveAxes: boolean): void {
     if (this.isSaving) {
       return;
     }
 
-    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
-    const variants = (this.addProductService.getProductVariants() || [])
-      .filter((variant: any) => !variant.id);
-
-    if (!productId) {
-      this.toasty.error("Please create the product first in Basics.");
-      return;
+    const existingProductId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    const productPayload = this.addProductService.getPayload();
+    if (!existingProductId) {
+      if (!productPayload?.organization_id) {
+        this.toasty.error("Please select an organization in Basics first.");
+        return;
+      }
+      if (!productPayload?.name?.trim() || !productPayload?.sku?.trim()) {
+        this.toasty.error("Please enter a product name and SKU in Basics first.");
+        return;
+      }
     }
 
-    if (variants.length === 0) {
-      this.toasty.success("Product variants are already created.");
-      this.stepComplete.emit();
-      return;
-    }
+    const allVariants = this.addProductService.getProductVariants() || [];
+    const variants = allVariants.filter((variant: any) => !variant.id);
+    const existingVariants = allVariants.filter((variant: any) => !!variant.id);
 
     this.isSaving = true;
-    const requests = variants.map((variant: any) => {
-      const payload = {
-        is_active: variant.is_active ?? true,
-        metadata: variant.metadata || {},
-        product_id: productId,
-        variant_attributes: variant.variant_attributes || {},
-        variant_name: variant.variant_name || "",
-        variant_sku: variant.variant_sku || "",
-      };
+    const axes = this.attributes.map(attribute => ({
+      name: attribute.name.trim(),
+      values: [...attribute.values],
+    }));
+    const variantPayload = variants.map((variant: any) => ({
+      is_active: variant.is_active ?? true,
+      variant_attributes: variant.variant_attributes || {},
+      variant_name: variant.variant_name || "",
+      variant_sku: variant.variant_sku || "",
+    }));
 
-      return this.addProductService.postProductVariant(payload);
-    });
+    const ensureProduct$ = existingProductId
+      ? of(existingProductId)
+      : this.addProductService.submitProduct().pipe(
+          switchMap((res: any) => {
+            const created = res?.data || res;
+            const createdId = Number(created?.id || 0);
+            if (!createdId) {
+              throw new Error("Invalid product id");
+            }
+            this.addProductService.setCreatedProduct(created);
+            this.addProductService.clearCreatedProductVariants();
+            return of(createdId);
+          })
+        );
 
-    forkJoin(requests).subscribe({
-      next: (res) => {
+    ensureProduct$.pipe(
+      switchMap((productId: number) => {
+        const saveAxesRequest$: Observable<unknown> = saveAxes
+          ? this.addProductService.saveVariantAxes(productId, axes)
+          : of(null);
+
+        return saveAxesRequest$.pipe(
+          switchMap(() => {
+            const updates = existingVariants.map((variant: any) =>
+              this.addProductService.updateProductVariant(Number(variant.id), {
+                is_active: variant.is_active ?? true,
+                variant_attributes: variant.variant_attributes || {},
+                variant_name: variant.variant_name || "",
+                variant_sku: variant.variant_sku || "",
+                metadata: variant.metadata || {},
+              })
+            );
+            const createRequest = variantPayload.length
+              ? this.addProductService.bulkCreateProductVariants(productId, variantPayload)
+              : of(null);
+            return updates.length ? forkJoin([...updates, createRequest]) : createRequest;
+          })
+        );
+      })
+    ).subscribe({
+      next: (res: any) => {
         this.isSaving = false;
-        const createdVariants = (res || []).map((item: any) => item?.data ?? item);
+        if (!variantPayload.length) {
+          this.toasty.success(existingProductId ? "Variant axes saved successfully" : "Product and variant axes saved successfully");
+          this.stepComplete.emit();
+          return;
+        }
+        const bulkResponse = existingVariants.length && Array.isArray(res)
+          ? res[res.length - 1]
+          : res;
+        const rawCreatedVariants = bulkResponse?.data ?? bulkResponse ?? [];
+        const createdVariants = Array.isArray(rawCreatedVariants) ? rawCreatedVariants : [];
         this.addProductService.setCreatedProductVariants(createdVariants);
         this.addProductService.setProductVariants(
           variants.map((variant: any, index: number) => ({
@@ -543,13 +713,13 @@ export class PackagingComponent implements OnInit, OnDestroy {
             id: createdVariants[index]?.id,
           }))
         );
-        this.toasty.success("Product variants saved successfully");
+        this.toasty.success(existingProductId ? "Product variants saved successfully" : "Product and variants created successfully");
         this.stepComplete.emit();
       },
       error: (err) => {
         this.isSaving = false;
         console.error("Failed to create product variants:", err);
-        this.toasty.error("Failed to save product variants");
+        this.toasty.error(err?.error?.message || "Failed to create product or variants");
       },
     });
   }

@@ -9,33 +9,38 @@ import { environment } from '../../../environments/environment';
 export class AddProductService {
   apiUrl = environment.baseUrl;
 
-  private productPayload: any = {
-    allow_decimal_quantity: true,
-    barcode: null,
-    barcode_type: 'EAN13',
-    base_uom_id: null,
-    brand_id: null,
-    category_id: null,
-    description: '',
-    is_active: true,
-    is_batch_managed: false,
-    is_purchasable: false,
-    is_sellable: true,
-    is_serialized: false,
-    name: '',
-    organization_id: null,
-    product_type: '',
-    has_variants: true,
-    retail_price: '1',
-    sku: '',
-    tax_category_id: null,
-    track_inventory: true
-  };
+  private createInitialPayload() {
+    return {
+      allow_decimal_quantity: true,
+      barcode: null,
+      barcode_type: 'EAN13',
+      base_uom_id: null,
+      brand_id: null,
+      category_id: null,
+      description: '',
+      is_active: true,
+      is_batch_managed: false,
+      is_purchasable: true,
+      is_sellable: true,
+      is_serialized: false,
+      name: '',
+      organization_id: null,
+      product_type: '',
+      has_variants: true,
+      retail_price: '1',
+      sku: '',
+      tax_category_id: null,
+      track_inventory: true
+    };
+  }
+
+  private productPayload: any = this.createInitialPayload();
 
   // ✅ BehaviorSubject so components can REACT to changes
   private createdProduct$ = new BehaviorSubject<any>(null);
   private createdProductVariants$ = new BehaviorSubject<any[]>([]);
   private variantAttributes$ = new BehaviorSubject<string[]>([]);
+  private variantAxesData$ = new BehaviorSubject<Array<{ name: string; values: string[] }>>([]);
   private productVariants$ = new BehaviorSubject<any[]>([]);
   private hasVariants$ = new BehaviorSubject<boolean>(true);
   private trackInventory$ = new BehaviorSubject<boolean>(true);
@@ -55,6 +60,33 @@ export class AddProductService {
 
   getPayload() {
     return this.productPayload;
+  }
+
+  hydrateProduct(product: any): void {
+    this.productPayload = {
+      ...this.createInitialPayload(),
+      ...product,
+      product_type: typeof product.product_type === 'string'
+        ? product.product_type.trim().toUpperCase()
+        : product.product_type,
+      organization_id: product.organization_id,
+      has_variants: Array.isArray(product.variants) && product.variants.length > 0,
+    };
+    this.hasVariants$.next(!!this.productPayload.has_variants);
+    this.trackInventory$.next(!!this.productPayload.track_inventory);
+    this.setCreatedProduct({ id: product.product_id || product.id, ...product });
+    this.setProductVariants(product.variants || []);
+    this.setCreatedProductVariants(product.variants || []);
+  }
+
+  getProductForEdit(productId: number, organizationId: number) {
+    return this.http.get<any>(`${this.apiUrl}/api/products/master-catalog/product/${productId}`, {
+      params: { organization_id: organizationId },
+    });
+  }
+
+  getVariantAxes(productId: number) {
+    return this.http.get<any>(`${this.apiUrl}/api/products/${productId}/variant-axes`);
   }
 
   getHasVariants$() {
@@ -109,6 +141,18 @@ export class AddProductService {
     this.createdProductVariants$.next([]);
   }
 
+  reset() {
+    this.productPayload = this.createInitialPayload();
+    this.createdProduct$.next(null);
+    this.createdProductVariants$.next([]);
+    this.variantAttributes$.next([]);
+    this.variantAxesData$.next([]);
+    this.productVariants$.next([]);
+    this.hasVariants$.next(true);
+    this.trackInventory$.next(true);
+    this.uomData = {};
+  }
+
   setCreatedProductVariants(variants: any[]) {
     const incoming = Array.isArray(variants) ? variants : [];
     const current = this.createdProductVariants$.getValue() || [];
@@ -152,6 +196,17 @@ export class AddProductService {
     this.variantAttributes$.next(normalized);
   }
 
+  setVariantAxesData(axes: Array<{ name: string; values: string[] }>): void {
+    this.variantAxesData$.next((axes || []).map(axis => ({
+      name: (axis.name || '').trim(),
+      values: Array.isArray(axis.values) ? [...axis.values] : [],
+    })).filter(axis => !!axis.name));
+  }
+
+  getVariantAxesData$() {
+    return this.variantAxesData$.asObservable();
+  }
+
   getVariantAttributes$() {
     return this.variantAttributes$.asObservable();
   }
@@ -176,6 +231,22 @@ export class AddProductService {
     return this.http.post(`${this.apiUrl}/api/product-prices`, payload);
   }
 
+  updateProductPrice(id: number, payload: any) {
+    return this.http.put(`${this.apiUrl}/api/product-prices/${id}`, payload);
+  }
+
+  updateProductVariant(id: number, payload: any) {
+    return this.http.put(`${this.apiUrl}/api/product-variants/variant/${id}`, payload);
+  }
+
+  updateInventoryStock(id: number, payload: any) {
+    return this.http.put(`${this.apiUrl}/api/inventory-stock/${id}`, payload);
+  }
+
+  updateUomConversion(id: number, payload: any) {
+    return this.http.put(`${this.apiUrl}/api/uom-conversions/${id}`, payload);
+  }
+
   postProductVariant(payload: {
     is_active: boolean;
     metadata: { [key: string]: any };
@@ -185,6 +256,22 @@ export class AddProductService {
     variant_sku: string;
   }) {
     return this.http.post(`${this.apiUrl}/api/product-variants`, payload);
+  }
+
+  saveVariantAxes(productId: number, axes: Array<{ name: string; values: string[] }>) {
+    return this.http.put(`${this.apiUrl}/api/products/${productId}/variant-axes`, { axes });
+  }
+
+  bulkCreateProductVariants(productId: number, variants: Array<{
+    is_active: boolean;
+    variant_attributes: { [key: string]: string };
+    variant_name: string;
+    variant_sku: string;
+  }>) {
+    return this.http.post(`${this.apiUrl}/api/product-variants/bulk`, {
+      product_id: productId,
+      variants,
+    });
   }
 
   postInventory(payload: {

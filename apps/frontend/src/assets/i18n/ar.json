@@ -441,6 +441,7 @@
     "WHOLESALE_UOM": "البيع بالجملة ووحدة القياس",
     "PRICING": "التسعير",
     "ITEM_NAME": "اسم العنصر",
+    "FIELD_REQUIRED": "هذا الحقل مطلوب.",
     "ITEM_TYPE": "نوع العنصر",
     "CODE_BAR": "الرمز الشريطي",
     "DESCRIPTION": "الوصف",

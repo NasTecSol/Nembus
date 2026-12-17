@@ -16,10 +16,11 @@
       <label class="block"><span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.STORAGE_LOCATION</span>
         <select class="input w-full border-slate-200" name="storageLocationId" [(ngModel)]="inventoryPayload.storage_location_id" [disabled]="!inventoryPayload.store_id || storageLocations.length === 0"><option [ngValue]="null">{{ storageLocations.length === 0 && inventoryPayload.store_id ? ("INVENTORY.NO_LOCATIONS" | translate) : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}</option><option *ngFor="let location of storageLocations" [value]="location.id">{{ location.name }}</option></select>
       </label>
-      <label *ngIf="!hasVariants" class="block md:col-span-2">
-        <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.ON_HAND</span>
-        <input name="quantityOnHand" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_hand" (ngModelChange)="onOnHandChange($event)" required />
-      </label>
+        <label *ngIf="!hasVariants" class="block md:col-span-2">
+          <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.ON_HAND</span>
+          <input name="quantityOnHand" #quantityOnHand="ngModel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_hand" (ngModelChange)="onOnHandChange($event)" required />
+          <span *ngIf="quantityOnHand.invalid && quantityOnHand.touched" class="input-help">{{ 'INVENTORY.FIELD_REQUIRED' | translate }}</span>
+        </label>
     </div>
 
     <!-- Variant stock table when Variants is enabled -->
@@ -74,7 +75,13 @@
   </section>
 
   <div class="mt-6 flex h-10 items-center justify-end gap-3 border-t border-slate-100 pt-4">
-    <button type="button" class="btn h-10 !w-auto px-6" [disabled]="isSubmitting" (click)="skip()">Skip</button>
-    <button type="submit" class="btn-primary h-10 !w-auto px-6" [disabled]="isSubmitting">{{ isSubmitting ? ('INVENTORY.SUBMITTING' | translate) : ('INVENTORY.SUBMIT' | translate) }}</button>
+    <button type="button" class="wizard-edit-action wizard-edit-action-secondary" [disabled]="isSubmitting" (click)="skip()">
+      <i class="fa fa-forward" aria-hidden="true"></i>
+      Skip
+    </button>
+    <button type="submit" class="wizard-edit-action wizard-edit-action-primary" [disabled]="isSubmitting">
+      <i class="fa" [ngClass]="isSubmitting ? 'fa-spinner fa-spin' : 'fa-save'" aria-hidden="true"></i>
+      {{ isSubmitting ? (isEditMode ? 'Saving inventory…' : ('INVENTORY.SUBMITTING' | translate)) : (isEditMode ? 'Save inventory changes' : ('INVENTORY.SUBMIT' | translate)) }}
+    </button>
   </div>
 </form>

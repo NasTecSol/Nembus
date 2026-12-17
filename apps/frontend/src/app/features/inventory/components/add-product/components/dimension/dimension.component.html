@@ -1,75 +1,62 @@
-<form class="fex-grow">
-  <div class="form-row">
-    <div class="form-group">
-      <label translate>INVENTORY.ITEM_LENGTH</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
+<form class="flex flex-grow flex-col" (ngSubmit)="onSubmit()">
+  <section class="pb-5">
+    <div class="border-b border-slate-100 pb-4">
+      <h3 class="text-base font-semibold text-slate-900" translate>INVENTORY.DIMENSIONS</h3>
+      <p class="mt-1 text-sm text-slate-500">Product dimensions and weight (optional).</p>
     </div>
-    <div class="form-group">
-      <label translate>INVENTORY.ITEM_HEIGHT</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
-    </div>
-    <div class="form-group">
-      <label translate>INVENTORY.ITEM_WIDTH</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
-    </div>
-  </div>
 
-  <div class="form-row">
-    <div class="form-group">
-      <label translate>INVENTORY.ITEM_WEIGHT</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
-    </div>
-    <div class="form-group">
-      <label translate>INVENTORY.ITEM_VOLUME</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
-    </div>
-    <div class="form-group">
-      <label translate>INVENTORY.VOLUME_UNITS</label>
-      <span class="text-gray ml-1" translate>INVENTORY.OPTIONAL</span>
-      <input
-        class="input border-white-light"
-        type="text"
-        [placeholder]="'INVENTORY.ENTER_UNITS' | translate"
-      />
-    </div>
-  </div>
+    <div class="grid gap-4 py-5 md:grid-cols-2 lg:grid-cols-3">
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.ITEM_LENGTH</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="itemLength" [(ngModel)]="itemLength" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
 
-  <!-- Submit button: pinned at bottom center on md+ -->
-  <div class="absolute right-0 bottom-10 left-0 hidden justify-center md:flex">
-    <button class="btn-primary h-12 md:w-30" type="submit" translate>
-      INVENTORY.SUBMIT
-    </button>
-  </div>
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.ITEM_HEIGHT</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="itemHeight" [(ngModel)]="itemHeight" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
 
-  <!-- Submit button for small screens (normal flow) -->
-  <div class="mt-5 flex justify-center md:hidden">
-    <button class="btn-primary h-12 md:w-30" type="submit" translate>
-      INVENTORY.SUBMIT
-    </button>
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.ITEM_WIDTH</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="itemWidth" [(ngModel)]="itemWidth" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
+
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.ITEM_WEIGHT</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="itemWeight" [(ngModel)]="itemWeight" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
+
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.ITEM_VOLUME</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="itemVolume" [(ngModel)]="itemVolume" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
+
+      <label class="m-0 block">
+        <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+          <span translate>INVENTORY.VOLUME_UNITS</span>
+          <span class="text-[11px] font-normal text-slate-400" translate>INVENTORY.OPTIONAL</span>
+        </span>
+        <input class="input border-slate-200 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 outline-none h-10 w-full px-3 py-0 text-xs text-slate-900" type="text" name="volumeUnits" [(ngModel)]="volumeUnits" [placeholder]="'INVENTORY.ENTER_UNITS' | translate" />
+      </label>
+    </div>
+  </section>
+
+  <div class="mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4">
+    <button type="submit" class="btn-primary h-10 px-6" translate>INVENTORY.SUBMIT</button>
   </div>
 </form>

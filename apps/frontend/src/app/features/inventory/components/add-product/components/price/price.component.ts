@@ -1,15 +1,18 @@
-import { ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output } from "@angular/core";
 import { TranslateModule } from "@ngx-translate/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { HttpClient } from "@angular/common/http";
-import { forkJoin, Subscription } from "rxjs";
+import { catchError, forkJoin, of, Subscription } from "rxjs";
 import { environment } from "../../../../../../../environments/environment";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
 
 export interface PricingRow {
+  id?: number;
+  barcodeId?: number;
   uomId: number | null;
+  uomName?: string;
   priceListId: number | null;
   productVariantId: number | null;
   barcode: string;
@@ -17,6 +20,7 @@ export interface PricingRow {
   minQty: number | null;
   maxQty: number | null;
   duplicateError?: boolean;
+  isManualPrice?: boolean;
 }
 
 export interface UnitOption {
@@ -27,6 +31,7 @@ export interface UnitOption {
 }
 
 export interface UomRow {
+  conversionId?: number;
   uomId: string | null;
   uomName: string;
   convFactor: number | null;
@@ -38,6 +43,7 @@ export interface UomRow {
   minQty: number | null;
   maxQty: number | null;
   duplicateError?: boolean;
+  isManualPrice?: boolean;
 }
 
 export interface PackagingTemplate {
@@ -59,6 +65,7 @@ export interface PackagingTemplate {
 })
 export class PriceComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Input() isEditMode = false;
   apiUrl = environment.baseUrl;
   baseUnit: string = "";
   baseUomId: number | null = null;
@@ -67,14 +74,18 @@ export class PriceComponent implements OnInit, OnDestroy {
   productVariants: { id: number; name: string }[] = [];
 
   priceList: { id: number; name: string }[] = [];
-  uomOptions: { value: string; label: string }[] = [];
+  uomOptions: { value: string; label: string; code?: string }[] = [];
   pricingRows: PricingRow[] = [this.emptyPricingRow()];
-  uomRows: UomRow[] = [this.emptyUomRow()];
+  uomRows: UomRow[] = [];
   packagingTemplates: PackagingTemplate[] = [];
   selectedPackagingTemplateId: number | null = null;
   selectedPackagingTemplate: PackagingTemplate | null = null;
   isDropdownOpen = false;
   searchQuery = '';
+  saveAsTemplate = true;
+  customTemplateName = '';
+  templateNameError = false;
+  private baseUomData: any = null;
 
   get filteredTemplates(): PackagingTemplate[] {
     const q = this.searchQuery.trim().toLowerCase();
@@ -109,11 +120,14 @@ export class PriceComponent implements OnInit, OnDestroy {
       this.http.get<any>(`${this.apiUrl}/api/uoms/${this.baseUomId}`).subscribe({
         next: (res) => {
           if (res?.data) {
+            this.baseUomData = res.data;
             this.baseUnit = res.data.code || res.data.name || "";
             this.addProductService.setBaseUnit(this.baseUnit);
+            this.packagingTemplates = this.mapPackagingTemplatesFromUom(res.data);
+          } else {
+            this.fetchPackagingTemplates();
           }
           this.syncBaseUomOnRows();
-          this.fetchPackagingTemplates();
         },
         error: (err) => {
           console.error('Failed to fetch UOM by id', err);
@@ -127,9 +141,13 @@ export class PriceComponent implements OnInit, OnDestroy {
     }
 
     this.loadCreatedVariants();
+    this.loadExistingPrices();
     this.variantsSub = this.addProductService
       .getCreatedProductVariants$()
-      .subscribe(() => this.loadCreatedVariants());
+      .subscribe(() => {
+        this.loadCreatedVariants();
+        this.loadExistingPrices();
+      });
   }
 
   ngOnDestroy(): void {
@@ -163,11 +181,49 @@ export class PriceComponent implements OnInit, OnDestroy {
 
   fetchUomOptions(): void {
     this.http.get<any>(`${this.apiUrl}/api/uoms/active`).subscribe((res) => {
-      this.uomOptions = res.data.map((u: any) => ({
+      this.uomOptions = (res?.data || []).map((u: any) => ({
         value: String(u.id),
         label: u.name,
+        code: u.code,
       }));
+      this.loadExistingUomConversions();
     });
+  }
+
+  private mapPackagingTemplatesFromUom(uom: any): PackagingTemplate[] {
+    const rawTemplates = uom?.metadata?.packaging_templates;
+    if (!Array.isArray(rawTemplates)) {
+      return [];
+    }
+
+    return rawTemplates
+      .map((t: any, index: number) => {
+        const rawLevels = Array.isArray(t?.hierarchy)
+          ? t.hierarchy
+          : Array.isArray(t?.levels)
+            ? t.levels
+            : [];
+        const levels = [...rawLevels].sort(
+          (a: any, b: any) => Number(a?.level_order ?? 0) - Number(b?.level_order ?? 0)
+        );
+        const code = String(
+          t?.code ||
+            levels
+              .map((lvl: any) => lvl?.multiplier)
+              .filter((m: any) => m !== undefined && m !== null && m !== "")
+              .join("-")
+        );
+
+        return {
+          id: Number(t?.id ?? index + 1),
+          organization_id: Number(t?.organization_id ?? 0),
+          name: String(t?.name ?? ""),
+          code,
+          is_active: t?.is_active !== false,
+          levels,
+        };
+      })
+      .filter((t: PackagingTemplate) => t.is_active !== false && !!t.name && (t.levels?.length ?? 0) > 0);
   }
 
   fetchPackagingTemplates(): void {
@@ -177,21 +233,15 @@ export class PriceComponent implements OnInit, OnDestroy {
       return;
     }
     this.http
-      .get<any>(`${this.apiUrl}/api/uom-packaging-templates/by-uom/${baseUomId}`)
-      .subscribe((res) => {
-        const incoming = Array.isArray(res?.data) ? res.data : [];
-        this.packagingTemplates = incoming
-          .map((t: any) => ({
-            id: Number(t.template_id ?? t.id),
-            organization_id: Number(t.organization_id),
-            name: String(t.template_name ?? t.name ?? ""),
-            code: String(t.template_pattern_code ?? t.code ?? ""),
-            is_active: Boolean(t.template_is_active ?? t.is_active ?? true),
-            created_at: t.created_at,
-            updated_at: t.updated_at,
-            levels: t.levels
-          }))
-          .filter((t: PackagingTemplate) => t.is_active !== false && t.id > 0 && !!t.name && !!t.code);
+      .get<any>(`${this.apiUrl}/api/uoms/${baseUomId}`)
+      .subscribe({
+        next: (res) => {
+          this.baseUomData = res?.data ?? null;
+          this.packagingTemplates = this.mapPackagingTemplatesFromUom(res?.data);
+        },
+        error: () => {
+          this.packagingTemplates = [];
+        },
       });
   }
 
@@ -210,8 +260,8 @@ export class PriceComponent implements OnInit, OnDestroy {
       });
     }
 
-    let runningMultiplier = 1;
     const baseLabel = this.baseUnit || "-";
+    let runningMultiplier = 1;
     for (const row of this.uomRows) {
       const id = Number(row.uomId || 0);
       const factor = Number(row.convFactor || 0);
@@ -224,13 +274,29 @@ export class PriceComponent implements OnInit, OnDestroy {
       }
 
       if (!units.some((u) => u.uomId === id)) {
+        const unitName = row.uomName || this.uomOptions.find(option => option.value === String(id))?.label || `UOM #${id}`;
+        const parentUnit = row.convUnit || baseLabel;
         units.push({
           uomId: id,
-          label: row.uomName ? `${row.uomName} (${runningMultiplier} ${baseLabel})` : `UOM #${id}`,
+          label: `${unitName} (${factor} ${parentUnit})`,
           multiplierToBase: runningMultiplier,
           isBase: false,
         });
       }
+    }
+
+    // A product can have legacy/direct prices in a UOM without a corresponding
+    // conversion row. Keep those saved price UOMs selectable in edit mode.
+    for (const row of this.pricingRows) {
+      const id = Number(row.uomId || 0);
+      if (!id || units.some(unit => unit.uomId === id)) continue;
+      const option = this.uomOptions.find(unit => Number(unit.value) === id);
+      units.push({
+        uomId: id,
+        label: row.uomName || option?.label || `UOM #${id}`,
+        multiplierToBase: 1,
+        isBase: false,
+      });
     }
     return units;
   }
@@ -253,12 +319,45 @@ export class PriceComponent implements OnInit, OnDestroy {
     if (packUnits.length === 0) return;
 
     const baseRows = this.pricingRows.filter(
-      (r) => Number(r.uomId) === Number(this.baseUomId) && r.priceListId && r.price != null
+      (r) =>
+        Number(r.uomId) === Number(this.baseUomId) &&
+        r.priceListId &&
+        r.price != null &&
+        r.price !== ("" as any) &&
+        !Number.isNaN(Number(r.price))
     );
     if (baseRows.length === 0) {
       this.toasty.warning("Enter a base unit price first to calculate pack prices.");
       return;
     }
+
+    this.syncPackPricesFromBase(true, true);
+  }
+
+  onPricingPriceChange(index: number): void {
+    const row = this.pricingRows[index];
+    if (!row) return;
+
+    if (Number(row.uomId) === Number(this.baseUomId)) {
+      this.syncPackPricesFromBase(false, false);
+    } else {
+      row.isManualPrice = row.price != null && row.price !== ("" as any);
+    }
+  }
+
+  syncPackPricesFromBase(showToast = false, overwriteManual = false): void {
+    const packUnits = this.availableUnits.filter((u) => !u.isBase);
+    if (packUnits.length === 0) return;
+
+    const baseRows = this.pricingRows.filter(
+      (r) =>
+        Number(r.uomId) === Number(this.baseUomId) &&
+        r.priceListId &&
+        r.price != null &&
+        r.price !== ("" as any) &&
+        !Number.isNaN(Number(r.price))
+    );
+    if (baseRows.length === 0) return;
 
     const nextRows = [...this.pricingRows];
     let addedOrUpdated = 0;
@@ -274,9 +373,15 @@ export class PriceComponent implements OnInit, OnDestroy {
         );
 
         if (existingIdx >= 0) {
-          if (nextRows[existingIdx].price == null) {
-            nextRows[existingIdx] = { ...nextRows[existingIdx], price: calculatedPrice };
-            addedOrUpdated++;
+          if (overwriteManual || !nextRows[existingIdx].isManualPrice) {
+            if (nextRows[existingIdx].price !== calculatedPrice) {
+              nextRows[existingIdx] = {
+                ...nextRows[existingIdx],
+                price: calculatedPrice,
+                isManualPrice: false,
+              };
+              addedOrUpdated++;
+            }
           }
         } else {
           nextRows.push({
@@ -288,6 +393,7 @@ export class PriceComponent implements OnInit, OnDestroy {
             minQty: baseRow.minQty ?? 0,
             maxQty: baseRow.maxQty ?? 0,
             duplicateError: false,
+            isManualPrice: false,
           });
           addedOrUpdated++;
         }
@@ -296,7 +402,7 @@ export class PriceComponent implements OnInit, OnDestroy {
 
     this.pricingRows = nextRows;
     this.clearPricingErrors();
-    if (addedOrUpdated > 0) {
+    if (showToast && addedOrUpdated > 0) {
       this.toasty.success("Pack prices calculated from base price.");
     }
   }
@@ -375,11 +481,44 @@ export class PriceComponent implements OnInit, OnDestroy {
     row.duplicateError = false;
     this.checkUomDuplicate(row, index);
     this.syncNextConvUnit(index);
+    this.syncPackPricesFromBase(false, false);
     this.cdr.detectChanges();
   }
 
   onUomPriceListChange(index: number): void {
     this.checkUomDuplicate(this.uomRows[index], index);
+  }
+
+  startCustomPack(): void {
+    this.selectedPackagingTemplate = null;
+    this.selectedPackagingTemplateId = null;
+    this.saveAsTemplate = true;
+    this.templateNameError = false;
+
+    const box = this.createPresetPackRow(["BOX", "Box"], this.baseUnit || "-");
+    const carton = this.createPresetPackRow(
+      ["CTN", "Carton"],
+      box.uomName || this.baseUnit || "-"
+    );
+    this.uomRows = [box, carton];
+    this.clearUomErrors();
+    this.syncPackPricesFromBase(false, false);
+    this.cdr.detectChanges();
+  }
+
+  private createPresetPackRow(names: string[], parentUnit: string): UomRow {
+    const row = this.emptyUomRow();
+    const option = this.uomOptions.find(unit =>
+      names.some(name =>
+        unit.code?.toLowerCase() === name.toLowerCase() ||
+        unit.label.toLowerCase() === name.toLowerCase()
+      )
+    );
+
+    row.uomId = option?.value || null;
+    row.uomName = option?.label || "";
+    row.convUnit = parentUnit;
+    return row;
   }
 
   addUomRow(): void {
@@ -394,10 +533,8 @@ export class PriceComponent implements OnInit, OnDestroy {
   }
 
   removeUomRow(index: number): void {
-    if (this.uomRows.length > 1) {
-      this.uomRows.splice(index, 1);
-      this.clearUomErrors();
-    }
+    this.uomRows.splice(index, 1);
+    this.clearUomErrors();
   }
 
   private checkUomDuplicate(row: UomRow, index: number): boolean {
@@ -465,9 +602,14 @@ export class PriceComponent implements OnInit, OnDestroy {
     for (let i = 1; i < levels.length; i++) {
       const lvl = levels[i];
       const row = this.emptyUomRow();
-      row.uomId = String(lvl.uom_id);
-      const match = this.uomOptions.find(opt => opt.value === String(lvl.uom_id));
-      row.uomName = match?.label || lvl.uom_name || lvl.uom_code || "";
+      const matchedOption = this.uomOptions.find(
+        (opt) =>
+          (lvl.uom_id != null && opt.value === String(lvl.uom_id)) ||
+          (lvl.uom_code && opt.code?.toLowerCase() === String(lvl.uom_code).toLowerCase()) ||
+          (lvl.uom_name && opt.label.toLowerCase() === String(lvl.uom_name).toLowerCase())
+      );
+      row.uomId = matchedOption?.value || (lvl.uom_id != null ? String(lvl.uom_id) : "");
+      row.uomName = matchedOption?.label || lvl.uom_name || lvl.uom_code || "";
       row.convFactor = Number(lvl.multiplier) || 1;
       row.convUnit = prevUomName;
       rows.push(row);
@@ -476,6 +618,7 @@ export class PriceComponent implements OnInit, OnDestroy {
 
     this.uomRows = rows;
     this.clearUomErrors();
+    this.syncPackPricesFromBase(false, false);
     this.cdr.detectChanges();
   }
 
@@ -490,7 +633,7 @@ export class PriceComponent implements OnInit, OnDestroy {
     if (template === null) {
       this.selectedPackagingTemplate = null;
       this.selectedPackagingTemplateId = null;
-      this.uomRows = [this.emptyUomRow()];
+      this.uomRows = [];
       this.clearUomErrors();
     } else {
       this.selectedPackagingTemplate = template;
@@ -544,8 +687,23 @@ export class PriceComponent implements OnInit, OnDestroy {
     );
   }
 
+  get isCustomTemplateNameMissing(): boolean {
+    if (this.selectedPackagingTemplate || !this.saveAsTemplate) {
+      return false;
+    }
+    const hasValidPackRows = this.uomRows.some((row) => row.uomId && Number(row.convFactor) > 0);
+    return hasValidPackRows && !this.customTemplateName.trim();
+  }
+
   onSubmit(): void {
     if (this.hasAnyError) return;
+
+    if (this.isCustomTemplateNameMissing) {
+      this.templateNameError = true;
+      this.toasty.error("Please enter a template name.");
+      return;
+    }
+    this.templateNameError = false;
 
     const filledRows = this.pricingRows.filter((row) =>
       row.priceListId && row.price != null
@@ -581,6 +739,94 @@ export class PriceComponent implements OnInit, OnDestroy {
         this.saveCreatedProduct(productId);
       },
       error: () => this.toasty.error("Failed to create product"),
+    });
+  }
+
+  updatePricesOnly(): void {
+    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    if (!productId) return;
+    const rows = this.pricingRows.filter(row => row.priceListId && row.price != null);
+    if (!rows.length) {
+      this.toasty.error("Enter at least one price.");
+      return;
+    }
+    forkJoin(rows.map(row => {
+      const payload = {
+        is_active: true,
+        price_list_id: Number(row.priceListId),
+        product_id: productId,
+        product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
+        uom_id: Number(row.uomId || this.baseUomId),
+        min_quantity: Number(row.minQty ?? 1),
+        max_quantity: row.maxQty == null ? null : Number(row.maxQty),
+        price: Number(row.price),
+      };
+      return row.id
+        ? this.addProductService.updateProductPrice(row.id, {
+            price: String(payload.price),
+            min_quantity: String(payload.min_quantity),
+            max_quantity: payload.max_quantity == null ? null : String(payload.max_quantity),
+            is_active: true,
+          })
+        : this.addProductService.postProductPrice(payload);
+    })).subscribe({
+      next: () => this.toasty.success("Price changes saved successfully."),
+      error: () => this.toasty.error("Failed to save price changes."),
+    });
+  }
+
+  updateBarcodesOnly(): void {
+    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    if (!productId) return;
+    const rows = this.pricingRows.filter(row => row.barcode?.trim());
+    if (!rows.length) {
+      this.toasty.error("Enter at least one barcode.");
+      return;
+    }
+    forkJoin(rows.map(row => this.http.post(`${this.apiUrl}/api/product-barcodes`, {
+      barcode: row.barcode.trim(),
+      barcode_type: "EAN13",
+      is_primary: true,
+      product_id: productId,
+      product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
+      uom_id: Number(row.uomId || this.baseUomId),
+    }))).subscribe({
+      next: () => this.toasty.success("Barcode changes saved successfully."),
+      error: () => this.toasty.error("Failed to save barcode changes."),
+    });
+  }
+
+  updateUomConversionsOnly(): void {
+    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    if (!productId) return;
+    const rows = this.uomRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => row.uomId && Number(row.convFactor) > 0);
+    if (!rows.length) {
+      this.toasty.error("Add at least one packaging conversion.");
+      return;
+    }
+    if (rows.some(({ row, index }) => this.getConversionParentUomId(row, index) === null)) {
+      this.toasty.error("Each packaging unit must reference the base unit or an earlier packaging unit.");
+      return;
+    }
+
+    forkJoin(rows.map(({ row, index }) => {
+      const payload = {
+        conversion_factor: String(row.convFactor),
+        is_default: false,
+        metadata: {},
+      };
+      return row.conversionId
+        ? this.addProductService.updateUomConversion(row.conversionId, payload)
+        : this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
+            from_uom_id: Number(row.uomId),
+            to_uom_id: this.getConversionParentUomId(row, index),
+            ...payload,
+          });
+    })).subscribe({
+      next: () => this.toasty.success("UOM conversions saved successfully."),
+      error: () => this.toasty.error("Failed to save UOM conversions."),
     });
   }
 
@@ -627,18 +873,25 @@ export class PriceComponent implements OnInit, OnDestroy {
   }
 
   private savePricesAndConversions(productId: number): void {
-    const conversionRequests = this.uomRows
-      .filter((row) => row.uomId)
-      .map((row) => this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
+    const conversionRows = this.uomRows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => row.uomId && Number(row.convFactor) > 0);
+
+    if (conversionRows.some(({ row, index }) => this.getConversionParentUomId(row, index) === null)) {
+      this.toasty.error("Each packaging unit must reference the base unit or an earlier packaging unit.");
+      return;
+    }
+
+    const conversionRequests = conversionRows
+      .map(({ row, index }) => this.http.post(`${this.apiUrl}/api/products/${productId}/uom-conversions`, {
         from_uom_id: Number(row.uomId),
-        to_uom_id: this.baseUomId,
-        conversion_factor: String(row.convFactor ?? 1),
+        to_uom_id: this.getConversionParentUomId(row, index),
+        conversion_factor: String(row.convFactor),
         is_default: false,
       }));
 
-    const priceEntries = this.pricingRows
-      .filter((row) => row.priceListId && row.price != null)
-      .map((row) => ({
+    const filledPricingRows = this.pricingRows.filter((row) => row.priceListId && row.price != null);
+    const priceEntries = filledPricingRows.map((row) => ({
         is_active: true,
         price_list_id: Number(row.priceListId),
         product_id: productId,
@@ -661,10 +914,21 @@ export class PriceComponent implements OnInit, OnDestroy {
             uom_id: Number(row.uomId || this.baseUomId),
           }));
 
+    const saveTemplateRequest = this.buildSaveCustomTemplateRequest();
     const requests = [
       ...conversionRequests,
-      ...priceEntries.map((payload) => this.addProductService.postProductPrice(payload)),
+      ...priceEntries.map((payload, index) => {
+        const existingId = filledPricingRows[index].id;
+        return existingId
+          ? this.addProductService.updateProductPrice(existingId, {
+              price: String(payload.price),
+              min_quantity: String(payload.min_quantity),
+              is_active: true,
+            })
+          : this.addProductService.postProductPrice(payload);
+      }),
       ...barcodeEntries,
+      ...(saveTemplateRequest ? [saveTemplateRequest] : []),
     ];
 
     if (requests.length === 0) {
@@ -682,6 +946,114 @@ export class PriceComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Packaging factors are relative to the selected parent unit. For example,
+   * a CTN row with factor 6 and parent BOX must save CTN -> BOX = 6, rather
+   * than incorrectly saving CTN -> PCS = 6.
+   */
+  private getConversionParentUomId(row: UomRow, rowIndex: number): number | null {
+    const parentName = (row.convUnit || "").trim().toLowerCase();
+    const baseName = (this.baseUnit || "").trim().toLowerCase();
+
+    if (!parentName || parentName === baseName || parentName === "-") {
+      return this.baseUomId;
+    }
+
+    const parentRow = this.uomRows
+      .slice(0, rowIndex)
+      .reverse()
+      .find(candidate =>
+        !!candidate.uomId && candidate.uomName.trim().toLowerCase() === parentName
+      );
+
+    if (parentRow?.uomId) {
+      return Number(parentRow.uomId);
+    }
+
+    return null;
+  }
+
+  private buildSaveCustomTemplateRequest() {
+    if (this.selectedPackagingTemplate || !this.saveAsTemplate || !this.baseUomId || !this.baseUomData) {
+      return null;
+    }
+
+    const validRows = this.uomRows.filter((row) => row.uomId && Number(row.convFactor) > 0);
+    if (validRows.length === 0) {
+      return null;
+    }
+
+    const baseCode = String(this.baseUomData.code || this.baseUnit || "").trim().toUpperCase();
+    const baseName = String(this.baseUomData.name || this.baseUnit || "").trim();
+
+    const hierarchy = [
+      {
+        level_order: 1,
+        uom_name: baseName,
+        uom_code: baseCode,
+        multiplier: 1,
+      },
+      ...validRows.map((row, index) => {
+        const matched = this.uomOptions.find((opt) => opt.value === String(row.uomId));
+        const uomCode = String(matched?.code || row.uomName || "").trim().toUpperCase();
+        const uomName = String(matched?.label || row.uomName || uomCode).trim();
+        return {
+          level_order: index + 2,
+          uom_name: uomName,
+          uom_code: uomCode,
+          multiplier: Number(row.convFactor) || 1,
+        };
+      }),
+    ];
+
+    const existingTemplates: any[] = Array.isArray(this.baseUomData?.metadata?.packaging_templates)
+      ? this.baseUomData.metadata.packaging_templates
+      : [];
+
+    const signature = hierarchy.map((h) => `${h.uom_code}:${h.multiplier}`).join("|");
+    const alreadyExists = existingTemplates.some((tpl: any) => {
+      const levels = Array.isArray(tpl?.hierarchy) ? tpl.hierarchy : [];
+      const tplSig = [...levels]
+        .sort((a: any, b: any) => Number(a?.level_order ?? 0) - Number(b?.level_order ?? 0))
+        .map((h: any) => `${String(h?.uom_code || "").trim().toUpperCase()}:${Number(h?.multiplier) || 1}`)
+        .join("|");
+      return tplSig === signature;
+    });
+
+    if (alreadyExists) {
+      return null;
+    }
+
+    const templateName = this.customTemplateName.trim();
+    if (!templateName) {
+      return null;
+    }
+
+    const payload = {
+      name: this.baseUomData.name,
+      uom_type: this.baseUomData.uom_type,
+      decimal_places: Number(this.baseUomData.decimal_places ?? 0),
+      is_active: this.baseUomData.is_active !== false,
+      metadata: {
+        ...(this.baseUomData.metadata || {}),
+        packaging_templates: [
+          ...existingTemplates,
+          {
+            name: templateName,
+            hierarchy,
+          },
+        ],
+      },
+    };
+
+    return this.http.put(`${this.apiUrl}/api/uoms/${this.baseUomId}`, payload).pipe(
+      catchError((err) => {
+        console.error("Failed to save custom packaging template:", err);
+        return of(null);
+      })
+    );
+  }
+
   private loadCreatedVariants(): void {
     const variants = this.addProductService.getCreatedProductVariants() || [];
     this.productVariants = variants
@@ -690,6 +1062,67 @@ export class PriceComponent implements OnInit, OnDestroy {
         name: variant?.variant_name || "",
       }))
       .filter((variant) => variant.id > 0 && !!variant.name);
+  }
+
+  private loadExistingPrices(): void {
+    const product = this.addProductService.getCreatedProduct();
+    const prices = product?.prices;
+    if (!Array.isArray(prices) || prices.length === 0) {
+      return;
+    }
+
+    const barcodes = Array.isArray(product?.barcodes) ? product.barcodes : [];
+    this.pricingRows = prices.map((price: any) => ({
+      id: Number(price.id) || undefined,
+      uomId: Number(price.uom_id ?? price.unit_of_measure_id ?? this.baseUomId) || this.baseUomId,
+      uomName: price.uom_name || price.uom_code || "",
+      priceListId: Number(price.price_list_id) || null,
+      productVariantId: Number(price.product_variant_id) || null,
+      barcode: this.findSavedBarcode(barcodes, price).barcode,
+      barcodeId: this.findSavedBarcode(barcodes, price).id,
+      price: price.price == null ? null : Number(price.price),
+      minQty: price.min_quantity == null ? null : Number(price.min_quantity),
+      maxQty: price.max_quantity == null ? null : Number(price.max_quantity),
+      duplicateError: false,
+      isManualPrice: true,
+    }));
+    this.clearPricingErrors();
+  }
+
+  private findSavedBarcode(barcodes: any[], price: any): { id?: number; barcode: string } {
+    const priceUomId = Number(price?.uom_id || 0);
+    const priceVariantId = Number(price?.product_variant_id || 0);
+    const match = barcodes.find(barcode =>
+      Number(barcode?.uom_id || 0) === priceUomId &&
+      Number(barcode?.product_variant_id || 0) === priceVariantId
+    );
+    return { id: Number(match?.id) || undefined, barcode: match?.barcode || "" };
+  }
+
+  private loadExistingUomConversions(): void {
+    const product = this.addProductService.getCreatedProduct();
+    const conversions = product?.uom_conversions;
+    if (!Array.isArray(conversions) || conversions.length === 0) {
+      return;
+    }
+
+    this.uomRows = conversions
+      .map((conversion: any) => ({
+        conversionId: Number(conversion.id) || undefined,
+        uomId: String(conversion.from_uom_id ?? ""),
+        uomName: conversion.from_uom_name || conversion.from_uom_code || "",
+        convFactor: Number(conversion.conversion_factor) || null,
+        convUnit: conversion.to_uom_name || conversion.to_uom_code || this.baseUnit || "-",
+        priceListId: null,
+        productVariantId: null,
+        barcode: "",
+        price: null,
+        minQty: null,
+        maxQty: null,
+        duplicateError: false,
+      }))
+      .filter((row: UomRow) => !!row.uomId && !!row.uomName && !!row.convFactor);
+    this.clearUomErrors();
   }
 
   private buildVariantBarcodeRequests(productId: number) {

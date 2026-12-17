@@ -5,7 +5,7 @@ import { ItemDetailComponent } from "./components/item-detail/item-detail.compon
 import { DimensionComponent } from "./components/dimension/dimension.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
 import { PriceComponent } from "./components/price/price.component";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
 import { RecipeDetailComponent } from "./components/recipe-detail/recipe-detail.component";
@@ -31,6 +31,7 @@ import { Subscription } from "rxjs";
 export class AddProductComponent implements OnInit, OnDestroy {
   private hasVariantsSub?: Subscription;
   private trackInventorySub?: Subscription;
+  private completedSteps = new Set<string>();
 
   public roleTabs: string[] = [
     "Basics",
@@ -39,6 +40,15 @@ export class AddProductComponent implements OnInit, OnDestroy {
     "Prices",
   ];
   public roleActiveTab: string = "Basics";
+  public isEditMode = false;
+  public isLoading = false;
+  readonly stepIcons: Record<string, string> = {
+    "Basics": "fa-info-circle",
+    "Product Variants": "fa-cubes",
+    "Inventory Details": "fa-warehouse",
+    "Recipe": "fa-book",
+    "Prices": "fa-tag",
+  };
   readonly tabMeta: Record<string, { title: string; subtitle: string }> = {
     "Basics": { title: "Basics", subtitle: "Identity, catalog & tax" },
     "Product Variants": { title: "Variants", subtitle: "Attribute matrix" },
@@ -61,11 +71,42 @@ export class AddProductComponent implements OnInit, OnDestroy {
   constructor(
     private location: Location,
     public addProductService: AddProductService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute,
   ) { }
 
   ngOnInit(): void {
-    this.updateTabs();
+    const productId = Number(this.route.snapshot.paramMap.get("id") || 0);
+    this.isEditMode = productId > 0;
+    this.addProductService.reset();
+    this.completedSteps.clear();
+    if (this.isEditMode) {
+      const organizationId = Number(this.route.snapshot.queryParamMap.get("organization_id") || 0);
+      if (!organizationId) {
+        this.router.navigate(["/products/list"]);
+        return;
+      }
+      this.isLoading = true;
+      this.addProductService.getProductForEdit(productId, organizationId).subscribe({
+        next: response => {
+          const product = response?.data || response;
+          this.addProductService.hydrateProduct(product);
+          this.addProductService.getVariantAxes(productId).subscribe({
+            next: axesResponse => {
+              const axes = axesResponse?.data || axesResponse || [];
+              this.addProductService.setVariantAttributes(axes.map((axis: any) => axis.name));
+              this.addProductService.setVariantAxesData(axes);
+              this.isLoading = false;
+              this.updateTabs();
+            },
+            error: () => { this.isLoading = false; this.updateTabs(); },
+          });
+        },
+        error: () => { this.isLoading = false; void this.router.navigate(["/products/list"]); },
+      });
+    } else {
+      this.updateTabs();
+    }
     this.hasVariantsSub = this.addProductService
       .getHasVariants$()
       .subscribe(() => this.updateTabs());
@@ -77,6 +118,7 @@ export class AddProductComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.hasVariantsSub?.unsubscribe();
     this.trackInventorySub?.unsubscribe();
+    this.addProductService.reset();
   }
 
   private updateTabs(): void {
@@ -176,19 +218,7 @@ export class AddProductComponent implements OnInit, OnDestroy {
   }
 
   get completedStepCount(): number {
-    const payload = this.addProductService.getPayload() || {};
-    const productCreated = this.productCreated;
-    const variantsReady = this.variantsConfigured;
-    const inventoryOrRecipeReady = payload.track_inventory === false || productCreated;
-    const pricingReady = productCreated;
-    const states: Record<string, boolean> = {
-      "Basics": !!payload.name && !!payload.organization_id && !!payload.base_uom_id && !!payload.tax_category_id && productCreated,
-      "Product Variants": variantsReady,
-      "Inventory Details": inventoryOrRecipeReady,
-      "Recipe": inventoryOrRecipeReady,
-      "Prices": pricingReady,
-    };
-    return this.roleTabs.filter(tab => states[tab]).length;
+    return this.roleTabs.filter(tab => this.isStepComplete(tab)).length;
   }
 
   get readiness(): number {
@@ -196,10 +226,33 @@ export class AddProductComponent implements OnInit, OnDestroy {
   }
 
   isStepComplete(tab: string): boolean {
-    return this.roleTabs.indexOf(tab) < this.roleTabs.indexOf(this.roleActiveTab);
+    const payload = this.addProductService.getPayload() || {};
+    switch (tab) {
+      case "Basics":
+        return (
+          !!payload.name?.trim() &&
+          !!payload.sku?.trim() &&
+          !!payload.organization_id &&
+          (this.productCreated || this.completedSteps.has("Basics"))
+        );
+      case "Product Variants":
+        return (
+          (this.addProductService.getCreatedProductVariants() || []).length > 0 ||
+          (this.completedSteps.has("Product Variants") && this.productCreated)
+        );
+      case "Inventory Details":
+        return this.completedSteps.has("Inventory Details");
+      case "Recipe":
+        return this.completedSteps.has("Recipe");
+      case "Prices":
+        return this.completedSteps.has("Prices");
+      default:
+        return false;
+    }
   }
 
   markCurrentTabCompleteAndAdvance() {
+    this.completedSteps.add(this.roleActiveTab);
     const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
     const nextTab = this.roleTabs[currentIndex + 1];
     if (nextTab) {
@@ -208,7 +261,9 @@ export class AddProductComponent implements OnInit, OnDestroy {
   }
 
   onStepComplete(): void {
+    this.completedSteps.add(this.roleActiveTab);
     if (this.roleActiveTab === "Prices") {
+      this.addProductService.reset();
       void this.router.navigate(["/products/list"]);
       return;
     }

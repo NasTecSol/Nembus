@@ -1,10 +1,10 @@
 import { CommonModule } from "@angular/common";
 import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../../../environments/environment";
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from "@angular/forms";
-import { forkJoin } from "rxjs";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { AuthService } from "../../../../../../core/services/auth.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
@@ -32,12 +32,13 @@ interface CategoryApiItem {
 }
 @Component({
   selector: "add-item-detail",
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule, RouterLink],
   templateUrl: "./item-detail.component.html",
 })
 export class ItemDetailComponent implements OnInit {
   @Input() section: "basics" | "catalog" | "all" = "all";
   @Input() showActions = true;
+  @Input() isEditMode = false;
   @Output() stepComplete = new EventEmitter<void>();
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
@@ -62,6 +63,9 @@ export class ItemDetailComponent implements OnInit {
   selectedBrandId: number | null = null;
   tax: any[] = [];
   selectedTaxId: number | null = null;
+  private organizationDefaultTaxId: number | null = null;
+  private taxCategoriesLoaded = false;
+  private taxSelectedByUser = false;
   priceLists: { id: number; name: string }[] = [];
   selectedPriceListId: number | null = null;
   sellingPrice: number | null = null;
@@ -98,6 +102,7 @@ export class ItemDetailComponent implements OnInit {
     }
     if (payload?.tax_category_id) {
       this.selectedTaxId = payload.tax_category_id;
+      this.taxSelectedByUser = true;
     }
     if (this.section === "basics" || this.section === "all") {
       this.fetchTax();
@@ -125,6 +130,7 @@ export class ItemDetailComponent implements OnInit {
           this.currencyCode = selected.currency_code;
           this.addProductService.setCurrencyCode(selected.currency_code);
         }
+        this.loadOrganizationDefaultTax(this.selectedStoreId);
       }
     });
   }
@@ -136,6 +142,7 @@ export class ItemDetailComponent implements OnInit {
       this.currencyCode = selected.currency_code;
       this.addProductService.setCurrencyCode(selected.currency_code);
     }
+    this.loadOrganizationDefaultTax(this.selectedStoreId);
   }
   fetchBrands() {
     this.http.get<any>(`${this.apiUrl}/api/brands/active`).subscribe(res => {
@@ -185,7 +192,6 @@ export class ItemDetailComponent implements OnInit {
       );
     this.selectedChildCategoryId = null;
     this.addProductService.setField('category_id', null);
-    this.addProductService.setVariantAttributes([]);
   }
   onChildCategoryChange(categoryId: number | string | null) {
     const id = this.parseCategoryId(categoryId);
@@ -193,9 +199,6 @@ export class ItemDetailComponent implements OnInit {
     this.addProductService.setField('category_id', id);
     const selectedCategory = this.childCategories.find(
       category => this.parseCategoryId(category.category_id) === id
-    );
-    this.addProductService.setVariantAttributes(
-      this.extractVariantAttributes(selectedCategory)
     );
   }
   fetchUOM() {
@@ -295,13 +298,8 @@ export class ItemDetailComponent implements OnInit {
   fetchTax() {
     this.http.get<any>(`${this.apiUrl}/api/tax-categories/active`).subscribe(res => {
       this.tax = res.data || [];
-      if (!this.selectedTaxId && this.tax.length > 0) {
-        const defaultTax = this.tax.find(t =>
-          Number(t.tax_rate) === 15 ||
-          /standard|vat/i.test(`${t.name || ''} ${t.code || ''}`)
-        ) ?? this.tax[0];
-        this.onTaxChange(defaultTax.id);
-      }
+      this.taxCategoriesLoaded = true;
+      this.applyOrganizationDefaultTax();
     });
   }
   fetchPriceLists() {
@@ -315,8 +313,41 @@ export class ItemDetailComponent implements OnInit {
   onTaxChange(taxId: number | string | null | undefined) {
     const id = this.parseCategoryId(taxId);
     this.selectedTaxId = id;
+    this.taxSelectedByUser = true;
     this.addProductService.setField('tax_category_id', this.selectedTaxId);
   }
+
+  private loadOrganizationDefaultTax(organizationId: number | null): void {
+    this.organizationDefaultTaxId = null;
+    if (!organizationId) {
+      return;
+    }
+
+    this.http.get<any>(`${this.apiUrl}/api/organizations/${organizationId}`).subscribe({
+      next: response => {
+        const organization = response?.data ?? response;
+        this.organizationDefaultTaxId = this.parseCategoryId(organization?.default_tax_category_id);
+        this.applyOrganizationDefaultTax();
+      },
+      error: err => console.error('Failed to load organization tax default:', err),
+    });
+  }
+
+  private applyOrganizationDefaultTax(): void {
+    if (this.taxSelectedByUser || !this.taxCategoriesLoaded || !this.organizationDefaultTaxId) {
+      return;
+    }
+    const activeDefault = this.tax.find(t => Number(t.id) === this.organizationDefaultTaxId);
+    if (!activeDefault) {
+      return;
+    }
+    this.selectedTaxId = activeDefault.id;
+    this.addProductService.setField('tax_category_id', activeDefault.id);
+  }
+  get hasVariantsEnabled(): boolean {
+    return this.addProductService.getHasVariants();
+  }
+
   onNext(): void {
     const payload = this.addProductService.getPayload();
     if (!payload?.organization_id) {
@@ -329,7 +360,7 @@ export class ItemDetailComponent implements OnInit {
     }
 
     const existing = this.addProductService.getCreatedProduct();
-    if (existing?.id) {
+    if (existing?.id || this.addProductService.getHasVariants()) {
       this.stepComplete.emit();
       return;
     }
