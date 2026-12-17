@@ -1,355 +1,377 @@
 <section class="animate-fade-in">
-  <div class="container px-3 py-1">
+  <div class="container px-3 py-2">
     <!-- Page Header -->
-    <div class="mb-3">
-      <h2 class="mb-1 text-2xl font-bold tracking-tight text-slate-900">
-        Add New Tenant
-      </h2>
-      <p class="text-sm text-slate-500">
-        Provision a new tenant from the master golden catalog (subset by profile)
-      </p>
-      <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-        <label class="flex items-center gap-2">
-          <input type="checkbox" [(ngModel)]="useProvisionWizard" [ngModelOptions]="{standalone: true}" />
-          Guided provision (DB + menus + org + admin)
-        </label>
-        <span class="text-slate-400">Step {{ wizardStep }} / 4</span>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="mb-1 text-2xl font-bold tracking-tight text-slate-900" data-testid="onboarding-title">
+          Onboard New Tenant
+        </h2>
+        <p class="text-sm text-slate-500">
+          5-step guided provisioning from the published master catalog release
+        </p>
+      </div>
+      <div *ngIf="!activeJob" class="flex items-center gap-2 text-xs font-medium text-slate-500" data-testid="wizard-step-indicator">
+        Step {{ wizardStep }} / 5
       </div>
     </div>
 
-    <!-- Form Card -->
-    <div class="dashboard-card overflow-hidden rounded-2xl border-0 bg-white shadow-sm">
+    <!-- Stepper Bar -->
+    <div *ngIf="!activeJob" class="mb-5 grid grid-cols-5 gap-2">
+      <button
+        *ngFor="let item of stepLabels"
+        type="button"
+        (click)="goToStep(item.step)"
+        [attr.data-testid]="'wizard-step-tab-' + item.step"
+        class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-all"
+        [class.border-primary]="wizardStep === item.step"
+        [class.bg-primary]="wizardStep === item.step"
+        [class.text-white]="wizardStep === item.step"
+        [class.border-emerald-200]="wizardStep > item.step"
+        [class.bg-emerald-50]="wizardStep > item.step"
+        [class.text-emerald-800]="wizardStep > item.step"
+        [class.border-slate-200]="wizardStep < item.step"
+        [class.bg-white]="wizardStep < item.step"
+        [class.text-slate-600]="wizardStep < item.step"
+      >
+        <span class="flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-bold">
+          {{ item.step }}
+        </span>
+        <span class="truncate">{{ item.title }}</span>
+      </button>
+    </div>
+
+    <!-- ACTIVE JOB PROGRESS & SUCCESS PANEL -->
+    <div *ngIf="activeJob" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-testid="provision-job-panel">
+      <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-4">
+        <div>
+          <h3 class="text-lg font-semibold text-slate-900">
+            Provisioning: <span class="font-mono text-primary">{{ activeJob.slug }}</span>
+          </h3>
+          <p class="text-xs text-slate-500">
+            Job ID: <span class="font-mono">{{ activeJob.job_id }}</span> · Template: {{ activeJob.template_code }} · Catalog v{{ activeJob.release_version }}
+          </p>
+        </div>
+        <span
+          data-testid="job-status-badge"
+          class="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide"
+          [class.bg-blue-100]="activeJob.status === 'queued' || activeJob.status === 'running'"
+          [class.text-blue-800]="activeJob.status === 'queued' || activeJob.status === 'running'"
+          [class.bg-emerald-100]="activeJob.status === 'active'"
+          [class.text-emerald-800]="activeJob.status === 'active'"
+          [class.bg-red-100]="activeJob.status === 'failed'"
+          [class.text-red-800]="activeJob.status === 'failed'"
+        >
+          {{ activeJob.status }}
+        </span>
+      </div>
+
+      <!-- Step Progress List -->
+      <div class="p-6">
+        <div class="space-y-2.5" data-testid="job-steps-list">
+          <div
+            *ngFor="let st of activeJob.steps"
+            [attr.data-testid]="'job-step-' + st.step_name"
+            class="flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm"
+            [class.border-emerald-200]="st.status === 'done'"
+            [class.bg-emerald-50]="st.status === 'done'"
+            [class.border-blue-200]="st.status === 'running'"
+            [class.bg-blue-50]="st.status === 'running'"
+            [class.border-red-200]="st.status === 'failed'"
+            [class.bg-red-50]="st.status === 'failed'"
+            [class.border-slate-200]="st.status === 'pending'"
+          >
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-xs text-slate-400">{{ st.step_order }}.</span>
+              <span class="font-medium text-slate-800">{{ st.step_name }}</span>
+            </div>
+            <span class="text-xs font-semibold uppercase">{{ st.status }}</span>
+          </div>
+        </div>
+
+        <!-- Failure Banner + Retry / Reset -->
+        <div *ngIf="activeJob.status === 'failed'" class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4" data-testid="job-failure-panel">
+          <p class="text-sm font-semibold text-red-800">Provisioning failed at step: {{ activeJob.current_step }}</p>
+          <p class="mt-1 text-xs text-red-700">{{ activeJob.error_message }}</p>
+          <div class="mt-4 flex gap-3">
+            <button type="button" (click)="onRetryJob()" data-testid="btn-retry-job" class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white">
+              Retry (Resume)
+            </button>
+            <button type="button" (click)="onResetJob()" data-testid="btn-reset-job" class="rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-semibold text-red-700">
+              Reset & Drop DB
+            </button>
+          </div>
+        </div>
+
+        <!-- Success Panel + One-Time Admin Password -->
+        <div *ngIf="activeJob.status === 'active' && activeJob.result" class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5" data-testid="provision-success-panel">
+          <h4 class="text-base font-bold text-emerald-900">Tenant Ready</h4>
+          <div class="mt-3 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
+            <div><span class="text-slate-500">Slug:</span> <strong class="font-mono">{{ activeJob.result.slug }}</strong></div>
+            <div><span class="text-slate-500">Database:</span> <strong class="font-mono">{{ activeJob.result.database }}</strong></div>
+            <div><span class="text-slate-500">Template:</span> <strong>{{ activeJob.result.template }}</strong></div>
+            <div><span class="text-slate-500">Catalog Release:</span> <strong class="font-mono">v{{ activeJob.result.catalog_version }} ({{ activeJob.result.catalog_hash | slice:0:12 }})</strong></div>
+            <div><span class="text-slate-500">Admin Username:</span> <strong class="font-mono">{{ activeJob.result.admin_username }}</strong></div>
+          </div>
+
+          <!-- One-Time Password Box -->
+          <div *ngIf="oneTimePassword" class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4" data-testid="one-time-password-box">
+            <p class="text-xs font-semibold text-amber-900">
+              One-Time Admin Password (shown once — user must change on first login)
+            </p>
+            <div class="mt-2 flex items-center gap-3">
+              <code class="flex-1 rounded bg-white px-3 py-2 font-mono text-sm font-bold text-slate-900" data-testid="one-time-password-value">{{ oneTimePassword }}</code>
+              <button type="button" (click)="copyPassword()" data-testid="btn-copy-password" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
+                {{ passwordCopied ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- SAP Agent Config Snippet -->
+          <div *ngIf="activeJob.result.sap_agent_snippet" class="mt-4 rounded-lg border border-slate-200 bg-white p-3" data-testid="sap-snippet-box">
+            <p class="mb-1 text-xs font-semibold text-slate-700">SAP Agent Config Snippet</p>
+            <pre class="overflow-x-auto text-xs text-slate-600">{{ activeJob.result.sap_agent_snippet | json }}</pre>
+          </div>
+
+          <div class="mt-5 flex justify-end gap-3">
+            <button type="button" (click)="goToTenantsList()" data-testid="btn-go-tenants" class="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white">
+              Go to Tenants List
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-STEP WIZARD FORM -->
+    <div *ngIf="!activeJob" class="dashboard-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <form [formGroup]="tenantForm" (ngSubmit)="onSubmit()">
-        <!-- Basic Information Section -->
-        <div class="border-b border-slate-100 bg-slate-50 px-6 py-4">
-          <div class="flex items-center gap-2">
-            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-              <i class="fas fa-building text-sm text-primary"></i>
-            </div>
-            <h3 class="text-lg font-semibold text-slate-900">Basic Information</h3>
-          </div>
-        </div>
-
-        <div *ngIf="useProvisionWizard && wizardStep === 1" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-slate-700">Business profile</label>
-            <select formControlName="profile" (change)="onProfileChange($any($event.target).value)"
-              class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm">
-              <option *ngFor="let p of profiles" [value]="p.code">{{ p.label }} — {{ p.description || p.code }}</option>
-            </select>
-          </div>
-        </div>
-
-        <div *ngIf="!useProvisionWizard || wizardStep >= 2" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <!-- Tenant Name -->
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Tenant Name <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              formControlName="tenant_name"
-              placeholder="Enter tenant name (e.g., Acme Corporation)"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-              [class.border-red-300]="tenantForm.get('tenant_name')?.invalid && tenantForm.get('tenant_name')?.touched"
-            />
-            <p 
-              *ngIf="tenantForm.get('tenant_name')?.invalid && tenantForm.get('tenant_name')?.touched"
-              class="mt-1 text-xs text-red-500"
+        <!-- STEP 1: PROFILE -->
+        <div *ngIf="wizardStep === 1" class="p-6" data-testid="wizard-step-1">
+          <h3 class="mb-1 text-lg font-semibold text-slate-900">1. Choose Business Profile</h3>
+          <p class="mb-4 text-sm text-slate-500">Profiles are served from the published master catalog release.</p>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <button
+              *ngFor="let p of profiles"
+              type="button"
+              (click)="selectProfile(p.code)"
+              [attr.data-testid]="'profile-card-' + p.code"
+              class="rounded-xl border p-4 text-left transition-all"
+              [class.border-primary]="tenantForm.get('profile')?.value === p.code"
+              [class.ring-2]="tenantForm.get('profile')?.value === p.code"
+              [class.bg-slate-50]="tenantForm.get('profile')?.value === p.code"
+              [class.border-slate-200]="tenantForm.get('profile')?.value !== p.code"
             >
-              Tenant name is required (minimum 3 characters)
-            </p>
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-900">{{ p.label }}</span>
+                <span class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">{{ p.code }}</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-500">{{ p.description }}</p>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                <span *ngFor="let m of p.module_codes | slice:0:8" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-700">{{ m }}</span>
+                <span *ngIf="p.module_codes.length > 8" class="text-[10px] text-slate-400">+{{ p.module_codes.length - 8 }} more</span>
+              </div>
+            </button>
           </div>
+        </div>
 
-          <!-- Slug -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Tenant Code <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              formControlName="slug"
-              placeholder="tenant-code"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-              [class.border-red-300]="tenantForm.get('slug')?.invalid && tenantForm.get('slug')?.touched"
-            />
-            <p class="mt-1 text-xs text-slate-500">
-              <i class="fas fa-info-circle text-[10px]"></i>
-              Auto-generated from tenant name (lowercase, no spaces)
-            </p>
-            <p 
-              *ngIf="tenantForm.get('slug')?.invalid && tenantForm.get('slug')?.touched"
-              class="mt-1 text-xs text-red-500"
-            >
-              Only lowercase letters, numbers, and hyphens allowed
-            </p>
+        <!-- STEP 2: IDENTITY -->
+        <div *ngIf="wizardStep === 2" class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2" data-testid="wizard-step-2">
+          <div class="md:col-span-2">
+            <h3 class="text-lg font-semibold text-slate-900">2. Tenant & Organization Identity</h3>
           </div>
-
-          <!-- Status -->
           <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Initial Status
-            </label>
-            <div class="flex items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5">
-              <label class="flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  formControlName="is_active"
-                  [value]="true"
-                  class="h-4 w-4 cursor-pointer border-slate-300 text-primary focus:ring-2 focus:ring-primary/20"
-                />
-                <span class="text-sm text-slate-700">Active</span>
-              </label>
-              <label class="flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  formControlName="is_active"
-                  [value]="false"
-                  class="h-4 w-4 cursor-pointer border-slate-300 text-slate-400 focus:ring-2 focus:ring-slate-200"
-                />
-                <span class="text-sm text-slate-700">Inactive</span>
-              </label>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">Tenant Name <span class="text-red-500">*</span></label>
+            <input type="text" formControlName="tenant_name" data-testid="input-tenant-name" placeholder="e.g., Riyadh Coffee Roasters"
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">Tenant Slug <span class="text-red-500">*</span></label>
+            <input type="text" formControlName="slug" data-testid="input-slug" placeholder="demo-my-store"
+              class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 font-mono text-sm" />
+            <p *ngIf="slugStatus === 'checking'" class="mt-1 text-xs text-slate-500">Checking availability...</p>
+            <p *ngIf="slugStatus === 'available'" class="mt-1 text-xs text-emerald-600" data-testid="slug-available">Slug is available</p>
+            <p *ngIf="slugStatus === 'unavailable'" class="mt-1 text-xs text-red-600" data-testid="slug-unavailable">{{ slugReason || 'Slug unavailable' }}</p>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">Organization Name <span class="text-red-500">*</span></label>
+            <input type="text" formControlName="organization_name" data-testid="input-org-name" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">Organization Code</label>
+            <input type="text" formControlName="organization_code" data-testid="input-org-code" placeholder="Auto from slug" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 font-mono text-sm" />
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">VAT / Tax ID</label>
+            <input type="text" formControlName="tax_id" data-testid="input-tax-id" placeholder="300000000000003" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">Currency</label>
+              <select formControlName="currency_code" data-testid="select-currency" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+                <option value="SAR">SAR</option>
+                <option value="AED">AED</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">Timezone</label>
+              <input type="text" formControlName="timezone" data-testid="input-timezone" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm" />
             </div>
           </div>
         </div>
 
-        <!-- Database Configuration Section -->
-        <div class="border-b border-slate-100 bg-slate-50 px-6 py-4">
-          <div class="flex items-center gap-2">
-            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50">
-              <i class="fas fa-database text-sm text-blue-600"></i>
+        <!-- STEP 3: STORES -->
+        <div *ngIf="wizardStep === 3" class="p-6" data-testid="wizard-step-3">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-slate-900">3. Stores (MAIN Required)</h3>
+              <p class="text-xs text-slate-500">Each store receives default price lists, tax, payment methods, and receipt settings.</p>
             </div>
-            <h3 class="text-lg font-semibold text-slate-900">Database Configuration</h3>
+            <button type="button" (click)="addStore()" data-testid="btn-add-store" class="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary">
+              + Add Store
+            </button>
+          </div>
+          <div formArrayName="stores" class="space-y-3">
+            <div *ngFor="let store of storesArray.controls; let i = index" [formGroupName]="i"
+              class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-6">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Code</label>
+                <input formControlName="code" [attr.data-testid]="'store-code-' + i" class="w-full rounded-lg border bg-white px-2.5 py-2 font-mono text-xs" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="mb-1 block text-xs font-medium text-slate-600">Store Name</label>
+                <input formControlName="name" [attr.data-testid]="'store-name-' + i" class="w-full rounded-lg border bg-white px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Type</label>
+                <select formControlName="store_type" class="w-full rounded-lg border bg-white px-2.5 py-2 text-xs">
+                  <option value="retail">Retail</option>
+                  <option value="coffee_shop">Coffee Shop</option>
+                  <option value="restaurant">Restaurant</option>
+                  <option value="wholesale">Wholesale</option>
+                  <option value="warehouse">Warehouse</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Terminals</label>
+                <input type="number" min="1" formControlName="terminal_count" class="w-full rounded-lg border bg-white px-2.5 py-2 text-xs" />
+              </div>
+              <div class="flex items-end justify-end">
+                <button *ngIf="i > 0" type="button" (click)="removeStore(i)" class="rounded-lg border border-red-200 bg-white px-2.5 py-2 text-xs text-red-600">
+                  Remove
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <!-- Database Name -->
-          <!-- <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Name <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              formControlName="db_name"
-              placeholder="database_name"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-              [class.border-red-300]="tenantForm.get('db_name')?.invalid && tenantForm.get('db_name')?.touched"
-            />
-            <p class="mt-1 text-xs text-slate-500">
-              <i class="fas fa-info-circle text-[10px]"></i>
-              Auto-generated from slug
-            </p>
-          </div> -->
+        <!-- STEP 4: INTEGRATIONS & POLICIES -->
+        <div *ngIf="wizardStep === 4" class="space-y-5 p-6" data-testid="wizard-step-4">
+          <h3 class="text-lg font-semibold text-slate-900">4. Integrations & Policy Defaults</h3>
 
-          <!-- Database Host -->
-          <!-- <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Host <span class="text-red-500">*</span>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4">
+              <input type="checkbox" formControlName="enable_sap" data-testid="toggle-sap" />
+              <div>
+                <div class="text-sm font-semibold text-slate-800">SAP Business One</div>
+                <div class="text-xs text-slate-500">Per-store warehouse & tax mapping</div>
+              </div>
             </label>
-            <input
-              type="text"
-              formControlName="db_host"
-              placeholder="postgres"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div> -->
-
-          <!-- Database Port -->
-          <!-- <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Port <span class="text-red-500">*</span>
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4">
+              <input type="checkbox" formControlName="enable_zatca" data-testid="toggle-zatca" />
+              <div>
+                <div class="text-sm font-semibold text-slate-800">ZATCA E-Invoicing</div>
+                <div class="text-xs text-slate-500">Simulation or production mode</div>
+              </div>
             </label>
-            <input
-              type="text"
-              formControlName="db_port"
-              placeholder="5432"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div> -->
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4">
+              <input type="checkbox" formControlName="enable_zk" data-testid="toggle-zk" />
+              <div>
+                <div class="text-sm font-semibold text-slate-800">ZK Biometrics</div>
+                <div class="text-xs text-slate-500">Enable biometric attendance flag</div>
+              </div>
+            </label>
+          </div>
 
-          <!-- Database Username -->
-          <div class="md:col-span-2" *ngIf="!useProvisionWizard">
-          <label class="mb-2 block text-sm font-medium text-slate-700">
-            Database Connection String <span class="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            formControlName="db_conn_str"
-            placeholder="postgres://user:password@host:port/database?sslmode=disable"
-            class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            [class.border-red-300]="tenantForm.get('db_conn_str')?.invalid && tenantForm.get('db_conn_str')?.touched"
-          />
-          <p class="mt-1 text-xs text-slate-500">
-            <i class="fas fa-info-circle text-[10px]"></i>
-            Auto-generated from tenant name, but you can edit it
+          <!-- Per-Store SAP Mapping -->
+          <div *ngIf="tenantForm.get('enable_sap')?.value" class="rounded-xl border border-blue-200 bg-blue-50/50 p-4" formArrayName="stores">
+            <p class="mb-2 text-xs font-semibold text-blue-900">Per-Store SAP Mapping (connection can be tested later)</p>
+            <div *ngFor="let st of storesArray.controls; let i = index" [formGroupName]="i" class="mb-2 grid grid-cols-2 gap-2 md:grid-cols-5">
+              <div class="flex items-center font-mono text-xs font-bold text-slate-700">{{ st.get('code')?.value }}</div>
+              <input formControlName="sap_warehouse" placeholder="Warehouse" class="rounded border bg-white px-2 py-1.5 text-xs" />
+              <input formControlName="sap_tax_code" placeholder="Tax Code" class="rounded border bg-white px-2 py-1.5 text-xs" />
+              <input formControlName="sap_customer_code" placeholder="Customer" class="rounded border bg-white px-2 py-1.5 text-xs" />
+              <input formControlName="sap_series" placeholder="Series" class="rounded border bg-white px-2 py-1.5 text-xs" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div *ngIf="tenantForm.get('enable_zatca')?.value">
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">ZATCA Mode</label>
+              <select formControlName="zatca_mode" data-testid="select-zatca-mode" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+                <option *ngFor="let m of zatcaModes" [value]="m.value">{{ m.label }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">Policy Default Preset</label>
+              <select formControlName="policy_preset" data-testid="select-policy-preset" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+                <option *ngFor="let p of policyPresets" [value]="p.value">{{ p.label }}</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500">
+            Notification channels default to <strong>In-App ON</strong>; Email, SMS, and Webhook remain OFF until configured.
           </p>
         </div>
 
-          <!-- Database Password -->
-          <!-- <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Database Password <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="password"
-              formControlName="db_password"
-              placeholder="••••••••"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-              [class.border-red-300]="tenantForm.get('db_password')?.invalid && tenantForm.get('db_password')?.touched"
-            />
-          </div> -->
-        </div>
-
-        <div *ngIf="useProvisionWizard && wizardStep === 3" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium text-slate-700">Organization name</label>
-            <input formControlName="organization_name" class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm" />
-          </div>
-          <div formArrayName="stores" class="md:col-span-2 contents">
-          <div *ngFor="let store of storesArray.controls; let i = index" [formGroupName]="i" class="md:col-span-2 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <input formControlName="name" placeholder="Store name" class="rounded-lg border px-3 py-2 text-sm" />
-            <input formControlName="code" placeholder="Code" class="rounded-lg border px-3 py-2 text-sm" />
-            <input formControlName="store_type" placeholder="retail / coffee_shop / wholesale" class="rounded-lg border px-3 py-2 text-sm" />
-          </div>
-          <div class="md:col-span-2">
-            <button type="button" (click)="addStore()" class="text-sm text-primary">+ Add store</button>
-          </div>
-          </div>
-          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="enable_sap" /> SAP integration</label>
-          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="enable_zatca" /> ZATCA e-invoicing</label>
-        </div>
-
-        <div *ngIf="useProvisionWizard && wizardStep === 4" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <div class="md:col-span-1">
-            <label class="mb-2 block text-sm font-medium">Admin username</label>
-            <input formControlName="admin_username" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
-          </div>
-          <div class="md:col-span-1">
-            <label class="mb-2 block text-sm font-medium">Admin email</label>
-            <input formControlName="admin_email" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
-          </div>
-          <div class="md:col-span-2">
-            <label class="mb-2 block text-sm font-medium">Admin password</label>
-            <input type="password" formControlName="admin_password" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
-          </div>
-        </div>
-
-        <!-- Settings Section -->
-        <div *ngIf="!useProvisionWizard" class="border-b border-slate-100 bg-slate-50 px-6 py-4">
-          <div class="flex items-center gap-2">
-            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50">
-              <i class="fas fa-cog text-sm text-purple-600"></i>
+        <!-- STEP 5: ADMIN & REVIEW -->
+        <div *ngIf="wizardStep === 5" class="space-y-5 p-6" data-testid="wizard-step-5">
+          <h3 class="text-lg font-semibold text-slate-900">5. Initial Admin & Review</h3>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">Admin Username <span class="text-red-500">*</span></label>
+              <input type="text" formControlName="admin_username" data-testid="input-admin-username" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
             </div>
-            <h3 class="text-lg font-semibold text-slate-900">Subscription & Features</h3>
-          </div>
-        </div>
-
-        <div *ngIf="!useProvisionWizard" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
-          <!-- Plan -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Subscription Plan <span class="text-red-500">*</span>
-            </label>
-            <select
-              formControlName="plan"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              <option *ngFor="let plan of planOptions" [value]="plan.value">
-                {{ plan.label }}
-              </option>
-            </select>
-          </div>
-
-          <!-- Max Users -->
-          <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">
-              Maximum Users <span class="text-red-500">*</span>
-            </label>
-            <input
-              type="number"
-              formControlName="max_users"
-              placeholder="100"
-              min="1"
-              class="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          <!-- Features -->
-          <div class="md:col-span-2">
-            <label class="mb-3 block text-sm font-medium text-slate-700">
-              Features <span class="text-red-500">*</span>
-            </label>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <button
-                *ngFor="let feature of featureOptions"
-                type="button"
-                (click)="toggleFeature(feature.value)"
-                class="flex items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all"
-                [class.border-primary]="isFeatureSelected(feature.value)"
-                [class.bg-primary5]="isFeatureSelected(feature.value)"
-                [class.border-slate-200]="!isFeatureSelected(feature.value)"
-                [class.bg-white]="!isFeatureSelected(feature.value)"
-              >
-                <div
-                  class="flex h-5 w-5 items-center justify-center rounded border-2 transition-all"
-                  [class.border-primary]="isFeatureSelected(feature.value)"
-                  [class.bg-primary]="isFeatureSelected(feature.value)"
-                  [class.border-slate-300]="!isFeatureSelected(feature.value)"
-                >
-                  <i
-                    *ngIf="isFeatureSelected(feature.value)"
-                    class="fas fa-check text-[10px] text-white"
-                  ></i>
-                </div>
-                <span
-                  class="flex-1 font-medium"
-                  [class.text-primary]="isFeatureSelected(feature.value)"
-                  [class.text-slate-700]="!isFeatureSelected(feature.value)"
-                >
-                  {{ feature.label }}
-                </span>
-              </button>
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-slate-700">Admin Email <span class="text-red-500">*</span></label>
+              <input type="email" formControlName="admin_email" data-testid="input-admin-email" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
             </div>
-            <p 
-              *ngIf="selectedFeatures.length === 0"
-              class="mt-2 text-xs text-red-500"
-            >
-              Please select at least one feature
-            </p>
+          </div>
+          <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            A random one-time admin password will be generated server-side and displayed once after provisioning completes (<code>must_change_password=true</code>).
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div><span class="text-slate-500">Profile:</span> <strong>{{ tenantForm.get('profile')?.value }}</strong></div>
+              <div><span class="text-slate-500">Slug:</span> <strong class="font-mono">{{ tenantForm.get('slug')?.value }}</strong></div>
+              <div><span class="text-slate-500">Organization:</span> <strong>{{ tenantForm.get('organization_name')?.value }}</strong></div>
+              <div><span class="text-slate-500">Stores:</span> <strong>{{ storesArray.length }}</strong></div>
+              <div><span class="text-slate-500">Integrations:</span>
+                <strong>SAP={{ tenantForm.get('enable_sap')?.value ? 'ON' : 'OFF' }}, ZATCA={{ tenantForm.get('enable_zatca')?.value ? tenantForm.get('zatca_mode')?.value : 'OFF' }}, ZK={{ tenantForm.get('enable_zk')?.value ? 'ON' : 'OFF' }}</strong>
+              </div>
+              <div><span class="text-slate-500">Policy Preset:</span> <strong>{{ tenantForm.get('policy_preset')?.value }}</strong></div>
+            </div>
           </div>
         </div>
 
-        <!-- Action Buttons -->
+        <!-- Footer Controls -->
         <div class="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
-          <button *ngIf="useProvisionWizard && wizardStep > 1" type="button" (click)="prevStep()" class="mr-auto rounded-lg border px-4 py-2 text-sm">Back</button>
-          <button *ngIf="useProvisionWizard && wizardStep < 4" type="button" (click)="nextStep()" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white">Next</button>
-          <button
-            type="button"
-            (click)="onCancel()"
-            class="rounded-lg border border-slate-200 bg-white px-6 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-            [disabled]="isSubmitting"
-          >
+          <button *ngIf="wizardStep > 1" type="button" (click)="prevStep()" data-testid="btn-prev-step"
+            class="mr-auto rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700">
+            Back
+          </button>
+          <button type="button" (click)="onCancel()" data-testid="btn-cancel"
+            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600" [disabled]="isSubmitting">
             Cancel
           </button>
-          <button
-            *ngIf="!useProvisionWizard || wizardStep === 4"
-            type="submit"
-            class="rounded-lg px-6 py-2.5 text-sm font-medium text-white transition-all"
-            [class.bg-primary]="isFormValid && !isSubmitting"
-            [class.hover:bg-primary90]="isFormValid && !isSubmitting"
-            [class.bg-slate-300]="!isFormValid || isSubmitting"
-            [class.cursor-not-allowed]="!isFormValid || isSubmitting"
-            [disabled]="!isFormValid || isSubmitting"
-          >
-            <span *ngIf="!isSubmitting" class="flex items-center gap-2">
-              <i class="fas fa-plus-circle"></i>
-              Create Tenant
-            </span>
-            <span *ngIf="isSubmitting" class="flex items-center gap-2">
-              <i class="fas fa-spinner fa-spin"></i>
-              Creating...
-            </span>
+          <button *ngIf="wizardStep < 5" type="button" (click)="nextStep()" data-testid="btn-next-step"
+            class="rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white disabled:opacity-40" [disabled]="!isStepValid(wizardStep)">
+            Next
+          </button>
+          <button *ngIf="wizardStep === 5" type="submit" data-testid="btn-provision"
+            class="rounded-lg bg-primary px-6 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            [disabled]="!isStepValid(5) || isSubmitting">
+            {{ isSubmitting ? 'Queueing...' : 'Provision Tenant' }}
           </button>
         </div>
       </form>
