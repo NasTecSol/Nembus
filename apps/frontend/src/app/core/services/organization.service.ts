@@ -82,6 +82,14 @@ export interface EffectiveStoreReceiptTemplate {
   template: ReceiptTemplate | null;
 }
 
+export interface ReceiptTemplateSavePayload {
+  name: string;
+  type: string;
+  language: string;
+  config: ReceiptTemplateConfig;
+  is_active: boolean;
+}
+
 // Matches the envelope your API returns
 export interface ApiResponse<T> {
   statusCode: number;
@@ -158,12 +166,34 @@ export class OrganizationService {
   }
 
   /** Get the default receipt template assigned to a store. */
-  getStoreDefaultReceiptTemplate(storeId: number): Observable<EffectiveStoreReceiptTemplate> {
+  getStoreDefaultReceiptTemplate(storeId: number, type = 'receipt', language = 'en'): Observable<EffectiveStoreReceiptTemplate> {
+    const params = new HttpParams().set('type', type).set('language', language);
     return this.http
       .get<ApiResponse<EffectiveStoreReceiptTemplate>>(`${environment.baseUrl}/api/stores/${storeId}/receipt-template-default`, {
         headers: this.getHeaders(),
+        params,
       })
       .pipe(map(response => response?.data ?? { source: "unknown", template: null }));
+  }
+
+  createReceiptTemplate(organizationId: number, payload: ReceiptTemplateSavePayload): Observable<ReceiptTemplate> {
+    return this.http
+      .post<ApiResponse<ReceiptTemplate>>(`${this.apiUrl}/${organizationId}/receipt-templates`, payload, {
+        headers: this.getHeaders(),
+      })
+      .pipe(map(response => response.data));
+  }
+
+  updateReceiptTemplate(
+    organizationId: number,
+    templateId: number,
+    payload: ReceiptTemplateSavePayload
+  ): Observable<ReceiptTemplate> {
+    return this.http
+      .put<ApiResponse<ReceiptTemplate>>(`${this.apiUrl}/${organizationId}/receipt-templates/${templateId}`, payload, {
+        headers: this.getHeaders(),
+      })
+      .pipe(map(response => response.data));
   }
 
   setOrganizationDefaultReceiptTemplate(organizationId: number, templateId: number): Observable<unknown> {
@@ -172,10 +202,19 @@ export class OrganizationService {
     });
   }
 
-  setStoreDefaultReceiptTemplate(storeId: number, templateId: number): Observable<unknown> {
-    return this.http.put(`${environment.baseUrl}/api/stores/${storeId}/receipt-template-default`, { template_id: templateId }, {
-      headers: this.getHeaders(),
-    });
+  setStoreDefaultReceiptTemplate(
+    storeId: number,
+    templateId: number | null,
+    type = 'receipt',
+    language = 'en'
+  ): Observable<unknown> {
+    return this.http.put(
+      `${environment.baseUrl}/api/stores/${storeId}/receipt-template-default`,
+      { template_id: templateId, type, language },
+      {
+        headers: this.getHeaders(),
+      }
+    );
   }
 
   /**

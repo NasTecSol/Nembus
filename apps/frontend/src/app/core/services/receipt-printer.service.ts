@@ -245,8 +245,14 @@ export class ReceiptPrinterService {
         : rawMode === 'serial'
           ? 'serial'
           : 'usb';
+    const activeLang = localStorage.getItem('app_language') === 'ar' ? 'ar' : 'en';
+    const receipt = {
+      ...payload.receipt,
+      language: payload.receipt?.language || activeLang,
+    };
     return {
       ...payload,
+      receipt,
       printer: {
         ...payload.printer,
         mode,
