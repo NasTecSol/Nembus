@@ -909,6 +909,76 @@
           "limit": 25
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 46
+      },
+      "id": 17,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-cloud-server\", deployment_environment=~\"$environment\"} |~ \"SQLSTATE 42P01|ownership violation|Batch [0-9]+ failed\"",
+          "refId": "A"
+        }
+      ],
+      "title": "gRPC SyncServer Schema & Ownership Failures",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 46
+      },
+      "id": 18,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-cloud-server\", deployment_environment=~\"$environment\"} |= \"http request\" != \"/events\" | logfmt | duration_ms > 2000",
+          "refId": "A"
+        }
+      ],
+      "title": "Slow Cloud Requests (>2s, excl. SSE)",
+      "type": "logs"
     }
   ]
 }
