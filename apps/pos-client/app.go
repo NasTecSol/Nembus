@@ -2,16 +2,21 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	gosync "sync"
 	"sync/atomic"
 	"time"
 
@@ -166,6 +171,98 @@ func (a *App) GetAppVersion() string {
 	return a.version
 }
 
+// GetLocalDisplayBaseURL returns the HTTP origin where the embedded frontend is
+// served for customer and station displays outside the Wails WebView.
+func (a *App) GetLocalDisplayBaseURL() string {
+	port := "8080"
+	if a.cfg != nil && strings.TrimSpace(a.cfg.Port) != "" {
+		port = strings.TrimSpace(a.cfg.Port)
+	}
+	return "http://localhost:" + port
+}
+
+// GetDisplayLANBaseURL returns this cashier's private LAN address so a paired
+// kitchen display can load the packaged frontend from another device.
+func (a *App) GetDisplayLANBaseURL() string {
+	port := "8080"
+	if a.cfg != nil && strings.TrimSpace(a.cfg.Port) != "" {
+		port = strings.TrimSpace(a.cfg.Port)
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err == nil {
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipNet.IP.To4()
+			if ip != nil && !ip.IsLoopback() && ip.IsPrivate() {
+				return fmt.Sprintf("http://%s:%s", ip.String(), port)
+			}
+		}
+	}
+	// Never return localhost for a QR intended for another device. The caller
+	// can ask the user to configure the cashier's LAN address instead.
+	return ""
+}
+
+// OpenExternalDisplayWindow opens a display page in a dedicated browser app window.
+func (a *App) OpenExternalDisplayWindow(url string, left, top, width, height int) error {
+	if strings.TrimSpace(url) == "" {
+		return fmt.Errorf("display URL is required")
+	}
+	return openExternalDisplayWindow(url, left, top, width, height)
+}
+
+type displayHandoffEntry struct {
+	Token        string `json:"token"`
+	TenantID     string `json:"tenant_id"`
+	M2MToken     string `json:"m2m_token"`
+	M2MTenantID  string `json:"m2m_tenant_id"`
+	StoreID      string `json:"store_id"`
+	StoreData    string `json:"store_data"`
+	CurrencyCode string `json:"currency_code"`
+	ExpiresAt    time.Time
+}
+
+var (
+	displayHandoffMu gosync.Mutex
+	displayHandoffs  = make(map[string]displayHandoffEntry)
+)
+
+// CreateDisplayHandoff creates a short-lived, single-use handoff code so an external
+// display window on localhost can authenticate without prompting the cashier again.
+func (a *App) CreateDisplayHandoff(token, tenantID, storeID, storeData, currencyCode, m2mToken, m2mTenantID string) (string, error) {
+	if strings.TrimSpace(token) == "" {
+		return "", fmt.Errorf("session token is required")
+	}
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generate handoff code: %w", err)
+	}
+	code := hex.EncodeToString(buf)
+	now := time.Now()
+
+	displayHandoffMu.Lock()
+	defer displayHandoffMu.Unlock()
+	for k, v := range displayHandoffs {
+		if now.After(v.ExpiresAt) {
+			delete(displayHandoffs, k)
+		}
+	}
+	displayHandoffs[code] = displayHandoffEntry{
+		Token:        token,
+		TenantID:     tenantID,
+		M2MToken:     m2mToken,
+		M2MTenantID:  m2mTenantID,
+		StoreID:      storeID,
+		StoreData:    storeData,
+		CurrencyCode: currencyCode,
+		ExpiresAt:    now.Add(60 * time.Second),
+	}
+	return code, nil
+}
+
 // CheckForUpdates queries GitHub releases to detect newer versions.
 // In development mode (wails dev), the version is the hardcoded default "v1.0.0"
 // because -ldflags are not injected, which would always trigger a false-positive
@@ -205,7 +302,7 @@ func (a *App) PrepareForUpdate() string {
 }
 
 // domReady is called after front-end resources have been loaded
-func (a App) domReady(ctx context.Context) {
+func (a *App) domReady(ctx context.Context) {
 }
 
 // beforeClose is called when the application is about to quit
@@ -272,8 +369,13 @@ func (a *App) StartDatabase(username, password, database string, port uint32) st
 	a.masterPool = pool
 	a.masterRepo = repo
 
-	// Now start the Gin server in background
-	go a.runBackend(pool)
+	// Now start the Gin server in background and confirm the port bound cleanly
+	// before reporting success or launching the gRPC sync worker.
+	bindErrCh := make(chan error, 1)
+	go a.runBackend(pool, bindErrCh)
+	if err := <-bindErrCh; err != nil {
+		return fmt.Sprintf("Error starting backend server: %v", err)
+	}
 
 	// Resume sync if needed
 	a.InitializeSync()
@@ -908,12 +1010,79 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 		ExtraMiddleware:     extraMiddleware,
 	})
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	r.GET("/api/display/handoff", func(c *gin.Context) {
+		code := strings.TrimSpace(c.Query("code"))
+		if code == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "code is required"})
+			return
+		}
+		now := time.Now()
+		displayHandoffMu.Lock()
+		entry, ok := displayHandoffs[code]
+		if ok {
+			delete(displayHandoffs, code)
+		}
+		displayHandoffMu.Unlock()
+
+		if !ok || now.After(entry.ExpiresAt) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired handoff code"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"token":         entry.Token,
+			"tenant_id":     entry.TenantID,
+			"m2m_token":     entry.M2MToken,
+			"m2m_tenant_id": entry.M2MTenantID,
+			"store_id":      entry.StoreID,
+			"store_data":    entry.StoreData,
+			"currency_code": entry.CurrencyCode,
+		})
+	})
+	frontendAssets, err := fs.Sub(assets, "frontend/dist")
+	if err == nil {
+		files := http.FS(frontendAssets)
+		fileServer := http.FileServer(files)
+		r.NoRoute(func(c *gin.Context) {
+			path := strings.TrimPrefix(c.Request.URL.Path, "/")
+			if strings.HasPrefix(path, "api/") || strings.HasPrefix(path, "swagger/") {
+				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+				return
+			}
+			if path == "" || path == "index.html" {
+				indexBytes, readErr := fs.ReadFile(frontendAssets, "index.html")
+				if readErr != nil {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				c.Data(http.StatusOK, "text/html; charset=utf-8", indexBytes)
+				return
+			}
+			if _, statErr := fs.Stat(frontendAssets, path); statErr != nil {
+				if filepath.Ext(path) != "" {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				indexBytes, readErr := fs.ReadFile(frontendAssets, "index.html")
+				if readErr != nil {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				c.Data(http.StatusOK, "text/html; charset=utf-8", indexBytes)
+				return
+			}
+			c.Request.URL.Path = "/" + path
+			fileServer.ServeHTTP(c.Writer, c.Request)
+		})
+	}
 	return r
 }
 
-func (a *App) runBackend(masterPool *pgxpool.Pool) {
+func (a *App) runBackend(masterPool *pgxpool.Pool, bindErrCh chan<- error) {
 	if !a.backendRunning.CompareAndSwap(false, true) {
 		log.Printf("Gin HTTP server already running on port %s, skipping duplicate start", a.cfg.Port)
+		if bindErrCh != nil {
+			bindErrCh <- nil
+		}
 		return
 	}
 	defer a.backendRunning.Store(false)
@@ -930,8 +1099,20 @@ func (a *App) runBackend(masterPool *pgxpool.Pool) {
 	r := buildDesktopRouter(a.tenantManager, a.masterRepo, a.cfg, storeGuard)
 	r.Static("/images", "./images")
 
+	ln, err := net.Listen("tcp", ":"+a.cfg.Port)
+	if err != nil {
+		log.Printf("failed to bind server on port %s: %v", a.cfg.Port, err)
+		if bindErrCh != nil {
+			bindErrCh <- err
+		}
+		return
+	}
+	if bindErrCh != nil {
+		bindErrCh <- nil
+	}
+
 	log.Printf("Starting Gin HTTP server on port %s (Swagger: http://localhost:%s/swagger/index.html)", a.cfg.Port, a.cfg.Port)
-	if err := r.Run(":" + a.cfg.Port); err != nil {
+	if err := r.RunListener(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Printf("failed to run server: %v", err)
 	}
 }
@@ -970,7 +1151,7 @@ func (a *App) CreateInitialOrganization(name, code string) string {
 	uc := usecase.NewOrganizationUseCase()
 	uc.SetRepository(a.masterRepo)
 
-	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true)
+	resp := uc.CreateOrganization(a.ctx, name, code, nil, nil, nil, nil, true, nil)
 	if resp.StatusCode != 201 {
 		return fmt.Sprintf("Error: %s", resp.Message)
 	}

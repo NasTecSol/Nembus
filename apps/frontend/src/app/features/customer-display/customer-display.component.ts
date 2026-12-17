@@ -2,6 +2,9 @@ import { Component, OnInit, OnDestroy, NgZone, ViewChild, ElementRef, HostListen
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CartStateModel } from '../../core/store/cart/cart.model';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
+import { CFD_STORAGE_KEY } from '../../core/services/customer-display.service';
 
 @Component({
   selector: 'app-customer-display',
@@ -19,6 +22,8 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
   public displayState: 'welcome' | 'cart' | 'thankyou' = 'welcome';
   public completedCart: CartStateModel | null = null;
   public orderQrDataUrl: string | null = null;
+  public orderQrUrl: string | null = null;
+  public orderQrMode: 'order_tracker' | 'receipt' = 'receipt';
   private thankyouTimeout: any = null;
   public terminalName = '';
   public storeName = '';
@@ -43,10 +48,13 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
   private beltTimeout: any = null;
   private isInitialLoad = true;
   private lastTriggerTime = 0;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private lastApiStateSignature = '';
 
   constructor(
     private ngZone: NgZone,
-    private translate: TranslateService
+    private translate: TranslateService,
+    private http: HttpClient
   ) {}
 
   ngOnInit(): void {
@@ -69,55 +77,118 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
       if (!event.data) return;
 
       this.ngZone.run(() => {
-        if (event.data.type === 'ORDER_COMPLETED') {
-          // Cancel any existing welcome reset timeout
-          if (this.thankyouTimeout) {
-            clearTimeout(this.thankyouTimeout);
-          }
-
-          this.displayState = 'thankyou';
-          this.completedCart = event.data.payload;
-          this.orderQrDataUrl = event.data.qrDataUrl ?? null;
-          console.log('📢 CustomerDisplay received order completion:', this.completedCart);
-
-          // Reset display state back to welcome screen after 15 seconds (extra time to scan QR)
-          this.thankyouTimeout = setTimeout(() => {
-            this.ngZone.run(() => {
-              this.displayState = 'welcome';
-              this.cart = null;
-              this.completedCart = null;
-              this.orderQrDataUrl = null;
-              this.isInitialLoad = true; // reset flag on clear
-            });
-          }, 15000);
-
-        } else if (event.data.type === 'CART_UPDATE') {
-          // Ignore incoming cart updates while we are showing the completed order thank-you screen
-          if (this.displayState === 'thankyou') return;
-
-          const newCart = event.data.payload;
-          if (this.isInitialLoad) {
-            this.isInitialLoad = false;
-          } else {
-            this.checkCartDifferences(this.cart, newCart);
-          }
-          this.cart = newCart;
-
-          if (this.cart && (this.cart.items.length > 0 || !!this.cart.customer?.name)) {
-            this.displayState = 'cart';
-          } else {
-            this.displayState = 'welcome';
-            this.isInitialLoad = true; // reset flag if cart goes empty
-          }
-
-          console.log('📢 CustomerDisplay received cart update:', this.cart);
-          setTimeout(() => this.scrollToBottom(), 50);
-        }
+        this.handleDisplayMessage(event.data);
       });
     };
 
+    // Hydrate from recent localStorage snapshot in case CFD opened after the initial broadcast
+    this.hydrateFromStorage();
+
     // Request current cart state immediately from the cashier app on startup
     this.channel.postMessage({ type: 'REQUEST_CURRENT_CART' });
+    this.pollDisplayState();
+    this.pollTimer = setInterval(() => this.pollDisplayState(), 1000);
+  }
+
+  private pollDisplayState(): void {
+    this.http.get<any>(`${window.location.origin || environment.baseUrl}/api/customer-display/state`).subscribe({
+      next: state => {
+        const signature = JSON.stringify(state);
+        if (signature === this.lastApiStateSignature) return;
+        this.lastApiStateSignature = signature;
+        this.handleDisplayEvent(state);
+      },
+      error: () => undefined
+    });
+  }
+
+  private handleDisplayEvent(event: any): void {
+    if (!event?.type) return;
+    this.ngZone.run(() => {
+      this.handleDisplayMessage(event);
+    });
+  }
+
+  private hydrateFromStorage(): void {
+    try {
+      const raw = localStorage.getItem(CFD_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      // Only hydrate snapshots from the last 5 minutes
+      if (parsed?.timestamp && Date.now() - Number(parsed.timestamp) > 5 * 60 * 1000) {
+        return;
+      }
+      if (parsed?.type) {
+        this.handleDisplayMessage(parsed);
+      }
+    } catch {
+      // Ignore malformed storage snapshot
+    }
+  }
+
+  private handleDisplayMessage(data: any): void {
+    if (data.type === 'ORDER_COMPLETED') {
+      if (this.thankyouTimeout) {
+        clearTimeout(this.thankyouTimeout);
+      }
+
+      this.displayState = 'thankyou';
+      this.completedCart = data.payload;
+      this.orderQrDataUrl = data.qrDataUrl ?? this.orderQrDataUrl ?? null;
+      this.orderQrUrl = data.qrUrl ?? this.orderQrUrl ?? null;
+      this.orderQrMode = data.qrMode === 'order_tracker' ? 'order_tracker' : 'receipt';
+      console.log('📢 CustomerDisplay received order completion:', this.completedCart);
+
+      // Reset display state back to welcome screen after 25 seconds for order tracker QR (15s for receipt)
+      const resetMs = this.orderQrMode === 'order_tracker' ? 25000 : 15000;
+      this.thankyouTimeout = setTimeout(() => {
+        this.ngZone.run(() => {
+          this.displayState = 'welcome';
+          this.cart = null;
+          this.completedCart = null;
+          this.orderQrDataUrl = null;
+          this.orderQrUrl = null;
+          this.orderQrMode = 'receipt';
+          this.isInitialLoad = true;
+        });
+      }, resetMs);
+    } else if (data.type === 'ORDER_SENT_TO_KITCHEN') {
+      if (this.thankyouTimeout) {
+        clearTimeout(this.thankyouTimeout);
+      }
+      const newCart = data.payload;
+      this.cart = newCart;
+      this.orderQrDataUrl = data.qrDataUrl ?? this.orderQrDataUrl ?? null;
+      this.orderQrUrl = data.qrUrl ?? this.orderQrUrl ?? null;
+      this.orderQrMode = data.qrMode === 'order_tracker' ? 'order_tracker' : 'receipt';
+      if (this.cart && (this.cart.items.length > 0 || !!this.cart.customer?.name)) {
+        this.displayState = 'cart';
+      }
+      setTimeout(() => this.scrollToBottom(), 50);
+    } else if (data.type === 'CART_UPDATE') {
+      // Ignore incoming cart updates while we are showing the completed order thank-you screen
+      if (this.displayState === 'thankyou') return;
+
+      const newCart = data.payload;
+      if (this.isInitialLoad) {
+        this.isInitialLoad = false;
+      } else {
+        this.checkCartDifferences(this.cart, newCart);
+      }
+      this.cart = newCart;
+
+      if (this.cart && (this.cart.items.length > 0 || !!this.cart.customer?.name)) {
+        this.displayState = 'cart';
+      } else {
+        this.displayState = 'welcome';
+        this.orderQrDataUrl = null;
+        this.orderQrUrl = null;
+        this.isInitialLoad = true;
+      }
+
+      console.log('📢 CustomerDisplay received cart update:', this.cart);
+      setTimeout(() => this.scrollToBottom(), 50);
+    }
   }
 
   private scrollToBottom(): void {
@@ -183,9 +254,13 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.thankyouTimeout) {
+      clearTimeout(this.thankyouTimeout);
+    }
     if (this.channel) {
       this.channel.close();
     }
+    if (this.pollTimer) clearInterval(this.pollTimer);
   }
 
   /**
@@ -207,6 +282,43 @@ export class CustomerDisplayComponent implements OnInit, OnDestroy {
    */
   get discountAmount(): number {
     return this.cart?.discountAmount ?? 0;
+  }
+
+  get completedDiscountAmount(): number {
+    return this.completedCart?.discountAmount ?? 0;
+  }
+
+  getOrderBadgeLabel(snapshot: CartStateModel | null): string {
+    if (!snapshot) return '';
+    if (snapshot.orderType === 'dine-in') {
+      return snapshot.tableName ? `Dine-In · ${snapshot.tableName}` : 'Dine-In';
+    }
+    if (snapshot.orderType === 'takeaway') {
+      return 'Takeaway';
+    }
+    return '';
+  }
+
+  getOrderReferenceLabel(snapshot: CartStateModel | null): string {
+    if (!snapshot) return 'NasPOS-REF';
+    if (snapshot.orderNumber) return snapshot.orderNumber;
+    if (snapshot.orderId) return String(snapshot.orderId).slice(0, 8);
+    return 'NasPOS-REF';
+  }
+
+  getItemModifierSummary(item: any): string[] {
+    const labels: string[] = [];
+    if (Array.isArray(item?.selectedModifiers)) {
+      for (const m of item.selectedModifiers) {
+        if (m?.name) labels.push(m.name);
+      }
+    }
+    if (Array.isArray(item?.selectedComboComponents)) {
+      for (const c of item.selectedComboComponents) {
+        if (c?.name) labels.push(c.name);
+      }
+    }
+    return labels;
   }
 
   /**

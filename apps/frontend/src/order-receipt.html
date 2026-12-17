@@ -170,7 +170,10 @@
           const params = new URLSearchParams(window.location.search);
           const raw = params.get('d');
           if (!raw) return null;
-          return JSON.parse(atob(raw));
+          const normalized = raw.replace(/-/g, '+').replace(/_/g, '/').replace(/ /g, '+');
+          const binary = atob(normalized);
+          const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+          return JSON.parse(new TextDecoder().decode(bytes));
         } catch (e) {
           return null;
         }

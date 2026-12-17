@@ -158,28 +158,47 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-2 shrink-0">
-          <h2 class="text-lg font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <i class="fas fa-shopping-basket text-teal-400"></i>
-            {{ 'POS.CUSTOMER_DISPLAY.YOUR_SHOPPING_BASKET' | translate }}
-          </h2>
-          <span class="bg-teal-950/40 text-teal-450 text-xs font-semibold px-2.5 py-1 rounded-full border border-teal-500/20">
+        <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-2 shrink-0 gap-3">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-lg font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <i class="fas fa-shopping-basket text-teal-400"></i>
+              {{ 'POS.CUSTOMER_DISPLAY.YOUR_SHOPPING_BASKET' | translate }}
+            </h2>
+            <span *ngIf="getOrderBadgeLabel(cart)" data-testid="cfd-order-type-badge" class="bg-amber-500/15 text-amber-300 text-xs font-bold px-2.5 py-0.5 rounded-full border border-amber-400/30">
+              {{ getOrderBadgeLabel(cart) }}
+            </span>
+            <span *ngIf="cart?.orderNumber" data-testid="cfd-active-order-number" class="bg-sky-500/15 text-sky-300 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border border-sky-400/30">
+              #{{ cart?.orderNumber }}
+            </span>
+            <span *ngIf="cart?.restaurantStatus && cart?.restaurantStatus !== 'draft'" data-testid="cfd-order-status-badge" class="bg-emerald-500/15 text-emerald-300 text-xs font-bold uppercase px-2.5 py-0.5 rounded-full border border-emerald-400/30">
+              {{ cart?.restaurantStatus }}
+            </span>
+          </div>
+          <span class="bg-teal-950/40 text-teal-450 text-xs font-semibold px-2.5 py-1 rounded-full border border-teal-500/20 shrink-0">
             {{ cart?.totalQuantity }} {{ (cart?.totalQuantity === 1) ? ('POS.CUSTOMER_DISPLAY.ITEM' | translate) : ('POS.CUSTOMER_DISPLAY.ITEMS' | translate) }}
           </span>
         </div>
         
         <!-- Cart Items Scroll Area -->
         <div #scrollContainer class="flex-grow overflow-y-auto overflow-x-hidden pr-1 space-y-2 custom-scrollbar">
-          <div *ngFor="let item of cart?.items; trackBy: trackByItemId" class="flex justify-between items-center bg-slate-900/90 rounded-xl py-2.5 px-3.5 border border-white/5 hover:border-slate-700/60 transition-all duration-200 animate-scale-up">
-            <div class="flex items-center gap-3 min-w-0">
+          <div *ngFor="let item of cart?.items; trackBy: trackByItemId" data-testid="cfd-cart-item" class="flex justify-between items-start bg-slate-900/90 rounded-xl py-2.5 px-3.5 border border-white/5 hover:border-slate-700/60 transition-all duration-200 animate-scale-up">
+            <div class="flex items-start gap-3 min-w-0">
               <!-- Quantity Indicator -->
-              <span class="flex items-center justify-center shrink-0 bg-teal-600 text-white font-extrabold rounded-lg h-8 w-8 text-sm shadow-lg shadow-teal-500/10">
+              <span class="flex items-center justify-center shrink-0 bg-teal-600 text-white font-extrabold rounded-lg h-8 w-8 text-sm shadow-lg shadow-teal-500/10 mt-0.5">
                 {{ item.quantity }}
               </span>
-              <!-- Item Name and Price -->
-              <div class="truncate">
+              <!-- Item Name, Modifiers, Notes and Price -->
+              <div class="min-w-0">
                 <h3 class="font-semibold text-sm sm:text-base text-slate-100 truncate leading-snug">{{ item.name }}</h3>
                 <p class="text-xs text-slate-400">&#64; {{ item.price | currency:'SAR ':'symbol':'1.2-2' }}</p>
+                <div *ngIf="getItemModifierSummary(item).length > 0" class="flex flex-wrap gap-1 mt-1">
+                  <span *ngFor="let mod of getItemModifierSummary(item)" class="text-[11px] bg-teal-500/15 text-teal-300 px-2 py-0.5 rounded-md border border-teal-500/20">
+                    + {{ mod }}
+                  </span>
+                </div>
+                <p *ngIf="item.notes" class="text-[11px] text-amber-300/90 italic mt-1">
+                  Note: {{ item.notes }}
+                </p>
               </div>
             </div>
             <!-- Item Subtotal -->
@@ -237,6 +256,21 @@
           </div>
         </div>
 
+        <!-- Active Order App Clip QR (shown once sent to kitchen) -->
+        <div *ngIf="orderQrDataUrl" data-testid="cfd-active-qr-card" class="mt-4 pt-4 border-t border-white/10 flex items-center gap-4">
+          <div class="bg-slate-50 p-2 rounded-xl shadow-lg border border-white/10 shrink-0">
+            <img [src]="orderQrDataUrl" alt="Order Tracking QR Code" class="w-24 h-24 block" />
+          </div>
+          <div class="min-w-0">
+            <p class="text-teal-400 font-bold text-sm">
+              {{ orderQrMode === 'order_tracker' ? 'Scan to track live status' : 'Scan for order details' }}
+            </p>
+            <p class="text-slate-400 text-xs mt-1 leading-snug">
+              {{ orderQrMode === 'order_tracker' ? 'Get live kitchen progress & ready alerts on your phone' : 'Use your phone camera' }}
+            </p>
+          </div>
+        </div>
+
         <!-- Grand Total Section -->
         <div class="border-t border-white/10 pt-5 mt-6">
           <div class="flex justify-between items-baseline">
@@ -252,57 +286,108 @@
     </div>
 
     <!-- 3. THANK YOU / ORDER COMPLETED STATE -->
-    <div *ngIf="displayState === 'thankyou'" class="h-full w-full flex flex-col justify-center items-center bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-8 text-center animate-fade-in">
-      <div class="flex flex-col items-center justify-center max-w-2xl w-full mx-auto">
+    <div *ngIf="displayState === 'thankyou'" class="h-full w-full flex flex-col justify-center items-center bg-slate-950/40 backdrop-blur-md rounded-2xl border border-white/10 p-6 sm:p-8 animate-fade-in overflow-hidden">
+      <div class="w-full max-w-5xl h-full max-h-full bg-slate-950/75 rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl animate-scale-up grid grid-cols-12 gap-6 items-stretch overflow-hidden">
 
-        <!-- Main card: success + receipt summary -->
-        <div class="w-full bg-slate-950/70 rounded-3xl border border-white/10 p-8 sm:p-10 text-center shadow-2xl animate-scale-up flex gap-8 items-center">
-
-          <!-- Left: Checkmark + Thank You text -->
-          <div class="flex flex-col items-center flex-1">
-            <!-- Success Ring & Checkmark -->
-            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-teal-500/10 border-2 border-teal-500/20 flex items-center justify-center text-teal-450 mb-6 relative animate-pulse">
-              <svg class="w-10 h-10 sm:w-12 sm:h-12 text-teal-405 animate-scale-up" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h2 class="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU' | translate }}</h2>
-            <p class="text-slate-350 text-base sm:text-lg mb-6 leading-relaxed">
-              {{ completedCart?.customer?.name ? ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT_NAME' | translate:{name: completedCart?.customer?.name}) : ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate) }}
-            </p>
-
-            <!-- Tiny receipt card -->
-            <div class="w-full bg-slate-950/90 rounded-2xl p-5 border border-white/5 text-left">
-              <div class="flex justify-between items-baseline mb-2">
-                <span class="text-slate-400 font-medium text-xs uppercase tracking-wider">{{ 'POS.CUSTOMER_DISPLAY.TOTAL_AMOUNT_PAID' | translate }}</span>
-                <span class="text-xl sm:text-2xl font-bold text-teal-400">{{ completedCart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
-              </div>
-              <div class="flex justify-between text-xs text-slate-500 pt-2.5 border-t border-white/5">
-                <span>{{ 'POS.CUSTOMER_DISPLAY.ORDER_REFERENCE' | translate }}</span>
-                <span class="font-mono">#{{ completedCart?.orderId ? (completedCart?.orderId | slice:0:8) : 'NasPOS-REF' }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Right: QR Code (only shown when available) -->
-          <div *ngIf="orderQrDataUrl" class="flex flex-col items-center gap-3 shrink-0">
-            <!-- QR image -->
-            <div class="bg-slate-50 p-3 rounded-2xl shadow-xl border border-white/10">
-              <img [src]="orderQrDataUrl" alt="Order QR Code" class="w-40 h-40 sm:w-48 sm:h-48 block" />
-            </div>
-            <!-- Call-to-action label -->
-            <div class="text-center">
-              <p class="text-teal-400 font-bold text-sm flex items-center gap-1.5 justify-center">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l-6-6m6 6l6-6"/>
+        <!-- Left (7 cols): Full Order Details (items, modifiers, notes, totals) -->
+        <div class="col-span-12 lg:col-span-7 flex flex-col min-h-0 text-left">
+          <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4 mb-4 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                Scan for order details
-              </p>
-              <p class="text-slate-500 text-xs mt-0.5">Use your phone camera</p>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-2xl font-black text-white tracking-tight truncate">{{ 'POS.CUSTOMER_DISPLAY.THANK_YOU' | translate }}</h2>
+                <p class="text-slate-400 text-xs sm:text-sm truncate">
+                  {{ completedCart?.customer?.name ? ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT_NAME' | translate:{name: completedCart?.customer?.name}) : ('POS.CUSTOMER_DISPLAY.THANK_YOU_SUBTEXT' | translate) }}
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span data-testid="cfd-completed-order-number" class="font-mono text-sm font-bold text-teal-300 bg-teal-500/15 border border-teal-500/30 px-2.5 py-0.5 rounded-full">
+                #{{ getOrderReferenceLabel(completedCart) }}
+              </span>
+              <span *ngIf="getOrderBadgeLabel(completedCart)" class="text-xs font-semibold text-amber-300">
+                {{ getOrderBadgeLabel(completedCart) }}
+              </span>
             </div>
           </div>
 
+          <!-- Itemized Order Details List -->
+          <div data-testid="cfd-completed-items" class="flex-grow overflow-y-auto pr-1 space-y-2 custom-scrollbar mb-4">
+            <div *ngFor="let item of completedCart?.items; trackBy: trackByItemId" data-testid="cfd-completed-item" class="flex justify-between items-start bg-slate-900/80 rounded-xl py-2.5 px-3.5 border border-white/5">
+              <div class="flex items-start gap-3 min-w-0">
+                <span class="flex items-center justify-center shrink-0 bg-teal-600/90 text-white font-extrabold rounded-lg h-7 w-7 text-xs mt-0.5">
+                  {{ item.quantity }}x
+                </span>
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-slate-100 leading-snug">{{ item.name }}</p>
+                  <p class="text-[11px] text-slate-400">&#64; {{ item.price | currency:'SAR ':'symbol':'1.2-2' }}</p>
+                  <div *ngIf="getItemModifierSummary(item).length > 0" class="flex flex-wrap gap-1 mt-1">
+                    <span *ngFor="let mod of getItemModifierSummary(item)" class="text-[11px] bg-teal-500/15 text-teal-300 px-1.5 py-0.5 rounded border border-teal-500/20">
+                      + {{ mod }}
+                    </span>
+                  </div>
+                  <p *ngIf="item.notes" class="text-[11px] text-amber-300/90 italic mt-1">Note: {{ item.notes }}</p>
+                </div>
+              </div>
+              <span class="font-bold text-sm text-slate-100 shrink-0 ps-3">
+                {{ (item.price * item.quantity) | currency:'SAR ':'symbol':'1.2-2' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Payment Summary Breakdown -->
+          <div class="w-full bg-slate-900/90 rounded-2xl p-4 border border-white/10 shrink-0 space-y-1.5 text-sm">
+            <div class="flex justify-between text-slate-400">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.SUBTOTAL' | translate }}</span>
+              <span class="text-slate-200">{{ completedCart?.subTotal | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+            <div *ngIf="completedCart?.discount || completedDiscountAmount" class="flex justify-between text-teal-400">
+              <span>{{ 'POS.CART.DISCOUNT' | translate }}</span>
+              <span>-{{ completedDiscountAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+            <div *ngIf="completedCart?.taxAmount" class="flex justify-between text-slate-400">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.TAX_VAT' | translate }}</span>
+              <span class="text-slate-200">{{ completedCart?.taxAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+            <div *ngIf="completedCart?.serviceCharge" class="flex justify-between text-slate-400">
+              <span>{{ 'POS.CUSTOMER_DISPLAY.SERVICE_CHARGE' | translate }}</span>
+              <span class="text-slate-200">{{ completedCart?.serviceCharge | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+            <div class="flex justify-between items-baseline pt-2 mt-1 border-t border-white/10">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">{{ 'POS.CUSTOMER_DISPLAY.TOTAL_AMOUNT_PAID' | translate }}</span>
+              <span data-testid="cfd-completed-total" class="text-2xl font-black text-teal-400">{{ completedCart?.totalAmount | currency:'SAR ':'symbol':'1.2-2' }}</span>
+            </div>
+          </div>
         </div>
+
+        <!-- Right (5 cols): Scannable App Clip Order Status & Alert QR Code -->
+        <div class="col-span-12 lg:col-span-5 flex flex-col items-center justify-center bg-slate-900/60 rounded-2xl border border-white/10 p-6 text-center">
+          <ng-container *ngIf="orderQrDataUrl; else pendingQrState">
+            <div data-testid="cfd-completed-qr" class="bg-slate-50 p-3.5 rounded-2xl shadow-xl border border-white/10 mb-4">
+              <img [src]="orderQrDataUrl" alt="Order QR Code" class="w-44 h-44 sm:w-52 sm:h-52 block" />
+            </div>
+            <p class="text-teal-400 font-bold text-base flex items-center gap-1.5 justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l-6-6m6 6l6-6"/>
+              </svg>
+              {{ orderQrMode === 'order_tracker' ? 'Scan to track your order' : 'Scan for order details' }}
+            </p>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1 max-w-xs leading-relaxed">
+              {{ orderQrMode === 'order_tracker' ? 'Scan with your phone camera for live kitchen status & ready alerts via App Clip — no app needed.' : 'Use your phone camera to view your digital receipt.' }}
+            </p>
+          </ng-container>
+          <ng-template #pendingQrState>
+            <div class="text-slate-400 text-sm">
+              <p class="font-semibold text-slate-200 mb-1">Order sent to kitchen</p>
+              <p class="text-xs">Preparing live tracking QR code...</p>
+            </div>
+          </ng-template>
+        </div>
+
       </div>
     </div>
   </main>

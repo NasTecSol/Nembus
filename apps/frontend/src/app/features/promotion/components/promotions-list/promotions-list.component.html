@@ -476,7 +476,7 @@
                 @if (promotionToView.promotion_type === 'percentage_discount') {
                   {{ promotionToView.discount_value || 0 }}% {{ 'PROMOTIONS_LIST.OFF' | translate }}
                 } @else if (promotionToView.promotion_type === 'fixed_discount') {
-                  SAR {{ promotionToView.discount_value || 0 }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                  {{ currencyService.currency() }} {{ promotionToView.discount_value || 0 }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
                 } @else if (promotionToView.promotion_type === 'buy_x_get_y') {
                   {{ 'PROMOTIONS_LIST.BUY' | translate }} {{ promotionToView.action_metadata?.buy_qty || promotionToView.min_quantity || 1 }} 
                   {{ 'PROMOTIONS_LIST.GET_Y' | translate }} {{ promotionToView.action_metadata?.get_qty || 1 }}
@@ -487,11 +487,11 @@
                   }
                 } @else if (promotionToView.promotion_type === 'bucket_combo') {
                   @if (promotionToView.action_metadata?.combo_type === 'fixed_price') {
-                    SAR {{ promotionToView.action_metadata?.combo_price }}
+                    {{ currencyService.currency() }} {{ promotionToView.action_metadata?.combo_price }}
                   } @else if (promotionToView.action_metadata?.combo_type === 'percentage') {
                     {{ promotionToView.action_metadata?.discount_value }}% {{ 'PROMOTIONS_LIST.OFF' | translate }}
                   } @else if (promotionToView.action_metadata?.combo_type === 'fixed_discount') {
-                    SAR {{ promotionToView.action_metadata?.discount_value }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
+                    {{ currencyService.currency() }} {{ promotionToView.action_metadata?.discount_value }} {{ 'PROMOTIONS_LIST.OFF' | translate }}
                   } @else {
                     {{ promotionToView.discount_value ? (promotionToView.discount_value + ' ' + ('PROMOTIONS_LIST.OFF' | translate)) : 'COMBO' }}
                   }
@@ -568,7 +568,7 @@
             <div>
               <p class="text-base sm:text-lg font-bold text-primary leading-tight">
                 @if (promotionToView.min_order_amount) {
-                  SAR {{ promotionToView.min_order_amount }}
+                  {{ currencyService.currency() }} {{ promotionToView.min_order_amount }}
                 } @else {
                   <span class="text-sm font-semibold text-slate-gray">{{ 'PROMOTIONS_LIST.NO_MINIMUM' | translate }}</span>
                 }

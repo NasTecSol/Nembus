@@ -89,6 +89,33 @@ export class ReceiptPrinterService {
     }
   }
 
+  /**
+   * Dispatches a non-blocking Kitchen Order Ticket (KOT) to the POS-configured printer.
+   * Station routing selects the queue device; this local configuration selects USB/LAN transport.
+   */
+  async printKitchenTicket(payload: PrintPayload): Promise<'success' | 'skipped'> {
+    if (this.capabilities.isMobile) {
+      try {
+        await this.nativePrinter.printWithConfig(payload.receipt);
+        return 'success';
+      } catch (err: any) {
+        console.warn('⚠️ Mobile kitchen ticket print skipped (printer unavailable):', err);
+        return 'skipped';
+      }
+    }
+
+    const url = 'http://localhost:8080/api/print/receipt';
+    const kitchenPayload = this.enrichDesktopPayload(payload);
+
+    try {
+      await firstValueFrom(this.http.post<any>(url, kitchenPayload));
+      return 'success';
+    } catch (err: any) {
+      console.warn('⚠️ Kitchen ticket print skipped (printer unavailable):', err);
+      return 'skipped';
+    }
+  }
+
   private notifyReceiptPrinted(response: any): void {
     if (response?.data?.qr_status === 'not_reported' || response?.data?.qr_status === 'unavailable') {
       this.toastr.warning('Receipt printed without ZATCA QR; reporting is still pending or unavailable');

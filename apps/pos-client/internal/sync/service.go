@@ -135,6 +135,16 @@ DROP TRIGGER IF EXISTS trg_sync_restaurant_orders ON restaurant_orders;
 CREATE TRIGGER trg_sync_restaurant_orders AFTER INSERT OR UPDATE ON restaurant_orders FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_orders');
 DROP TRIGGER IF EXISTS trg_sync_restaurant_order_items ON restaurant_order_items;
 CREATE TRIGGER trg_sync_restaurant_order_items AFTER INSERT OR UPDATE ON restaurant_order_items FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('restaurant_order_items');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_stations ON kitchen_stations;
+CREATE TRIGGER trg_sync_kitchen_stations AFTER INSERT OR UPDATE ON kitchen_stations FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_stations');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_menu_items ON kitchen_station_menu_items;
+CREATE TRIGGER trg_sync_kitchen_station_menu_items AFTER INSERT OR UPDATE ON kitchen_station_menu_items FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_menu_items');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_tasks ON kitchen_station_tasks;
+CREATE TRIGGER trg_sync_kitchen_station_tasks AFTER INSERT OR UPDATE ON kitchen_station_tasks FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_tasks');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_station_task_events ON kitchen_station_task_events;
+CREATE TRIGGER trg_sync_kitchen_station_task_events AFTER INSERT OR UPDATE ON kitchen_station_task_events FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_station_task_events');
+DROP TRIGGER IF EXISTS trg_sync_kitchen_print_jobs ON kitchen_print_jobs;
+CREATE TRIGGER trg_sync_kitchen_print_jobs AFTER INSERT OR UPDATE ON kitchen_print_jobs FOR EACH ROW EXECUTE FUNCTION trg_enqueue_sync_outbox('kitchen_print_jobs');
 `
 
 // OrderSubmitter submits a fulfilled sales order to ZATCA (satisfied by *localzatca.Reporter and *corezatca.Service).
@@ -159,6 +169,7 @@ type SyncService struct {
 	lastAppliedSeq       atomic.Int64
 	orderSubmitter       OrderSubmitter
 	syncMu               sync.Mutex
+	syncPending          atomic.Bool
 	connMu               sync.Mutex
 	conn                 *grpc.ClientConn
 	sessionPullAckCh     chan int64
@@ -496,11 +507,18 @@ func (s *SyncService) SyncNow() {
 func (s *SyncService) performSync() {
 	// Startup, the timer and SyncNow can overlap. Only one worker may drain
 	// the queue, otherwise the same failure consumes several retries at once.
+	// Coalesce overlapping triggers into a single follow-up pass instead of
+	// dropping them or spamming overlap logs.
 	if !s.syncMu.TryLock() {
-		log.Printf("[gRPC SYNC] Previous cycle is still running for tenant %s", s.tenantSlug)
+		s.syncPending.Store(true)
 		return
 	}
-	defer s.syncMu.Unlock()
+	defer func() {
+		s.syncMu.Unlock()
+		if s.syncPending.Swap(false) && s.ctx != nil && s.ctx.Err() == nil {
+			go s.performSync()
+		}
+	}()
 	if s.masterPool == nil || s.ctx.Err() != nil {
 		return
 	}
@@ -594,7 +612,9 @@ func (s *SyncService) checkLocalDBHealth(now time.Time) bool {
 		s.dbDownFailures++
 		backoff := localDBBackoffDuration(s.dbDownFailures)
 		s.dbNextRetry = now.Add(backoff)
-		log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		if s.dbDownFailures <= 3 || s.dbDownFailures%10 == 0 {
+			log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		}
 		return false
 	}
 	if s.dbDownFailures > 0 {

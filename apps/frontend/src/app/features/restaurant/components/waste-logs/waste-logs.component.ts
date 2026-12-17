@@ -1,7 +1,8 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 interface WasteLog {
   id: string;
@@ -20,6 +21,7 @@ interface WasteLog {
   templateUrl: "./waste-logs.component.html",
 })
 export class WasteLogsComponent implements OnInit {
+  public readonly currencyService = inject(CurrencyService);
   public searchTerm: string = "";
   public logs: WasteLog[] = [
     { id: "00000000-0000-4000-8000-000000000001", item: "Pizza Dough (Batches)", quantity: "3 Units", cost: 15.00, reason: "SPOILED", date: "2026-08-01", loggedBy: "Chef Ramirez" },

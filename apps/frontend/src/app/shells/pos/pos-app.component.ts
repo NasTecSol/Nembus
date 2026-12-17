@@ -50,9 +50,70 @@ export class PosAppComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const urlParams = new URLSearchParams(window.location.search);
+    const pairingCode = urlParams.get('pair_code');
+    if (pairingCode) {
+      try {
+        const response = await fetch(`${window.location.origin}/api/kitchen/pair/exchange`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: pairingCode })
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.data?.access_token) throw new Error(result?.message || 'Station pairing failed');
+        sessionStorage.setItem('kitchen_display_token', result.data.access_token);
+        sessionStorage.setItem('kitchen_display_station_id', result.data.station_id);
+        sessionStorage.setItem('kitchen_display_store_id', String(result.data.store_id));
+        urlParams.delete('pair_code');
+        const cleanUrl = `${window.location.pathname}?${urlParams.toString()}`;
+        window.history.replaceState({}, '', cleanUrl);
+      } catch (error) {
+        console.error('Kitchen station pairing failed:', error);
+        return;
+      }
+    }
+    const handoffCode = urlParams.get('handoff');
+    if (handoffCode) {
+      try {
+        const response = await fetch(`${window.location.origin}/api/display/handoff?code=${encodeURIComponent(handoffCode)}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data?.token) {
+            localStorage.setItem('token', data.token);
+            sessionStorage.setItem('UI-navigations', sessionStorage.getItem('UI-navigations') || '[]');
+          }
+          if (data?.tenant_id) {
+            localStorage.setItem('tenantId', data.tenant_id);
+            localStorage.setItem('last_cloned_tenant', data.tenant_id);
+          }
+          if (data?.m2m_token && data?.m2m_tenant_id && data.m2m_tenant_id === data.tenant_id) {
+            localStorage.setItem('pos_m2m_token', data.m2m_token);
+            localStorage.setItem('pos_m2m_tenant_id', data.m2m_tenant_id);
+          }
+          if (data?.store_id) {
+            localStorage.setItem('store_id', String(data.store_id));
+          }
+          if (data?.store_data) {
+            localStorage.setItem('store_data', data.store_data);
+          }
+          if (data?.currency_code) {
+            localStorage.setItem('currency_code', data.currency_code);
+          }
+        }
+      } catch (error) {
+        console.warn('Display handoff exchange failed:', error);
+      } finally {
+        urlParams.delete('handoff');
+        const nextQuery = urlParams.toString();
+        const cleanUrl = nextQuery ? `${window.location.pathname}?${nextQuery}` : window.location.pathname;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    }
     const targetRoute = urlParams.get('route');
     if (targetRoute) {
-      await this.router.navigate([`/${targetRoute}`]);
+      const queryParams: Record<string, string> = {};
+      urlParams.forEach((value, key) => {
+        if (key !== 'route') queryParams[key] = value;
+      });
+      await this.router.navigate([`/${targetRoute}`], { queryParams });
       return;
     }
 

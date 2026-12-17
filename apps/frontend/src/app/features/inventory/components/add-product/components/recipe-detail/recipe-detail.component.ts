@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, OnDestroy, OnInit, Output } from "@angular/core";
+import { Component, EventEmitter, OnDestroy, OnInit, Output, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
 import { Subscription, Subject } from "rxjs";
@@ -9,6 +9,7 @@ import { RestaurantApiService } from "../../../../../../core/services/restaurant
 import { StoreService } from "../../../../../../core/services/store.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
 import { AuthService } from "../../../../../../core/services/auth.service";
+import { CurrencyService } from "../../../../../../core/services/currency.service";
 
 export interface ProductUomOption {
   uomId?: number;
@@ -85,6 +86,7 @@ export interface RecipeIngredientItem {
   templateUrl: "./recipe-detail.component.html",
 })
 export class RecipeDetailComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   @Output() stepComplete = new EventEmitter<void>();
 
   public isSaving: boolean = false;

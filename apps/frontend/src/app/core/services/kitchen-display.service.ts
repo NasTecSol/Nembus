@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ApiEntityId } from '../utils/api-ids';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root'
@@ -62,10 +63,56 @@ export class KitchenDisplayService {
       console.warn('⚠️ KitchenDisplay: Failed to query multi-screen details, using default bounds:', err);
     }
 
-    // Opens the entrypoint index.html with a query parameter route indicating the target subroute.
-    // This allows Wails / Electron / browser to load the file successfully (no 404) and Angular handles routing client-side.
+    // Opens the root SPA entrypoint with a query parameter route indicating the target subroute.
+    // In Wails desktop, launch in Edge via the local Gin HTTP server with a one-time auth handoff.
+    const wailsApp = (window as any)?.go?.main?.App;
+    const baseUrl = wailsApp?.GetLocalDisplayBaseURL
+      ? await wailsApp.GetLocalDisplayBaseURL()
+      : (window.location.origin.startsWith('http') ? window.location.origin : environment.baseUrl);
+    let lanBaseUrl = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || '';
+    if (!lanBaseUrl && wailsApp?.GetDisplayLANBaseURL) {
+      try { lanBaseUrl = (await wailsApp.GetDisplayLANBaseURL())?.trim().replace(/\/$/, '') || ''; }
+      catch { /* the kitchen display can still be opened; pairing will ask for a LAN address */ }
+    }
+    const storeId = localStorage.getItem('store_id') || '';
+    const storeQuery = storeId ? `&store_id=${encodeURIComponent(storeId)}` : '';
+    const lanQuery = lanBaseUrl ? `&lan_base_url=${encodeURIComponent(lanBaseUrl)}` : '';
+    let handoffQuery = '';
+    if (wailsApp?.CreateDisplayHandoff) {
+      try {
+        const token = localStorage.getItem('token') || '';
+        if (token) {
+          const tenantId = localStorage.getItem('tenantId') || localStorage.getItem('last_cloned_tenant') || '';
+          const storeData = localStorage.getItem('store_data') || '';
+          const currencyCode = localStorage.getItem('currency_code') || '';
+          const m2mToken = localStorage.getItem('pos_m2m_token') || '';
+          const m2mTenantId = localStorage.getItem('pos_m2m_tenant_id') || '';
+          const handoffCode = await wailsApp.CreateDisplayHandoff(token, tenantId, storeId, storeData, currencyCode, m2mToken, m2mTenantId);
+          if (handoffCode) {
+            handoffQuery = `&handoff=${encodeURIComponent(handoffCode)}`;
+          }
+        }
+      } catch (error) {
+        console.warn('Could not create display handoff code:', error);
+      }
+    }
+    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/?route=kitchen-display${storeQuery}${lanQuery}${handoffQuery}`;
+
+    if (wailsApp?.OpenExternalDisplayWindow) {
+      try {
+        await wailsApp.OpenExternalDisplayWindow(displayUrl, left, top, width, height);
+        console.log('✅ KitchenDisplay: Edge app window launched');
+        setTimeout(() => {
+          this.broadcastRefresh();
+        }, 1000);
+        return;
+      } catch (error) {
+        console.warn('Could not launch kitchen display in Edge; using a browser window.', error);
+      }
+    }
+
     this.displayWindow = window.open(
-      '/index.html?route=kitchen-display',
+      displayUrl,
       'NPOS_KitchenDisplay',
       `left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes`
     );

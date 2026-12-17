@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,6 +19,9 @@ import { CashierSessionService } from '../../../../../core/services/cashier-sess
 import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 import { ApiEntityId } from '../../../../../core/utils/api-ids';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
+import { CurrencyService } from '../../../../../core/services/currency.service';
+import { CustomerDisplayService } from '../../../../../core/services/customer-display.service';
+import { OrderQrService } from '../../../../../core/services/order-qr.service';
 
 @Component({
   selector: 'app-restaurant-checkout',
@@ -27,6 +30,7 @@ import { NavPermissionService } from '../../../../../core/services/nav-permissio
   templateUrl: './restaurant-checkout.component.html'
 })
 export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public orderState: RestaurantOrderStateModel | null = null;
   public selectedPaymentMethod: string = 'cash';
   public amountTendered: number = 0;
@@ -56,7 +60,9 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     private sessionService: CashierSessionService,
     private toastr: ToastrService,
     private printerService: ReceiptPrinterService,
-    private navPermission: NavPermissionService
+    private navPermission: NavPermissionService,
+    private customerDisplayService: CustomerDisplayService,
+    private orderQrService: OrderQrService
   ) {}
 
   ngOnInit(): void {
@@ -465,6 +471,18 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     orderNumber: string | null,
     sessionId: ApiEntityId
   ): void {
+    const orderSnapshot = this.orderState ? {
+      ...this.orderState,
+      orderNumber: orderNumber || this.orderState.orderNumber,
+      status: 'paid',
+      paymentStatus: 'paid',
+      items: (this.orderState.items || []).map((i) => ({ ...i }))
+    } : null;
+
+    if (orderSnapshot) {
+      this.broadcastCompletedOrderToCustomerDisplay(orderSnapshot);
+    }
+
     void this.printReceipt(transactionId, transactionNumber).catch((err: any) => {
       console.error('❌ Could not print receipt:', err);
       this.toastr.warning('Order settled, but the receipt could not be printed.');
@@ -484,6 +502,36 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
     this.store.dispatch(new ClearRestaurantOrder());
     this.isProcessing = false;
     this.router.navigate(['/dashboard']);
+  }
+
+  private broadcastCompletedOrderToCustomerDisplay(order: RestaurantOrderStateModel): void {
+    const storeData = this.storeService.getStoreData() as any;
+    const storeId = Number(storeData?.id || localStorage.getItem('store_id') || 0) || 0;
+    const storeName = storeData?.name || localStorage.getItem('store_name') || '';
+    const currency = localStorage.getItem('currency_code') || 'SAR';
+    const cartSnapshot = CustomerDisplayService.mapRestaurantOrderToCart(order);
+
+    // Broadcast full order details immediately, then attach the live App Clip QR once minted
+    this.customerDisplayService.broadcastOrderCompleted(cartSnapshot, null, 'order_tracker', null);
+    void this.orderQrService
+      .generateOrderTrackingQr(cartSnapshot, {
+        paymentMethod: this.selectedPaymentMethod,
+        currency,
+        storeName,
+        storeId,
+        orderNumber: order.orderNumber || undefined
+      })
+      .then((qrResult) => {
+        this.customerDisplayService.broadcastOrderCompleted(
+          cartSnapshot,
+          qrResult.dataUrl,
+          qrResult.mode,
+          qrResult.url ?? null
+        );
+      })
+      .catch((err) => {
+        console.warn('⚠️ Failed to generate App Clip QR for settled restaurant order:', err);
+      });
   }
 
   private extractSettlement(res: RestaurantSettlementResult | any): {

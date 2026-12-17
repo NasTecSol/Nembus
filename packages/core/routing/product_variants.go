@@ -23,6 +23,7 @@ func RegisterProductVariantRoutes(r *gin.RouterGroup, h *handler.ProductVariantH
 		pv.PATCH("/variant/:variant_id/toggle-active", h.ToggleProductVariantActive)
 
 		// Create
+		pv.POST("/bulk", h.BulkCreateProductVariants)
 		pv.POST("", h.CreateProductVariant)
 	}
 

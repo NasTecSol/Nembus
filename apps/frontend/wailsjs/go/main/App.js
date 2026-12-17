@@ -18,6 +18,10 @@ export function CloneTenantWithOptions(arg1, arg2) {
   return window['go']['main']['App']['CloneTenantWithOptions'](arg1, arg2);
 }
 
+export function CreateDisplayHandoff(arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
+  return window['go']['main']['App']['CreateDisplayHandoff'](arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+}
+
 export function CreateInitialAdmin(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['CreateInitialAdmin'](arg1, arg2, arg3, arg4, arg5);
 }
@@ -28,6 +32,10 @@ export function CreateInitialOrganization(arg1, arg2) {
 
 export function CreateInitialTenant(arg1, arg2) {
   return window['go']['main']['App']['CreateInitialTenant'](arg1, arg2);
+}
+
+export function DiscardQuarantinedSyncItems(arg1) {
+  return window['go']['main']['App']['DiscardQuarantinedSyncItems'](arg1);
 }
 
 export function FetchCloudTenants(arg1) {
@@ -74,6 +82,14 @@ export function GetDevToken() {
   return window['go']['main']['App']['GetDevToken']();
 }
 
+export function GetDisplayLANBaseURL() {
+  return window['go']['main']['App']['GetDisplayLANBaseURL']();
+}
+
+export function GetLocalDisplayBaseURL() {
+  return window['go']['main']['App']['GetLocalDisplayBaseURL']();
+}
+
 export function GetSyncQueueStatus() {
   return window['go']['main']['App']['GetSyncQueueStatus']();
 }
@@ -92,6 +108,10 @@ export function IsBackendReady() {
 
 export function LoadDeviceConfig() {
   return window['go']['main']['App']['LoadDeviceConfig']();
+}
+
+export function OpenExternalDisplayWindow(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['OpenExternalDisplayWindow'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function PrepareForUpdate() {
@@ -120,4 +140,8 @@ export function StartGeideaPayment(arg1, arg2, arg3) {
 
 export function StartSyncService(arg1) {
   return window['go']['main']['App']['StartSyncService'](arg1);
+}
+
+export function SwitchDeviceStore(arg1) {
+  return window['go']['main']['App']['SwitchDeviceStore'](arg1);
 }

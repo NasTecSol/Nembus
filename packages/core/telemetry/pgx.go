@@ -89,16 +89,20 @@ func (t *PGXTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Tra
 	}
 
 	inst := getInstruments()
-	attrs := metric.WithAttributes(
-		attribute.String("db.operation.name", state.op),
-		attribute.String("nembus.db.role", t.dbRole),
-		attribute.String("nembus.tenant.slug", state.tenant),
-	)
 	if inst.dbDurationMs != nil {
-		inst.dbDurationMs.Record(ctx, durationMs, attrs)
+		durationAttrs := metric.WithAttributes(
+			attribute.String("nembus.db.role", t.dbRole),
+			attribute.String("nembus.tenant.slug", state.tenant),
+		)
+		inst.dbDurationMs.Record(ctx, durationMs, durationAttrs)
 	}
 	if isErr && inst.dbErrorsTotal != nil {
-		inst.dbErrorsTotal.Add(ctx, 1, attrs)
+		errAttrs := metric.WithAttributes(
+			attribute.String("db.operation.name", state.op),
+			attribute.String("nembus.db.role", t.dbRole),
+			attribute.String("nembus.tenant.slug", state.tenant),
+		)
+		inst.dbErrorsTotal.Add(ctx, 1, errAttrs)
 	}
 }
 

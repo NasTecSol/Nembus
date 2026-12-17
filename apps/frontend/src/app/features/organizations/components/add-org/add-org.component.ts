@@ -3,16 +3,25 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { OrganizationService, Organization, ZatcaSeller } from '../../../../core/services/organization.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { environment } from '../../../../../environments/environment';
 
 export interface OrgFormErrors extends Partial<Record<keyof ZatcaSeller, string>> {
   name?: string;
   code?: string;
   currency_code?: string;
   tax_id?: string;
+}
+
+interface TaxCategoryOption {
+  id: number;
+  name: string;
+  code?: string | null;
+  tax_rate?: number | string | null;
 }
 @Component({
   selector: 'app-add-org',
@@ -57,6 +66,7 @@ submenuCode!: string;
     code: '',
     legal_name: null,
     tax_id: null,
+    default_tax_category_id: null,
     currency_code: '',
     fiscal_year_variant: null,
     is_active: true,
@@ -88,15 +98,19 @@ submenuCode!: string;
     { value: 'Jul-Jun', label: 'July – June' },
     { value: 'Oct-Sep', label: 'October – September' }
   ];
+  taxCategories: TaxCategoryOption[] = [];
+  isLoadingTaxCategories = false;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
+    private http: HttpClient,
     private organizationService: OrganizationService,
     private toasty: ToastyService
   ) {}
 
   ngOnInit(): void {
+    this.fetchActiveTaxCategories();
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
@@ -145,6 +159,21 @@ submenuCode!: string;
 
   selectUiTheme(theme: 'legacy' | 'modern'): void {
     this.form.metadata = { ...this.form.metadata, ui_theme: theme };
+  }
+
+  fetchActiveTaxCategories(): void {
+    this.isLoadingTaxCategories = true;
+    this.http.get<{ data?: TaxCategoryOption[] }>(`${environment.baseUrl}/api/tax-categories/active`).subscribe({
+      next: response => {
+        this.taxCategories = response?.data ?? [];
+        this.isLoadingTaxCategories = false;
+      },
+      error: err => {
+        console.error('Failed to load active tax categories:', err);
+        this.taxCategories = [];
+        this.isLoadingTaxCategories = false;
+      },
+    });
   }
 
   // ── Validation ──

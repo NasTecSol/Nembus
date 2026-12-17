@@ -1,6 +1,8 @@
 package poshttp
 
 import (
+	"strings"
+
 	"github.com/NasTecSol/nembus-core/handler"
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
@@ -39,6 +41,9 @@ func defaultCORSHandler() gin.HandlerFunc {
 		}
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
+		if strings.EqualFold(c.GetHeader("Access-Control-Request-Private-Network"), "true") {
+			c.Writer.Header().Set("Access-Control-Allow-Private-Network", "true")
+		}
 		c.Writer.Header().Set("Access-Control-Expose-Headers", "Content-Length, X-Trace-ID")
 		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 
@@ -87,6 +92,7 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 	}
 
 	r.GET("/health", healthCheck)
+	r.GET("/api/customer-display/state", handler.GetCustomerDisplayState)
 
 	if cfg.Env == "development" || cfg.Env == "dev" {
 		devHandler := handler.NewDevHandler()
@@ -157,6 +163,8 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 
 	// Local onboarding bootstraps a locally signed JWT using the shared M2M key.
 	router.RegisterM2MRoutes(r.Group("/api"), handler.NewM2MHandler())
+	kitchenHandler := handler.NewKitchenHandler()
+	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
 
 	api := r.Group("/api")
 	api.Use(middleware.JWTAuthMiddleware())
@@ -206,11 +214,16 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 		router.RegisterTaxCategoryRoutes(api, taxCategoriesHandler)
 		uomHandler := handler.NewUOMHandler(uomUC)
 		router.RegisterUOMRoutes(api, uomHandler)
+		uomPackagingTemplateUC := usecase.NewUomPackagingTemplateUseCase()
+		uomPackagingTemplateHandler := handler.NewUomPackagingTemplateHandler(uomPackagingTemplateUC)
+		router.RegisterUomPackagingTemplateRoutes(api, uomPackagingTemplateHandler)
 		restaurantHandler := handler.NewRestaurantHandler(restaurantUC)
 		router.RegisterRestaurantRoutes(api, restaurantHandler)
+		router.RegisterKitchenRoutes(api, kitchenHandler)
 		customerHandler := handler.NewCustomerHandler(customerUC)
 		customerHandler.EnableLocalCreationSync()
 		router.RegisterCustomerRoutes(api, customerHandler)
+		api.POST("/customer-display/state", handler.PublishCustomerDisplayState)
 		businessPartnerHandler := handler.NewBusinessPartnerHandler(businessPartnerUC)
 		router.RegisterBusinessPartnerRoutes(api, businessPartnerHandler)
 		bpPriceContractHandler := handler.NewBPPriceContractHandler(bpPriceContractUC)
@@ -240,6 +253,8 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 		router.RegisterInventoryStockRoutes(api, inventoryStockHandler)
 		productVariantHandler := handler.NewProductVariantHandler(productVariantUC)
 		router.RegisterProductVariantRoutes(api, productVariantHandler)
+		productVariantAxesHandler := handler.NewProductVariantAxesHandler(usecase.NewProductVariantAxesUseCase())
+		router.RegisterProductVariantAxesRoutes(api, productVariantAxesHandler)
 
 		promotionHandler := handler.NewPromotionHandler(promotionUC)
 		router.RegisterPromotionRoutes(api, promotionHandler)

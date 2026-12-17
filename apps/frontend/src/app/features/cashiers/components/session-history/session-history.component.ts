@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { environment } from '../../../../../environments/environment';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 interface HistoricalSessionRow {
   id: string;
@@ -46,6 +47,7 @@ interface CashDenominationRow {
   styleUrl: './session-history.component.scss'
 })
 export class SessionHistoryComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   public selectedStore: any = null;
   public historicalSessions: HistoricalSessionRow[] = [];
   public filteredSessions: HistoricalSessionRow[] = [];
@@ -323,7 +325,7 @@ export class SessionHistoryComponent implements OnInit, OnDestroy {
   }
 
   get sessionCurrency(): string {
-    return this.selectedSession?.metadata?.currency || 'SAR';
+    return this.selectedSession?.metadata?.currency || this.currencyService.code;
   }
 
   get denominationRows(): CashDenominationRow[] {

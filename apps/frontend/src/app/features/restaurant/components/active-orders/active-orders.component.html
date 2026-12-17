@@ -14,6 +14,23 @@
           </span>
         </div>
         <p class="text-xs text-gray-500 font-medium">Kitchen Display System &bull; Store #{{ storeId }}</p>
+        @if (!displaySession && stations.length > 0) {
+          <select class="mt-1 rounded border border-gray-300 px-2 py-1 text-xs" [ngModel]="selectedStationId" (ngModelChange)="selectStation($event)" aria-label="Kitchen station">
+            @for (station of stations; track station.id) {
+              <option [value]="station.id">{{ station.name }} ({{ station.output_mode }})</option>
+            }
+          </select>
+          <button type="button" class="ml-2 rounded bg-primary px-2 py-1 text-xs font-semibold text-white" (click)="createStationPairing()">Pair display</button>
+          @if (pairingError) {
+            <p class="mt-2 max-w-2xl rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{{ pairingError }}</p>
+          }
+          @if (pairingUrl) {
+            <div class="mt-2 flex flex-wrap items-start gap-3 rounded-lg border border-slate-200 bg-white p-2">
+              @if (pairingQrDataUrl) { <img [src]="pairingQrDataUrl" alt="Kitchen station pairing QR code" class="h-36 w-36 rounded border bg-white p-1"> }
+              <div class="max-w-xl break-all text-[11px] text-slate-700">Scan on the station device, or open: {{ pairingUrl }}<br><button type="button" class="mt-1 font-bold text-primary" (click)="pairingUrl = null; pairingQrDataUrl = null; pairingError = null">Dismiss</button></div>
+            </div>
+          }
+        }
       </div>
     </div>
 
@@ -48,6 +65,10 @@
         <i class="fas" [ngClass]="isMuted ? 'fa-volume-mute text-rose-500' : 'fa-volume-up text-primary'"></i>
         <span class="hidden sm:inline">{{ isMuted ? 'Muted' : 'Sound ON' }}</span>
       </button>
+
+      @if (!displaySession) {
+        <button type="button" (click)="openKitchenSettings()" class="h-9 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Station setup</button>
+      }
 
       <!-- Manual Refresh -->
       <button
@@ -109,6 +130,8 @@
                   {{ order.id }}
                 </span>
               </div>
+
+              <button type="button" (click)="showOrderQr(order)" class="mb-2 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1 text-[11px] font-bold text-primary">Order tracker QR</button>
 
               <!-- Order Special Instructions / Notes -->
               @if (order.orderNote) {
@@ -231,6 +254,8 @@
                 </span>
               </div>
 
+              <button type="button" (click)="showOrderQr(order)" class="mb-2 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1 text-[11px] font-bold text-primary">Order tracker QR</button>
+
               <!-- Order Special Instructions / Notes -->
               @if (order.orderNote) {
                 <div class="mb-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg flex items-start gap-1.5">
@@ -350,6 +375,8 @@
                   {{ order.id }}
                 </span>
               </div>
+
+              <button type="button" (click)="showOrderQr(order)" class="mb-2 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1 text-[11px] font-bold text-primary">Order tracker QR</button>
 
               <!-- Order Special Instructions / Notes -->
               @if (order.orderNote) {
@@ -485,6 +512,21 @@
     </div>
 
   </main>
+
+  @if (orderQrDataUrl) {
+    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-label="Order tracker QR">
+      <div class="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
+        <h2 class="text-lg font-bold text-slate-900">Order {{ orderQrTitle }}</h2>
+        <p class="mt-1 text-sm text-slate-600">Scan this QR with your phone.</p>
+        @if (orderQrMode === 'receipt') {
+          <p class="mt-2 rounded bg-amber-50 p-2 text-xs font-semibold text-amber-800">Live tracker unavailable; this QR opens a static receipt.</p>
+        }
+        <img [src]="orderQrDataUrl" alt="Order QR code" class="mx-auto mt-4 h-64 w-64 rounded border bg-white p-2">
+        @if (orderQrUrl) { <p class="mt-2 break-all text-[11px] text-slate-500">{{ orderQrUrl }}</p> }
+        <button type="button" (click)="closeQr()" class="mt-4 rounded-lg bg-primary px-5 py-2 text-sm font-bold text-white">Close</button>
+      </div>
+    </div>
+  }
 </div>
 
 <style>

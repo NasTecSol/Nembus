@@ -7,8 +7,7 @@ name: DB Declarative Schema, Lint & Tenant Apply (Junction)
 #      - sqlc generation freshness check.
 #      - Unit & integration test suites.
 #   2. Push / Merge to junction:
-#      - Runs all validation checks.
-#      - Builds the migrate-tenants runner.
+#      - Runs all validation checks and packages the migrate-tenants runner + schema artifact.
 #      - Ships the runner + schema + views/functions directory to EC2 (scp).
 #      - Declaratively applies schema changes (Atlas Community) and views/functions (pgx)
 #        to the Master DB and all active tenant DBs over SSH.
@@ -17,19 +16,40 @@ on:
   pull_request:
     branches:
       - junction
+    paths:
+      - 'packages/core/db/**'
+      - 'packages/core/queries/**'
+      - 'packages/core/repository/**'
+      - 'packages/core/sqlc.yaml'
+      - 'packages/core/go.mod'
+      - 'packages/core/go.sum'
+      - 'apps/cloud-server/cmd/migrate-tenants/**'
+      - 'atlas.hcl'
+      - '.github/workflows/db-validate.yml'
   push:
     branches:
       - junction
+    paths:
+      - 'packages/core/db/**'
+      - 'packages/core/queries/**'
+      - 'packages/core/repository/**'
+      - 'packages/core/sqlc.yaml'
+      - 'packages/core/go.mod'
+      - 'packages/core/go.sum'
+      - 'apps/cloud-server/cmd/migrate-tenants/**'
+      - 'atlas.hcl'
+      - '.github/workflows/db-validate.yml'
   workflow_dispatch:
 
 concurrency:
-  group: db-junction-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   validate:
     name: Schema Validation, sqlc & Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     env:
       # Atlas dev database used for schema calculation/diffing
@@ -69,19 +89,32 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
           cache: true
+          cache-dependency-path: |
+            packages/core/go.sum
+            apps/cloud-server/go.sum
 
       - name: Install Atlas CLI
         uses: ariga/setup-atlas@v0
         with:
           version: v1.3.0
 
+      - name: Cache sqlc binary
+        id: cache-sqlc
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/sqlc
+          key: ${{ runner.os }}-sqlc-v1.31.1
+
       - name: Install sqlc
+        if: steps.cache-sqlc.outputs.cache-hit != 'true'
         run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
       # ---------------------------------------------------------------
@@ -118,8 +151,32 @@ jobs:
 
       - name: Run Core & Server Tests
         run: |
-          cd packages/core && go test -v ./...
-          cd ../../apps/cloud-server && go test -v ./...
+          cd packages/core && go test ./...
+          cd ../../apps/cloud-server && go test ./...
+
+      # ---------------------------------------------------------------
+      # 3. PACKAGE — Build migrate-tenants bundle once for apply-tenants
+      # ---------------------------------------------------------------
+      - name: Build & Package migrate-tenants Bundle
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          cd apps/cloud-server
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${{ github.workspace }}/migrate-tenants-bin" ./cmd/migrate-tenants
+          cd "${{ github.workspace }}"
+          mkdir -p nembus-db-migrate
+          cp migrate-tenants-bin nembus-db-migrate/
+          cp -r packages/core/db/schema nembus-db-migrate/schema
+          cp -r packages/core/db/patches nembus-db-migrate/patches
+          cp -r packages/core/db/views_functions nembus-db-migrate/views_functions
+          tar -czf nembus-db-migrate.tar.gz nembus-db-migrate
+
+      - name: Upload migrate-tenants Bundle Artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nembus-db-migrate
+          path: nembus-db-migrate.tar.gz
+          retention-days: 1
 
   apply-tenants:
     name: Apply Declarative Schema (Master & All Active Tenants)
@@ -127,33 +184,13 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
+      - name: Download migrate-tenants Bundle Artifact
+        uses: actions/download-artifact@v4
         with:
-          go-version: '1.25.x'
-          cache: true
-
-      # ---------------------------------------------------------------
-      # Build & Package Declarative Runner + Schema
-      # ---------------------------------------------------------------
-      - name: Build migrate-tenants Runner
-        run: |
-          cd apps/cloud-server
-          go build -o "${{ github.workspace }}/migrate-tenants-bin" ./cmd/migrate-tenants
-
-      - name: Package Runner + Schema + Views
-        run: |
-          mkdir -p nembus-db-migrate
-          cp migrate-tenants-bin nembus-db-migrate/
-          cp -r packages/core/db/schema nembus-db-migrate/schema
-          cp -r packages/core/db/patches nembus-db-migrate/patches
-          cp -r packages/core/db/views_functions nembus-db-migrate/views_functions
-          tar -czf nembus-db-migrate.tar.gz nembus-db-migrate
+          name: nembus-db-migrate
 
       - name: Copy Runner + Schema to EC2 Host
         uses: appleboy/scp-action@v0.1.7
@@ -194,4 +231,3 @@ jobs:
 
             # Run in declarative mode across Master DB and all active tenants (no Pro license required)
             ./migrate-tenants-bin -declarative -schema "$PWD/schema" -views "$PWD/views_functions/90_views_functions.sql"
-

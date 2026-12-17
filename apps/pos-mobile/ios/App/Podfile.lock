@@ -103,11 +103,11 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/network"
 
 SPEC CHECKSUMS:
-  Capacitor: eb9700641dff1635973cb19f7ec832fde6f40026
-  CapacitorApp: 22c94146dfaae1159ab7059cbd51e76d9f2d45ec
+  Capacitor: af4262de4106215f1d4c27c544be1ebf2a5c7a33
+  CapacitorApp: a19ccb4f5f32d2534be5c6f524d5a9b614a1e8a7
   CapacitorCordova: 48049ee2e9e4c5ddc0f68d59ea1b47f9aeff9c0e
-  CapacitorMlkitBarcodeScanning: 178fb57424ec688b6a2fceee506ecc1ea00d1c8d
-  CapacitorNetwork: 6b7b0ef7fd0b1c293970720892dbfc98e64c3582
+  CapacitorMlkitBarcodeScanning: 7652be9c7922f39203a361de735d340ae37e134e
+  CapacitorNetwork: 093efa3664b692a971bdd01be70523291cd6a87f
   GoogleDataTransport: 6c09b596d841063d76d4288cc2d2f42cc36e1e2a
   GoogleMLKit: 90ba06e028795a50261f29500d238d6061538711
   GoogleToolboxForMac: 8bef7c7c5cf7291c687cf5354f39f9db6399ad34
@@ -121,6 +121,6 @@ SPEC CHECKSUMS:
   nanopb: 438bc412db1928dac798aa6fd75726007be04262
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
 
-PODFILE CHECKSUM: db363a9394b55c8b0e225266f6e7f5b6019b6fe8
+PODFILE CHECKSUM: 70dfd07ebcb98e0919e40d13249174ac61441509
 
 COCOAPODS: 1.16.2

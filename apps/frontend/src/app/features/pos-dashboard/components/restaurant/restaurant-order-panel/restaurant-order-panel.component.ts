@@ -26,6 +26,9 @@ import { DiscountsComponent } from '../../discounts/discounts.component';
 import { NavPermissionService } from '../../../../../core/services/nav-permission.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { KitchenDisplayService } from '../../../../../core/services/kitchen-display.service';
+import { KitchenApiService } from '../../../../../core/services/kitchen-api.service';
+import { CustomerDisplayService } from '../../../../../core/services/customer-display.service';
+import { OrderQrService } from '../../../../../core/services/order-qr.service';
 
 @Component({
   selector: 'app-restaurant-order-panel',
@@ -79,7 +82,10 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     private toastr: ToastrService,
     private cdr: ChangeDetectorRef,
     public translate: TranslateService,
-    private kitchenDisplayService: KitchenDisplayService
+    private kitchenDisplayService: KitchenDisplayService,
+    private kitchenApi: KitchenApiService,
+    private customerDisplayService: CustomerDisplayService,
+    private orderQrService: OrderQrService
   ) {}
 
   ngOnInit(): void {
@@ -392,16 +398,21 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         // The order already exists on the server: push the latest items/totals.
         this.restaurantApi.updateOrder(existingOrderId, payload).subscribe({
           next: (res: any) => {
-            const serverOrder = this.extractOrderResponse(res);
-            const serverOrderNumber = serverOrder?.order_number
-              || this.orderState?.orderNumber
-              || payload.order_number
-              || null;
-
-            this.store.dispatch(new SetRestaurantOrderId(existingOrderId, serverOrderNumber));
-            this.store.dispatch(new SetRestaurantOrderStatus('pending'));
-            this.afterSent(existingOrderId, sentSignature);
-            resolve();
+            this.kitchenApi.submitOrder(String(existingOrderId), crypto.randomUUID()).subscribe({
+              next: () => {
+                const serverOrder = this.extractOrderResponse(res);
+                const serverOrderNumber = serverOrder?.order_number
+                  || this.orderState?.orderNumber
+                  || payload.order_number
+                  || null;
+                this.store.dispatch(new SetRestaurantOrderId(existingOrderId, serverOrderNumber));
+                this.store.dispatch(new SetRestaurantOrderStatus('pending'));
+                this.afterSent(existingOrderId, sentSignature);
+                this.notifyCustomerDisplay(existingOrderId, serverOrderNumber);
+                resolve();
+              },
+              error: reject
+            });
           },
           error: (err: any) => reject(err)
         });
@@ -418,16 +429,18 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.store.dispatch(new SetRestaurantOrderId(toApiPathId(newId), serverOrder?.order_number || null));
-          this.store.dispatch(new SetRestaurantOrderStatus('pending'));
-          this.kitchenDisplayService.broadcastNewOrder({
-            ...payload,
-            ...serverOrder,
-            id: newId,
-            table_name: this.orderState?.tableName
+          const serverOrderNumber = serverOrder?.order_number || null;
+          this.kitchenApi.submitOrder(String(newId), crypto.randomUUID()).subscribe({
+            next: () => {
+              this.store.dispatch(new SetRestaurantOrderId(toApiPathId(newId), serverOrderNumber));
+              this.store.dispatch(new SetRestaurantOrderStatus('pending'));
+              this.kitchenDisplayService.broadcastNewOrder({ ...payload, ...serverOrder, id: newId, table_name: this.orderState?.tableName });
+              this.afterSent(newId, sentSignature);
+              this.notifyCustomerDisplay(newId, serverOrderNumber);
+              resolve();
+            },
+            error: reject
           });
-          this.afterSent(newId, sentSignature);
-          resolve();
         },
         error: (err: any) => reject(err)
       });
@@ -547,6 +560,53 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     this.lastSentSignature = sentSignature;
     this.kitchenDisplayService.broadcastOrderStatusChanged(orderId, 'pending');
     this.kitchenDisplayService.broadcastRefresh();
+  }
+
+  /**
+   * Generates the live App Clip order-tracking QR, broadcasts full order details + QR
+   * to the Customer Facing Display, and fires a non-blocking Kitchen Order Ticket (KOT).
+   */
+  private notifyCustomerDisplay(
+    orderId: ApiEntityId,
+    orderNumber: string | null
+  ): void {
+    const baseOrder = this.store.selectSnapshot(RestaurantOrderState.selectOrder) || this.orderState;
+    if (!baseOrder || !baseOrder.items.length) return;
+
+    const orderSnapshot: RestaurantOrderStateModel = {
+      ...baseOrder,
+      orderId: toApiPathId(orderId),
+      orderNumber: orderNumber || baseOrder.orderNumber,
+      status: 'pending'
+    };
+
+    const storeData = this.storeService.getStoreData() as any;
+    const storeId = Number(storeData?.id || localStorage.getItem('store_id') || 0) || 0;
+    const storeName = storeData?.name || localStorage.getItem('store_name') || '';
+    const currency = localStorage.getItem('currency_code') || 'SAR';
+    const cartSnapshot = CustomerDisplayService.mapRestaurantOrderToCart(orderSnapshot);
+
+    // 1. Broadcast to Customer Facing Display immediately (and enrich with App Clip QR once minted)
+    this.customerDisplayService.broadcastOrderSentToKitchen(orderSnapshot, null, 'order_tracker', null);
+    void this.orderQrService
+      .generateOrderTrackingQr(cartSnapshot, {
+        currency,
+        storeName,
+        storeId,
+        orderNumber: orderSnapshot.orderNumber || undefined
+      })
+      .then((qrResult) => {
+        this.customerDisplayService.broadcastOrderSentToKitchen(
+          orderSnapshot,
+          qrResult.dataUrl,
+          qrResult.mode,
+          qrResult.url ?? null
+        );
+      })
+      .catch((err) => {
+        console.warn('⚠️ Failed to generate App Clip QR for kitchen order:', err);
+      });
+
   }
 
   formatAmount(amount: number | string | null | undefined): string {

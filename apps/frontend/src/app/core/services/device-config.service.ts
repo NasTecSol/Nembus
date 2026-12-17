@@ -2,6 +2,7 @@ import { Inject, Injectable, InjectionToken, Optional } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { StoreService } from './store.service';
+import { CurrencyService } from './currency.service';
 
 export interface MobileEngineRuntimeDetector {
   isNativeRuntime(): boolean;
@@ -27,6 +28,7 @@ const DEVICE_KEYS = [
   'biometric_settings',
   'zatca_settings',
   'app_language',
+  'currency_code',
   'pos_m2m_token',
   'pos_m2m_tenant_id',
   'local_device_id',
@@ -49,6 +51,7 @@ export interface DeviceConfig {
   biometric_settings?: string; // JSON e.g. '{"enabled":true}'
   zatca_settings?: string;   // JSON string containing this device's ZATCA credentials and status
   app_language?: string;
+  currency_code?: string;
   pos_m2m_token?: string;
   pos_m2m_tenant_id?: string;
   local_device_id?: string;
@@ -89,7 +92,8 @@ export class DeviceConfigService {
   constructor(
     private storeService: StoreService,
     @Optional() private http?: HttpClient,
-    @Optional() @Inject(MOBILE_ENGINE_RUNTIME) private mobileEngine?: MobileEngineRuntimeDetector
+    @Optional() @Inject(MOBILE_ENGINE_RUNTIME) private mobileEngine?: MobileEngineRuntimeDetector,
+    @Optional() private currencyService?: CurrencyService
   ) {}
 
   /**
@@ -126,6 +130,7 @@ export class DeviceConfigService {
           localStorage.setItem(key, value);
         }
       }
+      this.currencyService?.refreshFromStorage();
 
       // Explicitly prune any binding keys that are absent or empty in the loaded JSON
       // so stale WebView2 localStorage bindings cannot resurrect on reboot.

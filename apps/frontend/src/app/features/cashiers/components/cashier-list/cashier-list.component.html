@@ -214,7 +214,7 @@
               </div>
               <div>
                 <span class="text-gray-400 block text-xs">Drawer Limit</span>
-                <span class="text-gray-800 font-semibold">SAR {{ selectedCashierForDetails.drawer_limit }}</span>
+                <span class="text-gray-800 font-semibold">{{ currencyService.currency() }} {{ selectedCashierForDetails.drawer_limit }}</span>
               </div>
               <div>
                 <span class="text-gray-400 block text-xs">Discount Limit</span>
@@ -276,15 +276,15 @@
                 </div>
                 <div>
                   <span class="text-gray-400 block text-xs" translate>CASHIERS.OPENING_BALANCE</span>
-                  <span class="text-gray-700 font-semibold">SAR {{ cashierActiveSession.opening_balance }}</span>
+                  <span class="text-gray-700 font-semibold">{{ currencyService.currency() }} {{ cashierActiveSession.opening_balance }}</span>
                 </div>
                 <div>
                   <span class="text-gray-400 block text-xs" translate>CASHIERS.EXPECTED_DRAWER_BALANCE</span>
-                  <span class="text-gray-700 font-bold">SAR {{ cashierActiveSession.expectedBalance }}</span>
+                  <span class="text-gray-700 font-bold">{{ currencyService.currency() }} {{ cashierActiveSession.expectedBalance }}</span>
                 </div>
                 <div>
                   <span class="text-gray-400 block text-xs" translate>CASHIERS.SALES_REVENUE</span>
-                  <span class="text-green-600 font-bold">SAR {{ cashierActiveSession.salesRevenue }}</span>
+                  <span class="text-green-600 font-bold">{{ currencyService.currency() }} {{ cashierActiveSession.salesRevenue }}</span>
                 </div>
                 <div>
                   <span class="text-gray-400 block text-xs" translate>CASHIERS.TRANSACTIONS_COUNT</span>
@@ -333,7 +333,7 @@
                   </div>
                   <div class="flex justify-between">
                     <span translate>CASHIERS.SALES</span>
-                    <span class="text-green-600 font-bold">SAR {{ ses.totalSales.toFixed(2) }}</span>
+                    <span class="text-green-600 font-bold">{{ currencyService.currency() }} {{ ses.totalSales.toFixed(2) }}</span>
                   </div>
                   <div class="flex justify-between">
                     <span translate>CASHIERS.CLOSING_BAL</span>

@@ -1,0 +1,247 @@
+/* Shared input design system used across all Add Product tabs.
+   Scoped with ::ng-deep so child step components inherit the baseline. */
+:host ::ng-deep .input,
+:host ::ng-deep .general-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+:host ::ng-deep .input::placeholder,
+:host ::ng-deep .general-input::placeholder {
+  color: #64748b;
+}
+:host ::ng-deep add-item-detail .general-input,
+:host ::ng-deep add-tax-info .input,
+:host ::ng-deep add-inventory-detail .input,
+:host ::ng-deep add-dimension .input,
+:host ::ng-deep app-packaging input.general-input {
+  font-size: 0.9375rem;
+}
+:host ::ng-deep add-item-detail .general-input::placeholder,
+:host ::ng-deep add-tax-info .input::placeholder,
+:host ::ng-deep add-inventory-detail .input::placeholder,
+:host ::ng-deep add-dimension .input::placeholder,
+:host ::ng-deep app-packaging input.general-input::placeholder {
+  color: #64748b;
+}
+:host ::ng-deep .input:focus,
+:host ::ng-deep .general-input:focus,
+:host ::ng-deep .input:focus-within,
+:host ::ng-deep .general-input:focus-within {
+  border-color: #009689;
+  box-shadow: 0 0 0 2px rgba(0, 150, 137, 0.09);
+}
+:host ::ng-deep .input:disabled,
+:host ::ng-deep .general-input:disabled {
+  cursor: not-allowed;
+  background-color: #f8fafc;
+  color: #64748b;
+  opacity: 0.8;
+}
+:host ::ng-deep .input.ng-invalid.ng-touched,
+:host ::ng-deep .general-input.ng-invalid.ng-touched,
+:host ::ng-deep .input.input-error,
+:host ::ng-deep .general-input.input-error {
+  border-color: #e11d48;
+}
+:host ::ng-deep .input.ng-invalid.ng-touched:focus,
+:host ::ng-deep .general-input.ng-invalid.ng-touched:focus,
+:host ::ng-deep .input.input-error:focus,
+:host ::ng-deep .general-input.input-error:focus {
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.1);
+}
+:host ::ng-deep .input[type="date"],
+:host ::ng-deep .general-input[type="date"] {
+  height: 2.5rem;
+}
+:host ::ng-deep .input-error {
+  border-color: #fb7185;
+}
+:host ::ng-deep .input-error::placeholder {
+  color: #f43f5e;
+}
+:host ::ng-deep .input-help {
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+  color: #be123c;
+}
+
+/* Currency-prefixed input wrapper (matches item-detail pattern). */
+:host ::ng-deep .input-currency-wrap {
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+}
+:host ::ng-deep .input-currency-wrap:focus-within {
+  border-color: #009689;
+  box-shadow: 0 0 0 2px rgba(0, 150, 137, 0.09);
+}
+:host ::ng-deep .input-currency-wrap .currency-prefix {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  border-right: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding-inline: 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+}
+:host ::ng-deep .input-currency-wrap input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0 0.75rem;
+  font-size: 0.9375rem;
+  color: #0f172a;
+  outline: none;
+}
+:host ::ng-deep add-price input.input.price-input {
+  padding-left: 2.5rem;
+}
+:host ::ng-deep input[type="number"]::-webkit-inner-spin-button,
+:host ::ng-deep input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+:host ::ng-deep input[type="number"] {
+  appearance: textfield;
+}
+
+/* Recipe's primary fields use native controls rather than the shared class. */
+:host ::ng-deep app-recipe-detail label > input:not([type="checkbox"]),
+:host ::ng-deep app-recipe-detail label > select,
+:host ::ng-deep app-recipe-detail label > textarea {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+:host ::ng-deep app-recipe-detail label > input:not([type="checkbox"]):focus,
+:host ::ng-deep app-recipe-detail label > select:focus,
+:host ::ng-deep app-recipe-detail label > textarea:focus {
+  border-color: #009689;
+  box-shadow: 0 0 0 2px rgba(0, 150, 137, 0.09);
+}
+:host ::ng-deep app-recipe-detail label > input::placeholder,
+:host ::ng-deep app-recipe-detail label > textarea::placeholder {
+  color: #94a3b8;
+}
+
+:host {
+  display: block;
+}
+
+:host ::ng-deep .wizard-edit-action {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+:host ::ng-deep .wizard-edit-action-secondary {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+}
+
+:host ::ng-deep .wizard-edit-action-secondary:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+:host ::ng-deep .wizard-edit-action-primary {
+  border: 1px solid #009689;
+  background: #009689;
+  color: #fff;
+}
+
+:host ::ng-deep .wizard-edit-action-primary:hover:not(:disabled) {
+  border-color: #007f74;
+  background: #007f74;
+}
+
+:host ::ng-deep .wizard-edit-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* The selected step reaches the sidebar divider, but never crosses it. */
+:host .product-step-active {
+  /* The nav itself is inset; extend through both its end gutter and the
+     sidebar padding so the tint finishes flush against the divider. */
+  margin-right: -2rem;
+  padding-right: 2.5rem;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+@media (min-width: 1024px) {
+  :host ::ng-deep add-price .pricing-row-grid.with-variants {
+    grid-template-columns: minmax(130px, 0.75fr) minmax(220px, 1.25fr) minmax(150px, 0.85fr) minmax(170px, 1fr) minmax(210px, 1.2fr) minmax(180px, 1fr);
+  }
+
+  :host ::ng-deep add-price .pricing-row-grid.without-variants {
+    grid-template-columns: minmax(150px, 0.8fr) minmax(240px, 1.35fr) minmax(160px, 0.9fr) minmax(180px, 1fr) minmax(220px, 1.2fr);
+  }
+
+  :host .product-step-active {
+    box-shadow: inset 3px 0 0 #009689;
+  }
+}
+
+/* Keep the wizard layout local; controls inside its child steps inherit the
+   application's shared .input design system. */
+:host ::ng-deep add-tax-info form,
+:host ::ng-deep app-packaging form,
+:host ::ng-deep add-inventory-detail form,
+:host ::ng-deep app-recipe-detail > div,
+:host ::ng-deep add-price > div {
+  min-width: 0;
+}
+
+:host ::ng-deep app-packaging h3,
+:host ::ng-deep add-inventory-detail h3,
+:host ::ng-deep add-price h3 {
+  color: #0f172a;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r {
+  background: #fff;
+  border-color: #e2e8f0;
+  box-shadow: none;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-white,
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-slate-300 {
+  color: #0f172a;
+}
+
+:host ::ng-deep app-recipe-detail .bg-gradient-to-r .text-slate-400 {
+  color: #64748b;
+}

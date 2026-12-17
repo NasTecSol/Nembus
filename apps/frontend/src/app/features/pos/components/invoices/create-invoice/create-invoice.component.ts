@@ -10,6 +10,7 @@ import { AuthService } from '../../../../../core/services/auth.service';
 import { InvoiceService, CreateInvoicePayload, InvoiceLinePayload } from '../../../../../core/services/invoice.service';
 import { ToastyService } from '../../../../../core/services/toasty.service';
 import { AppCapabilitiesService } from '../../../../../core/config/app-capabilities';
+import { CurrencyService } from '../../../../../core/services/currency.service';
 
 export interface InvoiceLineItem {
   id: string;
@@ -34,6 +35,7 @@ export interface InvoiceLineItem {
   styleUrl: './create-invoice.component.scss'
 })
 export class CreateInvoiceComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private readonly capabilities = inject(AppCapabilitiesService);
   submenuId = 141;
   submenuName = 'Create Invoice';

@@ -213,7 +213,7 @@ export class MobileAnalyticsService implements OnDestroy {
       context?.errorType ||
       errObj?.name ||
       (typeof error === 'object' && error !== null ? 'ErrorObject' : 'UnknownError');
-    const errorMessage = errObj?.message || (typeof error === 'string' ? error : String(error ?? 'Unknown error'));
+    const errorMessage = this.formatErrorMessage(error, errObj);
     const stack = errObj?.stack ? errObj.stack.slice(0, 2000) : undefined;
 
     this.track({
@@ -225,6 +225,38 @@ export class MobileAnalyticsService implements OnDestroy {
       error_message: errorMessage.slice(0, 1000),
       stack,
     });
+  }
+
+  private formatErrorMessage(error: unknown, errObj: Error | null): string {
+    if (errObj?.message) {
+      return errObj.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (error && typeof error === 'object') {
+      const rec = error as Record<string, any>;
+      const nested = rec['error'];
+      const msg =
+        (typeof rec['message'] === 'string' && rec['message']) ||
+        (typeof nested?.message === 'string' && nested.message) ||
+        (typeof nested === 'string' && nested) ||
+        (typeof rec['statusText'] === 'string' && rec['status']
+          ? `HTTP ${rec['status']} ${rec['statusText']}`
+          : '');
+      if (msg) {
+        return msg;
+      }
+      try {
+        const serialized = JSON.stringify(error);
+        if (serialized && serialized !== '{}') {
+          return serialized;
+        }
+      } catch {
+        // Fall through to String() if circular
+      }
+    }
+    return String(error ?? 'Unknown error');
   }
 
   async flush(): Promise<void> {

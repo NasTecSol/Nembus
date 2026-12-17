@@ -23,8 +23,8 @@ ALTER TABLE public.purchase_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,
 ALTER TABLE public.goods_receipt_note_items ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.cart_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
-ALTER TABLE public.rfq_items ALTER COLUMN target_price TYPE NUMERIC(19,6);
-ALTER TABLE public.rfq_response_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
+ALTER TABLE IF EXISTS public.rfq_items ALTER COLUMN target_price TYPE NUMERIC(19,6);
+ALTER TABLE IF EXISTS public.rfq_response_items ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.draft_cart_template_items ALTER COLUMN last_known_price TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines_v2 ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_order_lines_v2 ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
@@ -39,12 +39,42 @@ ALTER TABLE public.waste_logs ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
 ALTER TABLE public.invoice_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.quote_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
 ALTER TABLE public.sales_return_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
-ALTER TABLE staging.sap_price_list_items ALTER COLUMN price TYPE NUMERIC(19,6);
-ALTER TABLE staging.sap_purchase_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
-ALTER TABLE staging.sap_goods_receipt_items ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
-ALTER TABLE staging.sap_sales_return_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF to_regclass('staging.sap_price_list_items') IS NOT NULL THEN
+        ALTER TABLE staging.sap_price_list_items ALTER COLUMN price TYPE NUMERIC(19,6);
+    END IF;
+    IF to_regclass('staging.sap_purchase_order_lines') IS NOT NULL THEN
+        ALTER TABLE staging.sap_purchase_order_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
+    END IF;
+    IF to_regclass('staging.sap_goods_receipt_items') IS NOT NULL THEN
+        ALTER TABLE staging.sap_goods_receipt_items ALTER COLUMN unit_cost TYPE NUMERIC(19,6);
+    END IF;
+    IF to_regclass('staging.sap_sales_return_lines') IS NOT NULL THEN
+        ALTER TABLE staging.sap_sales_return_lines ALTER COLUMN unit_price TYPE NUMERIC(19,6);
+    END IF;
+END $$;
+-- +goose StatementEnd
 
 -- 3. Recreate dependent views from canonical 90_views_functions.sql definitions
+
+-- Older tenant baselines called the purchase order supplier column partners_id.
+-- Normalize it before recreating views written against the current schema.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'purchase_orders' AND column_name = 'partners_id'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'purchase_orders' AND column_name = 'partner_id'
+    ) THEN
+        ALTER TABLE public.purchase_orders RENAME COLUMN partners_id TO partner_id;
+    END IF;
+END $$;
+-- +goose StatementEnd
 
 -- View: vw_pos_product_catalog
 CREATE OR REPLACE VIEW vw_pos_product_catalog AS

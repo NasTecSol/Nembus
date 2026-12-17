@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, NgZone } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { forkJoin, of } from "rxjs";
 import { catchError } from "rxjs/operators";
@@ -13,6 +14,8 @@ import {
   ApiEntityId,
 } from "../../../../core/services/restaurant-api.service";
 import { toApiPathId } from "../../../../core/utils/api-ids";
+import { KitchenApiService, KitchenTask, KitchenStation } from "../../../../core/services/kitchen-api.service";
+import { OrderQrService, OrderQrResult } from "../../../../core/services/order-qr.service";
 
 export interface RestaurantOrderItemUI {
   name: string;
@@ -33,6 +36,9 @@ export interface RestaurantOrderUI {
   waiter: string;
   status: "PENDING" | "PREPARING" | "READY" | "SERVED";
   createdAt?: string;
+  orderNumber?: string;
+  kitchenTaskId?: string;
+  kitchenTaskVersion?: number;
 }
 
 @Component({
@@ -51,6 +57,15 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   public isMuted: boolean = false;
   public isFullscreen: boolean = false;
   public isLoading: boolean = false;
+  public stations: KitchenStation[] = [];
+  public selectedStationId: string = '';
+  public pairingUrl: string | null = null;
+  public pairingQrDataUrl: string | null = null;
+  public pairingError: string | null = null;
+  public orderQrDataUrl: string | null = null;
+  public orderQrUrl: string | null = null;
+  public orderQrTitle = '';
+  public orderQrMode: 'order_tracker' | 'receipt' | null = null;
 
   private channel: BroadcastChannel | null = null;
   private pollIntervalId: any = null;
@@ -61,6 +76,8 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   // Persistent cache of order items & order-level notes
   private orderItemsCache = new Map<string, RestaurantOrderItem[]>();
   private orderNotesCache = new Map<string, string>();
+  private stationId: string | null = null;
+  public displaySession = false;
 
   private orderCacheKey(id: ApiEntityId | undefined | null): string | null {
     const path = toApiPathId(id);
@@ -69,16 +86,29 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
   constructor(
     private restaurantApi: RestaurantApiService,
+    private kitchenApi: KitchenApiService,
+    private orderQr: OrderQrService,
+    private router: Router,
     private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
     // 1. Resolve store id from query params or localStorage
     const urlParams = new URLSearchParams(window.location.search);
+    const lanBaseUrl = urlParams.get('lan_base_url')?.trim().replace(/\/$/, '');
+    if (lanBaseUrl && /^https?:\/\//i.test(lanBaseUrl)) {
+      localStorage.setItem('kitchen_hub_url', lanBaseUrl);
+    }
+    this.stationId = sessionStorage.getItem('kitchen_display_station_id') || urlParams.get('station_id');
+    this.displaySession = !!sessionStorage.getItem('kitchen_display_token');
+    if (this.displaySession) this.stationId = sessionStorage.getItem('kitchen_display_station_id');
     const paramStoreId = urlParams.get("store_id");
     const storedStoreId = localStorage.getItem("store_id");
 
-    if (paramStoreId) {
+    const pairedStoreId = sessionStorage.getItem('kitchen_display_store_id');
+    if (pairedStoreId) {
+      this.storeId = parseInt(pairedStoreId, 10);
+    } else if (paramStoreId) {
       this.storeId = parseInt(paramStoreId, 10);
     } else if (storedStoreId) {
       this.storeId = parseInt(storedStoreId, 10);
@@ -89,6 +119,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       console.error('❌ Kitchen Display requires a real store ID (use ?store_id=... or sign in first).');
       return;
     }
+    this.selectedStationId = this.stationId || '';
 
     try {
       const storeDataStr = localStorage.getItem("store_data");
@@ -100,8 +131,18 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       console.warn("Could not parse store_data from localStorage", e);
     }
 
-    // 2. Initial load
-    this.loadOrders(true);
+    // 2. Display sessions are already station-scoped. POS tracker loads the
+    // store's stations so a cashier can track printer-only stations as well.
+    if (this.displaySession) this.loadOrders(true);
+    else this.kitchenApi.listStations(this.storeId).subscribe({
+      next: response => {
+        this.stations = response?.data || [];
+        if (!this.selectedStationId) this.selectedStationId = this.stations[0]?.id || '';
+        this.stationId = this.selectedStationId || null;
+        this.loadOrders(true);
+      },
+      error: () => this.loadOrders(true)
+    });
 
     // 3. Setup BroadcastChannel listener for real-time events from POS
     this.channel = new BroadcastChannel("npos_kitchen_display");
@@ -158,6 +199,42 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   }
 
   loadOrders(isInitial: boolean = false): void {
+    if (this.stationId || this.displaySession) {
+      const stationId = this.stationId;
+      if (!this.displaySession && !stationId) return;
+      this.isLoading = true;
+      this.kitchenApi.listTasks(this.storeId, stationId, this.displaySession).subscribe({
+        next: (response: any) => {
+          const tasks: KitchenTask[] = response?.data || [];
+          this.orders = tasks.map(task => {
+            const snapshot: any = task.item_snapshot || {};
+            const rawStatus = task.status.toLowerCase();
+            const status = rawStatus === 'preparing' ? 'PREPARING' : rawStatus === 'ready' ? 'READY' : rawStatus === 'served' ? 'SERVED' : 'PENDING';
+            const modifiers = [...(snapshot.modifiers || []), ...(snapshot.combo_components || [])]
+              .map((x: any) => x?.name || x?.modifier_name || x?.component_name || '').filter(Boolean);
+            const created = task.queued_at;
+            return {
+              id: `${snapshot.order_number || task.order_id}-${task.id.slice(0, 8)}`,
+              rawId: task.order_id,
+              orderNumber: snapshot.order_number || task.order_id,
+              kitchenTaskId: task.id,
+              kitchenTaskVersion: task.version,
+              table: task.table_name || snapshot.order_number || 'Order',
+              isTakeaway: !task.table_name,
+              items: `${task.quantity}x ${snapshot.name || 'Item'}`,
+              parsedItems: [{ name: snapshot.name || 'Item', quantity: task.quantity, modifiers, notes: snapshot.notes || '' }],
+              orderNote: snapshot.order_note || '', elapsedTime: Math.max(1, Math.round((Date.now() - new Date(created).getTime()) / 60000)),
+              waiter: snapshot.order_number || 'POS', status: status as RestaurantOrderUI['status'], createdAt: created
+            };
+          });
+          this.isLoading = false;
+          if (tasks.length && !isInitial && tasks.some(t => !this.knownOrderIds.has(t.id))) this.playChime();
+          tasks.forEach(t => this.knownOrderIds.add(t.id));
+        },
+        error: err => { this.isLoading = false; console.warn('Could not load station tasks', err); }
+      });
+      return;
+    }
     if (!this.storeId) {
       this.isLoading = false;
       return;
@@ -244,6 +321,102 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
     });
   }
 
+  selectStation(stationId: string): void {
+    this.selectedStationId = stationId;
+    this.stationId = stationId || null;
+    this.loadOrders(true);
+  }
+
+  createStationPairing(): void {
+    if (!this.selectedStationId) return;
+    const displayParams = new URLSearchParams(window.location.search);
+    this.pairingError = null;
+    this.pairingUrl = null;
+    this.pairingQrDataUrl = null;
+    this.kitchenApi.createPairCode(this.selectedStationId).subscribe({
+      next: async response => {
+        const code = response?.data?.code;
+        if (!code) return;
+        // A saved hub is an explicit cashier-LAN address and must take
+        // precedence over Wails auto-detection. A localhost QR only points
+        // back to the phone when scanned on another device.
+        let base = displayParams.get('lan_base_url')?.trim().replace(/\/$/, '') ||
+          localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || '';
+        const bridge = (window as any)?.go?.main?.App;
+        if (!base && bridge?.GetDisplayLANBaseURL) {
+          try { base = await bridge.GetDisplayLANBaseURL(); } catch { /* use current origin */ }
+        }
+        if (!base && !bridge?.GetDisplayLANBaseURL) base = window.location.origin;
+
+        try {
+          const parsed = new URL(base);
+          const host = parsed.hostname.toLowerCase();
+          if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host)) {
+            this.pairingError = 'The pairing address is localhost, which the phone cannot use to reach the cashier PC. Enter the cashier PC’s LAN address (for example http://192.168.18.144:8080) under Store LAN kitchen hub, save it, then generate a new QR.';
+            return;
+          }
+        } catch {
+          this.pairingError = 'Could not determine a valid cashier LAN address. Enter it under Store LAN kitchen hub, save it, then generate a new QR.';
+          return;
+        }
+
+        this.pairingUrl = `${String(base).replace(/\/$/, '')}/index.html?route=kitchen-display&pair_code=${encodeURIComponent(code)}`;
+        this.pairingQrDataUrl = await this.orderQr.renderQrDataUrl(this.pairingUrl, 360);
+        if (!this.pairingQrDataUrl) this.pairingError = 'Could not create the pairing QR. Please generate a new code and try again.';
+      },
+      error: error => {
+        this.pairingError = error?.error?.message || 'Could not create a station pairing code. Check the connection and try again.';
+        console.warn('Could not create station pairing code', error);
+      }
+    });
+  }
+
+  async showOrderQr(order: RestaurantOrderUI): Promise<void> {
+    const items = order.parsedItems.map((item, index) => ({
+      id: index,
+      name: item.name,
+      price: 0,
+      quantity: Number(item.quantity) || 1
+    }));
+    const cart: any = {
+      items,
+      subTotal: 0,
+      taxAmount: 0,
+      totalAmount: 0,
+      totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
+      orderId: String(order.rawId)
+    };
+    const extra = {
+      storeId: this.storeId,
+      storeName: this.storeName,
+      orderNumber: order.orderNumber || order.id,
+      currency: localStorage.getItem('currency_code') || 'PKR'
+    };
+    const result: OrderQrResult = await this.orderQr.generateOrderTrackingQr(cart, extra);
+    this.orderQrDataUrl = result.dataUrl;
+    this.orderQrMode = result.mode;
+    this.orderQrUrl = result.url || null;
+    this.orderQrTitle = extra.orderNumber;
+  }
+
+  closeQr(): void {
+    this.orderQrDataUrl = null;
+    this.orderQrUrl = null;
+    this.orderQrMode = null;
+  }
+
+  openKitchenSettings(): void {
+    const currentPath = this.router.url.split('?')[0];
+    const target = currentPath.startsWith('/dashboard/')
+      ? '/dashboard/kitchen-settings'
+      : currentPath.startsWith('/backoffice/')
+        ? '/backoffice/restaurant/kitchen-settings'
+        : '/restaurant/kitchen-settings';
+    void this.router.navigateByUrl(target).then(navigated => {
+      if (!navigated) console.error(`Angular router did not activate ${target}`);
+    });
+  }
+
   private mapToUIOrder(order: RestaurantOrder, tables: RestaurantTable[], menuItems: MenuItem[]): RestaurantOrderUI {
     let tableName = "Takeaway";
     let isTakeaway = true;
@@ -322,6 +495,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
     return {
       id: order.order_number || `ORD-${order.id}`,
       rawId: order.id ?? 0,
+      orderNumber: order.order_number || String(order.id ?? ''),
       table: tableName,
       isTakeaway,
       items: itemsDesc,
@@ -455,6 +629,16 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
       apiStatus = "served";
     }
 
+    if (order.kitchenTaskId && order.kitchenTaskVersion) {
+      const target: any = { PENDING: 'preparing', PREPARING: 'ready', READY: 'served' };
+      const taskStatus = target[order.status];
+      if (!taskStatus) return;
+      this.kitchenApi.updateTaskStatus(order.kitchenTaskId, taskStatus, order.kitchenTaskVersion, this.displaySession).subscribe({
+        next: () => this.loadOrders(false),
+        error: err => { console.warn('Kitchen task changed on another device; refreshing server state', err); this.loadOrders(false); }
+      });
+      return;
+    }
     if (!order.rawId || !apiStatus) {
       return;
     }
@@ -471,6 +655,12 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   }
 
   cancelOrder(order: RestaurantOrderUI): void {
+    if (order.kitchenTaskId && order.kitchenTaskVersion) {
+      this.kitchenApi.updateTaskStatus(order.kitchenTaskId, 'cancelled', order.kitchenTaskVersion, this.displaySession).subscribe({
+        next: () => this.loadOrders(false), error: () => this.loadOrders(false)
+      });
+      return;
+    }
     if (!order.rawId) {
       return;
     }

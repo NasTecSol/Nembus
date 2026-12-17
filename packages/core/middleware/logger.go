@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -58,13 +60,15 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		}
 
 		c.Request = c.Request.WithContext(ctx)
+		captureWriter := &errorBodyCaptureWriter{ResponseWriter: c.Writer, maxBytes: 512}
+		c.Writer = captureWriter
 		c.Next()
 
 		latency := time.Since(start)
 		latencyMs := float64(latency.Microseconds()) / 1000.0
 		route := c.FullPath()
 		if route == "" {
-			route = rawPath
+			route = normalizeUnmatchedRoute(rawPath)
 		} else {
 			span.SetName(fmt.Sprintf("%s %s", method, route))
 		}
@@ -72,7 +76,10 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		reqCtx := c.Request.Context()
 		tenantSlug := telemetry.TenantSlugFromContext(reqCtx)
 		statusCode := c.Writer.Status()
-		errorMessage := c.Errors.ByType(gin.ErrorTypePrivate).String()
+		errorMessage := strings.TrimSpace(c.Errors.ByType(gin.ErrorTypePrivate).String())
+		if statusCode >= 500 && errorMessage == "" {
+			errorMessage = extractCapturedError(captureWriter.buf.Bytes())
+		}
 		clientIP := c.ClientIP()
 
 		spanAttrs := []attribute.KeyValue{
@@ -88,7 +95,14 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 			span.SetStatus(codes.Error, errorMessage)
 		}
 
-		telemetry.RecordHTTPRequest(reqCtx, serviceName, method, route, tenantSlug, statusCode, latencyMs)
+		metricRoute := route
+		if c.FullPath() == "" && statusCode == http.StatusNotFound {
+			metricRoute = "/unmatched"
+		}
+		isSSE := strings.HasSuffix(route, "/events") || strings.Contains(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream")
+		if !isSSE {
+			telemetry.RecordHTTPRequest(reqCtx, serviceName, method, metricRoute, tenantSlug, statusCode, latencyMs)
+		}
 
 		fullPath := rawPath
 		if rawQuery != "" {
@@ -127,18 +141,122 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 // metrics and traces but should not flood structured INFO log streams.
 func isQuietHealthOrPollRoute(route string) bool {
 	switch route {
-	case "/health",
+	case "/",
+		"/health",
 		"/ready",
 		"/metrics",
 		"/api/notifications/unread-count",
+		"/api/kitchen/print-jobs/claim",
 		"/api/v1/logs",
 		"/api/v1/migration/status",
 		"/api/v1/sync/status",
-		"/api/v1/updates/check":
+		"/api/v1/updates/check",
+		"/api/pos/returns/unposted",
+		"/api/orders/unposted-sap",
+		"/api/pos/stores/:store_id/transactions/unposted":
 		return true
 	default:
 		return false
 	}
+}
+
+// normalizeUnmatchedRoute replaces UUID and numeric path segments with :id
+// so unmatched 404 routes do not leak high-cardinality IDs into http.route.
+func normalizeUnmatchedRoute(path string) string {
+	if path == "" || path == "/" {
+		return path
+	}
+	parts := strings.Split(path, "/")
+	changed := false
+	for i, p := range parts {
+		if p == "" {
+			continue
+		}
+		if isUUIDSegment(p) || isNumericSegment(p) {
+			parts[i] = ":id"
+			changed = true
+		}
+	}
+	if !changed {
+		return path
+	}
+	return strings.Join(parts, "/")
+}
+
+func isUUIDSegment(s string) bool {
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			continue
+		}
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func isNumericSegment(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
+// errorBodyCaptureWriter buffers up to maxBytes of the HTTP response body only
+// when the status code is >= 500, so handlers that write JSON 500 responses
+// without calling c.Error(err) still surface their error reason in OTel logs.
+type errorBodyCaptureWriter struct {
+	gin.ResponseWriter
+	buf      bytes.Buffer
+	maxBytes int
+}
+
+func (w *errorBodyCaptureWriter) Write(p []byte) (int, error) {
+	if w.Status() >= http.StatusInternalServerError && w.buf.Len() < w.maxBytes {
+		rem := w.maxBytes - w.buf.Len()
+		if len(p) > rem {
+			w.buf.Write(p[:rem])
+		} else {
+			w.buf.Write(p)
+		}
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *errorBodyCaptureWriter) WriteString(s string) (int, error) {
+	if w.Status() >= http.StatusInternalServerError && w.buf.Len() < w.maxBytes {
+		rem := w.maxBytes - w.buf.Len()
+		if len(s) > rem {
+			w.buf.WriteString(s[:rem])
+		} else {
+			w.buf.WriteString(s)
+		}
+	}
+	return w.ResponseWriter.WriteString(s)
+}
+
+func extractCapturedError(body []byte) string {
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
+		return ""
+	}
+	var payload map[string]interface{}
+	if err := json.Unmarshal([]byte(trimmed), &payload); err == nil {
+		for _, key := range []string{"error", "message", "details"} {
+			if v, ok := payload[key]; ok {
+				if s := strings.TrimSpace(fmt.Sprint(v)); s != "" && s != "<nil>" {
+					return s
+				}
+			}
+		}
+	}
+	return trimmed
 }
 
 // redactSensitiveQuery masks secret-bearing query parameters (e.g. WebSocket JWTs)

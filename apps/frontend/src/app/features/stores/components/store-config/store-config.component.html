@@ -182,20 +182,25 @@
         <!-- Price Lists Tab -->
         <div *ngIf="activeTab === 'Price Lists'">
           <div class="py-4">
-            <h3 class="mb-4 text-lg font-semibold">Associated Price Lists</h3>
+            <div class="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-semibold">Associated Price Lists</h3>
+                <p class="text-xs text-slate-500">Select the price lists available for this store and mark one as default.</p>
+              </div>
+              <span *ngIf="loadingStorePriceLists" class="text-xs font-medium text-slate-400">Loading store price lists...</span>
+            </div>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <button
+              <div
                 *ngFor="let priceList of allPriceLists"
-                type="button"
                 (click)="togglePriceList(priceList)"
-                class="flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all hover:shadow-md"
+                class="flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all hover:shadow-md"
                 [class.border-selectedobj]="isPriceListSelected(priceList.id)"
                 [class.bg-selectedobj]="isPriceListSelected(priceList.id)"
                 [class.border-slate-100]="!isPriceListSelected(priceList.id)"
                 [class.bg-white]="!isPriceListSelected(priceList.id)"
               >
                 <div
-                  class="flex h-5 w-5 items-center justify-center rounded-full border-2"
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
                   [class.border-white]="isPriceListSelected(priceList.id)"
                   [class.bg-white]="isPriceListSelected(priceList.id)"
                   [class.border-slate-300]="!isPriceListSelected(priceList.id)"
@@ -218,7 +223,23 @@
                     {{ priceList.currency_code }} - {{ priceList.code }}
                   </p>
                 </div>
-              </button>
+                <div *ngIf="isPriceListSelected(priceList.id)" class="shrink-0">
+                  <span
+                    *ngIf="isDefaultPriceList(priceList.id)"
+                    class="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-primary"
+                  >
+                    Default
+                  </span>
+                  <button
+                    *ngIf="!isDefaultPriceList(priceList.id)"
+                    type="button"
+                    (click)="setDefaultPriceList(priceList, $event)"
+                    class="rounded-lg border border-white/60 bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition-colors"
+                  >
+                    Set Default
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

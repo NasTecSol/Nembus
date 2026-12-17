@@ -80,6 +80,21 @@ ALTER TABLE stores
 
 CREATE INDEX idx_stores_default_price_list_id ON stores(default_price_list_id);
 
+CREATE TABLE store_price_lists (
+    id SERIAL PRIMARY KEY,
+    store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    price_list_id INTEGER NOT NULL REFERENCES price_lists(id) ON DELETE CASCADE,
+    is_default BOOLEAN NOT NULL DEFAULT false,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (store_id, price_list_id)
+);
+
+CREATE INDEX idx_store_price_lists_store_id ON store_price_lists(store_id);
+CREATE INDEX idx_store_price_lists_price_list_id ON store_price_lists(price_list_id);
+CREATE UNIQUE INDEX idx_store_price_lists_store_default ON store_price_lists(store_id) WHERE is_default = true;
+
 CREATE TABLE tax_categories (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -91,6 +106,9 @@ CREATE TABLE tax_categories (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE organizations
+    ADD COLUMN default_tax_category_id INTEGER REFERENCES tax_categories(id) ON DELETE SET NULL;
 
 CREATE TABLE products (
     id SERIAL PRIMARY KEY,
@@ -128,6 +146,20 @@ CREATE TABLE product_variants (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE product_variant_axes (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    "values" JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (product_id, name)
+);
+
+CREATE INDEX idx_product_variant_axes_product_sort
+    ON product_variant_axes (product_id, sort_order, id);
 
 CREATE TABLE product_barcodes (
     id SERIAL PRIMARY KEY,

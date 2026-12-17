@@ -37,7 +37,7 @@
         <div class="space-y-1">
           <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Revenue</span>
           <div class="text-xl font-extrabold text-emerald-600 font-mono">
-            SAR {{ totalRevenue | number:'1.2-2' }}
+            {{ currencyService.currency() }} {{ totalRevenue | number:'1.2-2' }}
           </div>
           <span class="text-xs text-gray-500 font-medium">Net after returns/refunds</span>
         </div>
@@ -53,7 +53,7 @@
           <div class="text-xl font-extrabold text-gray-800">
             {{ totalCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
           </div>
-          <span class="text-xs text-gray-500 font-medium">Avg: SAR {{ avgOrderValue | number:'1.2-2' }} / order</span>
+          <span class="text-xs text-gray-500 font-medium">Avg: {{ currencyService.currency() }} {{ avgOrderValue | number:'1.2-2' }} / order</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-slate-100 text-[#3A4D62] flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-receipt"></i>
@@ -67,7 +67,7 @@
           <div class="text-xl font-extrabold text-amber-700">
             {{ refundedCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
           </div>
-          <span class="text-xs text-amber-700 font-medium font-mono">SAR {{ refundedAmount | number:'1.2-2' }} refunded</span>
+          <span class="text-xs text-amber-700 font-medium font-mono">{{ currencyService.currency() }} {{ refundedAmount | number:'1.2-2' }} refunded</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-undo"></i>
@@ -79,7 +79,7 @@
         <div class="space-y-1">
           <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Discounts</span>
           <div class="text-xl font-extrabold text-amber-600 font-mono">
-            SAR {{ totalDiscounts | number:'1.2-2' }}
+            {{ currencyService.currency() }} {{ totalDiscounts | number:'1.2-2' }}
           </div>
           <span class="text-xs text-gray-500 font-medium">Applied promotions & discounts</span>
         </div>
@@ -95,7 +95,7 @@
           <div class="text-xl font-extrabold text-red-600">
             {{ voidedCount }} <span class="text-xs font-semibold text-gray-500">Orders</span>
           </div>
-          <span class="text-xs text-red-600 font-medium">SAR {{ voidedAmount | number:'1.2-2' }} cancelled</span>
+          <span class="text-xs text-red-600 font-medium">{{ currencyService.currency() }} {{ voidedAmount | number:'1.2-2' }} cancelled</span>
         </div>
         <div class="w-10 h-10 rounded-lg bg-red-50 text-red-600 flex items-center justify-center text-lg shrink-0">
           <i class="fas fa-ban"></i>
@@ -165,20 +165,19 @@
           </select>
         </div>
 
-        <!-- Date Filter -->
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Date:</span>
-          <select 
-            [(ngModel)]="dateFilter" 
-            (change)="applyFilters()"
-            class="border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">All Time</option>
-            <option value="today">Today</option>
-            <option value="yesterday">Yesterday</option>
-            <option value="last7">Last 7 Days</option>
-            <option value="last30">Last 30 Days</option>
-          </select>
+        <!-- Custom Date Range -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 whitespace-nowrap">Date</span>
+          <div class="flex items-center rounded-lg border border-gray-200 bg-slate-50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+          <input type="date" [(ngModel)]="customFromDate" [max]="customToDate || maxDate" (ngModelChange)="onDateRangeChange('from')" aria-label="From date"
+              class="w-32 border border-transparent bg-transparent px-2.5 py-1.5 text-xs text-gray-700 outline-none" [ngClass]="{ 'border-red-500': invalidDateField === 'from' }" />
+            <span class="text-xs text-gray-400">—</span>
+          <input type="date" [(ngModel)]="customToDate" [min]="customFromDate || null" [max]="maxDate" (ngModelChange)="onDateRangeChange('to')" aria-label="To date"
+              class="w-32 border border-transparent bg-transparent px-2.5 py-1.5 text-xs text-gray-700 outline-none" [ngClass]="{ 'border-red-500': invalidDateField === 'to' }" />
+          </div>
+          <button type="button" (click)="resetDateRange()" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition hover:bg-slate-100 hover:text-gray-700" aria-label="Reset to today" title="Reset to today">
+            <i class="fa fa-rotate-left text-xs"></i>
+          </button>
         </div>
 
       </div>
@@ -274,14 +273,14 @@
               <div class="flex flex-col items-end">
                 <ng-container *ngIf="item.status === 'voided'">
                   <span class="font-bold font-mono line-through text-gray-400">
-                    SAR {{ item.total_amount | number:'1.2-2' }}
+                    {{ currencyService.currency() }} {{ item.total_amount | number:'1.2-2' }}
                   </span>
                   <span class="text-xs text-red-600 font-semibold mt-0.5">Voided</span>
                 </ng-container>
 
                 <ng-container *ngIf="item.status !== 'voided' && isFullyRefunded(item)">
                   <span class="font-mono line-through text-gray-400 text-xs">
-                    SAR {{ item.total_amount | number:'1.2-2' }}
+                    {{ currencyService.currency() }} {{ item.total_amount | number:'1.2-2' }}
                   </span>
                   <span class="font-bold text-red-600 font-mono text-xs mt-0.5">
                     Refunded (Net: SAR 0.00)
@@ -290,16 +289,16 @@
 
                 <ng-container *ngIf="item.status !== 'voided' && isRefunded(item) && !isFullyRefunded(item)">
                   <span class="font-bold text-black font-mono">
-                    SAR {{ getNetTotal(item) | number:'1.2-2' }}
+                    {{ currencyService.currency() }} {{ getNetTotal(item) | number:'1.2-2' }}
                   </span>
                   <span class="text-[10px] text-red-600 font-mono font-medium">
-                    (-SAR {{ getTotalRefunded(item) | number:'1.2-2' }} refunded)
+                    (-{{ currencyService.currency() }} {{ getTotalRefunded(item) | number:'1.2-2' }} refunded)
                   </span>
                 </ng-container>
 
                 <ng-container *ngIf="item.status !== 'voided' && !isRefunded(item)">
                   <span class="font-bold text-black font-mono">
-                    SAR {{ item.total_amount | number:'1.2-2' }}
+                    {{ currencyService.currency() }} {{ item.total_amount | number:'1.2-2' }}
                   </span>
                 </ng-container>
 
@@ -447,7 +446,7 @@
             <span>{{ isFullyRefunded(selectedTransaction) ? 'Transaction Fully Refunded' : 'Transaction Partially Refunded' }}</span>
           </h4>
           <span class="font-bold font-mono text-sm text-red-700">
-            -SAR {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}
+            -{{ currencyService.currency() }} {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}
           </span>
         </div>
         <p class="text-xs text-red-600" *ngIf="getReturnReference(selectedTransaction)">
@@ -524,21 +523,21 @@
                     <span class="text-gray-800">{{ line.quantity }}</span>
                   </ng-container>
                 </td>
-                <td class="p-3 text-right font-mono text-gray-700">SAR {{ line.unit_price | number:'1.2-2' }}</td>
+                <td class="p-3 text-right font-mono text-gray-700">{{ currencyService.currency() }} {{ line.unit_price | number:'1.2-2' }}</td>
                 <td class="p-3 text-right font-mono text-amber-600">
                   {{ line.discount_amount > 0 ? ('-SAR ' + (line.discount_amount | number:'1.2-2')) : '-' }}
                 </td>
                 <td class="p-3 text-right font-mono">
                   <ng-container *ngIf="isLineFullyRefunded(line, selectedTransaction)">
-                    <span class="line-through text-gray-400 block">SAR {{ line.line_total | number:'1.2-2' }}</span>
-                    <span class="text-red-600 font-bold text-[10px]">-SAR {{ line.line_total | number:'1.2-2' }}</span>
+                    <span class="line-through text-gray-400 block">{{ currencyService.currency() }} {{ line.line_total | number:'1.2-2' }}</span>
+                    <span class="text-red-600 font-bold text-[10px]">-{{ currencyService.currency() }} {{ line.line_total | number:'1.2-2' }}</span>
                   </ng-container>
                   <ng-container *ngIf="isLinePartiallyRefunded(line, selectedTransaction)">
-                    <span class="font-bold text-gray-900 block">SAR {{ (line.line_total - (line.refund_amount || 0)) | number:'1.2-2' }}</span>
-                    <span class="text-red-600 text-[10px] font-medium block">(-SAR {{ (line.refund_amount || 0) | number:'1.2-2' }})</span>
+                    <span class="font-bold text-gray-900 block">{{ currencyService.currency() }} {{ (line.line_total - (line.refund_amount || 0)) | number:'1.2-2' }}</span>
+                    <span class="text-red-600 text-[10px] font-medium block">(-{{ currencyService.currency() }} {{ (line.refund_amount || 0) | number:'1.2-2' }})</span>
                   </ng-container>
                   <ng-container *ngIf="!isLineFullyRefunded(line, selectedTransaction) && !isLinePartiallyRefunded(line, selectedTransaction)">
-                    <span class="font-bold text-gray-900">SAR {{ line.line_total | number:'1.2-2' }}</span>
+                    <span class="font-bold text-gray-900">{{ currencyService.currency() }} {{ line.line_total | number:'1.2-2' }}</span>
                   </ng-container>
                 </td>
               </tr>
@@ -553,34 +552,34 @@
         <div class="divide-y divide-gray-100 border border-gray-150 rounded-xl overflow-hidden bg-white">
           <div class="flex justify-between p-3.5">
             <span class="text-gray-600">Subtotal:</span>
-            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedTransaction.subtotal | number:'1.2-2' }}</span>
+            <span class="font-mono font-semibold text-gray-950">{{ currencyService.currency() }} {{ selectedTransaction.subtotal | number:'1.2-2' }}</span>
           </div>
           <div class="flex justify-between p-3.5" *ngIf="selectedTransaction.discount_amount > 0">
             <span class="text-gray-600">Discount:</span>
-            <span class="font-mono font-semibold text-amber-600">-SAR {{ selectedTransaction.discount_amount | number:'1.2-2' }}</span>
+            <span class="font-mono font-semibold text-amber-600">-{{ currencyService.currency() }} {{ selectedTransaction.discount_amount | number:'1.2-2' }}</span>
           </div>
           <div class="flex justify-between p-3.5">
             <span class="text-gray-600">VAT Tax (15%):</span>
-            <span class="font-mono font-semibold text-gray-950">SAR {{ selectedTransaction.tax_amount | number:'1.2-2' }}</span>
+            <span class="font-mono font-semibold text-gray-950">{{ currencyService.currency() }} {{ selectedTransaction.tax_amount | number:'1.2-2' }}</span>
           </div>
 
           <!-- Refund breakdown if refunded -->
           <ng-container *ngIf="isRefunded(selectedTransaction)">
             <div class="flex justify-between p-3.5 bg-slate-50/50">
               <span class="text-gray-600 font-medium">Original Total:</span>
-              <span class="font-mono font-semibold line-through text-gray-400">SAR {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
+              <span class="font-mono font-semibold line-through text-gray-400">{{ currencyService.currency() }} {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
             </div>
             <div class="flex justify-between p-3.5 bg-red-50/40">
               <span class="text-red-700 font-bold flex items-center gap-1.5">
                 <i class="fas fa-undo text-xs"></i>
                 Total Refunded:
               </span>
-              <span class="font-mono font-bold text-red-600 text-sm">-SAR {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}</span>
+              <span class="font-mono font-bold text-red-600 text-sm">-{{ currencyService.currency() }} {{ getTotalRefunded(selectedTransaction) | number:'1.2-2' }}</span>
             </div>
             <div class="flex justify-between p-3.5 bg-slate-50">
               <span class="text-gray-800 font-bold">Net Total:</span>
               <span class="font-mono font-bold text-base" [ngClass]="getNetTotal(selectedTransaction) > 0 ? 'text-emerald-600' : 'text-gray-800'">
-                SAR {{ getNetTotal(selectedTransaction) | number:'1.2-2' }}
+                {{ currencyService.currency() }} {{ getNetTotal(selectedTransaction) | number:'1.2-2' }}
               </span>
             </div>
           </ng-container>
@@ -588,7 +587,7 @@
           <!-- Normal completed / non-refunded transaction -->
           <div class="flex justify-between p-3.5 bg-slate-50" *ngIf="!isRefunded(selectedTransaction)">
             <span class="text-gray-800 font-bold">Total Amount:</span>
-            <span class="font-mono font-bold text-emerald-600 text-base">SAR {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
+            <span class="font-mono font-bold text-emerald-600 text-base">{{ currencyService.currency() }} {{ selectedTransaction.total_amount | number:'1.2-2' }}</span>
           </div>
         </div>
       </div>
@@ -644,7 +643,7 @@
 
     <div class="p-6 space-y-4 text-sm text-gray-700">
       <p class="text-xs text-gray-600">
-        Are you sure you want to void transaction <strong class="font-mono text-black">{{ voidingTransaction.transaction_number }}</strong> of amount <strong class="font-mono text-black">SAR {{ voidingTransaction.total_amount | number:'1.2-2' }}</strong>?
+        Are you sure you want to void transaction <strong class="font-mono text-black">{{ voidingTransaction.transaction_number }}</strong> of amount <strong class="font-mono text-black">{{ currencyService.currency() }} {{ voidingTransaction.total_amount | number:'1.2-2' }}</strong>?
       </p>
 
       <div class="space-y-1.5">

@@ -4,9 +4,8 @@ import { FormsModule } from "@angular/forms";
 import { ItemDetailComponent } from "./components/item-detail/item-detail.component";
 import { DimensionComponent } from "./components/dimension/dimension.component";
 import { InventoryDetailComponent } from "./components/inventory-detail/inventory-detail.component";
-import { TaxInfoComponent } from "./components/tax-info/tax-info.component";
 import { PriceComponent } from "./components/price/price.component";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { PackagingComponent } from "./components/packaging/packaging.component";
 import { RecipeDetailComponent } from "./components/recipe-detail/recipe-detail.component";
@@ -23,43 +22,91 @@ import { Subscription } from "rxjs";
     ItemDetailComponent,
     InventoryDetailComponent,
     RecipeDetailComponent,
-    TaxInfoComponent,
     PriceComponent,
     PackagingComponent,
   ],
   templateUrl: "./add-product.component.html",
+  styleUrl: "./add-product.component.scss",
 })
 export class AddProductComponent implements OnInit, OnDestroy {
   private hasVariantsSub?: Subscription;
   private trackInventorySub?: Subscription;
+  private completedSteps = new Set<string>();
 
   public roleTabs: string[] = [
-    "Item Details",
-    "Tax Info",
+    "Basics",
     "Product Variants",
     "Inventory Details",
     "Prices",
   ];
-  public roleActiveTab: string = "Item Details";
+  public roleActiveTab: string = "Basics";
+  public isEditMode = false;
+  public isLoading = false;
+  readonly stepIcons: Record<string, string> = {
+    "Basics": "fa-info-circle",
+    "Product Variants": "fa-cubes",
+    "Inventory Details": "fa-warehouse",
+    "Recipe": "fa-book",
+    "Prices": "fa-tag",
+  };
+  readonly tabMeta: Record<string, { title: string; subtitle: string }> = {
+    "Basics": { title: "Basics", subtitle: "Identity, catalog & tax" },
+    "Product Variants": { title: "Variants", subtitle: "Attribute matrix" },
+    "Inventory Details": { title: "Inventory", subtitle: "Store & location" },
+    "Recipe": { title: "Recipe", subtitle: "BOM" },
+    "Prices": { title: "Pricing", subtitle: "Base & pack prices" },
+  };
   tabTranslationMap: Record<string, string> = {
-    "Item Details": "INVENTORY.ITEM_DETAILS",
+    "Basics": "Basics",
+    "Catalog": "Catalog",
     "Dimensions": "INVENTORY.DIMENSIONS",
-    "Inventory Details": "INVENTORY.INVENTORY_DETAILS",
-    "Recipe": "INVENTORY.RECIPE",
-    "Tax Info": "INVENTORY.TAX_INFO",
+    "Inventory Details": "Inventory",
+    "Recipe": "Recipe",
+    "Tax Info": "Tax",
     "WholeSale & UoM": "INVENTORY.WHOLESALE_UOM",
-    "Product Variants": "INVENTORY.PRODUCT_VARIANTS",
-    "Prices": "INVENTORY.PRICES",
+    "Product Variants": "Variants",
+    "Prices": "Pricing",
   };
 
   constructor(
     private location: Location,
-    private addProductService: AddProductService,
-    private router: Router
+    public addProductService: AddProductService,
+    private router: Router,
+    private route: ActivatedRoute,
   ) { }
 
   ngOnInit(): void {
-    this.updateTabs();
+    const productId = Number(this.route.snapshot.paramMap.get("id") || 0);
+    this.isEditMode = productId > 0;
+    this.addProductService.reset();
+    this.completedSteps.clear();
+    if (this.isEditMode) {
+      const organizationId = Number(this.route.snapshot.queryParamMap.get("organization_id") || 0);
+      if (!organizationId) {
+        this.router.navigate(["/products/list"]);
+        return;
+      }
+      this.isLoading = true;
+      this.addProductService.getProductForEdit(productId, organizationId).subscribe({
+        next: response => {
+          const product = response?.data || response;
+          this.addProductService.hydrateProduct(product);
+          this.addProductService.getVariantAxes(productId).subscribe({
+            next: axesResponse => {
+              const axes = axesResponse?.data || axesResponse || [];
+              this.addProductService.setVariantAttributes(axes.map((axis: any) => axis.name));
+              this.addProductService.setVariantAxesData(axes);
+              this.isLoading = false;
+              this.updateTabs();
+            },
+            error: () => { this.isLoading = false; this.updateTabs(); },
+          });
+        },
+        error: () => { this.isLoading = false; void this.router.navigate(["/products/list"]); },
+      });
+    } else {
+      this.updateTabs();
+    }
     this.hasVariantsSub = this.addProductService
       .getHasVariants$()
       .subscribe(() => this.updateTabs());
@@ -71,13 +118,14 @@ export class AddProductComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.hasVariantsSub?.unsubscribe();
     this.trackInventorySub?.unsubscribe();
+    this.addProductService.reset();
   }
 
   private updateTabs(): void {
     const hasVariants = this.addProductService.getHasVariants();
     const trackInventory = this.addProductService.getTrackInventory();
 
-    const tabs: string[] = ["Item Details", "Tax Info"];
+    const tabs: string[] = ["Basics"];
 
     if (hasVariants) {
       tabs.push("Product Variants");
@@ -102,7 +150,109 @@ export class AddProductComponent implements OnInit, OnDestroy {
     this.roleActiveTab = tab;
   }
 
+  get variantsEnabled(): boolean {
+    return this.addProductService.getHasVariants();
+  }
+
+  get inventoryTrackingEnabled(): boolean {
+    return this.addProductService.getTrackInventory();
+  }
+
+  get sellableEnabled(): boolean {
+    return !!this.addProductService.getPayload()?.is_sellable;
+  }
+
+  get purchasableEnabled(): boolean {
+    return !!this.addProductService.getPayload()?.is_purchasable;
+  }
+
+  setVariantsEnabled(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addProductService.setField("has_variants", checked);
+    if (checked) {
+      this.addProductService.setField("barcode", "");
+    }
+  }
+
+  setInventoryTrackingEnabled(event: Event): void {
+    this.addProductService.setField("track_inventory", (event.target as HTMLInputElement).checked);
+  }
+
+  setSellableEnabled(event: Event): void {
+    this.addProductService.setField("is_sellable", (event.target as HTMLInputElement).checked);
+  }
+
+  setPurchasableEnabled(event: Event): void {
+    this.addProductService.setField("is_purchasable", (event.target as HTMLInputElement).checked);
+  }
+
+  goToPreviousStep(): void {
+    const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
+    const previous = this.roleTabs[currentIndex - 1];
+    if (previous) {
+      this.roleActiveTab = previous;
+    }
+  }
+
+  get productName(): string {
+    const name = this.addProductService.getPayload()?.name;
+    return typeof name === "string" && name.trim() ? name.trim() : "Untitled product";
+  }
+
+  get productSku(): string {
+    const sku = this.addProductService.getPayload()?.sku;
+    return typeof sku === "string" ? sku.trim() : "";
+  }
+
+  get hasBaseUom(): boolean {
+    return !!this.addProductService.getPayload()?.base_uom_id;
+  }
+
+  get productCreated(): boolean {
+    return !!this.addProductService.getCreatedProduct();
+  }
+
+  get variantsConfigured(): boolean {
+    return !this.addProductService.getHasVariants()
+      || (this.addProductService.getCreatedProductVariants() || []).length > 0;
+  }
+
+  get completedStepCount(): number {
+    return this.roleTabs.filter(tab => this.isStepComplete(tab)).length;
+  }
+
+  get readiness(): number {
+    return this.roleTabs.length ? Math.round((this.completedStepCount / this.roleTabs.length) * 100) : 0;
+  }
+
+  isStepComplete(tab: string): boolean {
+    const payload = this.addProductService.getPayload() || {};
+    switch (tab) {
+      case "Basics":
+        return (
+          !!payload.name?.trim() &&
+          !!payload.sku?.trim() &&
+          !!payload.organization_id &&
+          (this.productCreated || this.completedSteps.has("Basics"))
+        );
+      case "Product Variants":
+        return (
+          (this.addProductService.getCreatedProductVariants() || []).length > 0 ||
+          (this.completedSteps.has("Product Variants") && this.productCreated)
+        );
+      case "Inventory Details":
+        return this.completedSteps.has("Inventory Details");
+      case "Recipe":
+        return this.completedSteps.has("Recipe");
+      case "Prices":
+        return this.completedSteps.has("Prices");
+      default:
+        return false;
+    }
+  }
+
   markCurrentTabCompleteAndAdvance() {
+    this.completedSteps.add(this.roleActiveTab);
     const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
     const nextTab = this.roleTabs[currentIndex + 1];
     if (nextTab) {
@@ -111,7 +261,9 @@ export class AddProductComponent implements OnInit, OnDestroy {
   }
 
   onStepComplete(): void {
+    this.completedSteps.add(this.roleActiveTab);
     if (this.roleActiveTab === "Prices") {
+      this.addProductService.reset();
       void this.router.navigate(["/products/list"]);
       return;
     }

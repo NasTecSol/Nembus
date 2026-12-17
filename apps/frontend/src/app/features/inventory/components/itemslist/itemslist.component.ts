@@ -1,6 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { environment } from "../../../../../environments/environment";
@@ -8,6 +8,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { StoreService, StoreData } from "../../../../core/services/store.service";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 type ProductStatus = "Active" | "Inactive";
 type StockFilterStatus = "all" | "low" | "non_low";
@@ -20,6 +21,8 @@ type StockUpdateAdjustmentType =
   | "Set Exact Quantity";
 type StockMovementType = "Stock In" | "Stock Out" | "Transfer" | "Adjustment";
 type StockMovementStatus = "Completed" | "In Transit" | "Pending";
+
+type ProductTableColumn = "sku" | "category" | "brand" | "type" | "uom" | "price" | "stock" | "status";
 
 interface CatalogVariant {
   id: number;
@@ -213,6 +216,7 @@ import { AuthService } from "../../../../core/services/auth.service";
   templateUrl: "./itemslist.component.html",
 })
 export class ItemslistComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   private readonly apiUrl = environment.baseUrl;
   private storeSub?: Subscription;
   private productsSub?: Subscription;
@@ -289,6 +293,20 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public selectedCategory = "All";
   public selectedStockStatus: StockFilterStatus = "all";
   public selectedType: ProductType | "All" = "All";
+  public isColumnPickerOpen = false;
+  public readonly productTableColumns: Array<{ key: ProductTableColumn; label: string }> = [
+    { key: "sku", label: "SKU" },
+    { key: "category", label: "Category" },
+    { key: "brand", label: "Brand" },
+    { key: "type", label: "Type" },
+    { key: "uom", label: "Base UOM" },
+    { key: "price", label: "Base price" },
+    { key: "stock", label: "Stock" },
+    { key: "status", label: "Status" },
+  ];
+  public visibleProductColumns: Record<ProductTableColumn, boolean> = {
+    sku: true, category: true, brand: true, type: true, uom: true, price: true, stock: true, status: true,
+  };
   public currentPage = 1;
   public limit = 100;
   public isEditMode = false;
@@ -312,7 +330,6 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   // Edit forms states
   public activePriceLists: any[] = [];
   public activeUoms: any[] = [];
-  public readonly defaultUomCodes = ['EA', 'KG', 'PCS', 'BOX', 'CTN', 'PK', 'DZ'];
   public newBarcodeValue = "";
   public newBarcodeType = "EAN13";
   public newBarcodeIsPrimary = false;
@@ -320,7 +337,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   
   public newPriceValue: number | null = null;
   public newPriceListId: number | null = null;
-  public newPriceUomCode = "EA";
+  public newPriceUomId: number | null = null;
   public newPriceMinQuantity = 1;
   public newPriceValidFrom = "";
   public newPriceValidTo = "";
@@ -846,7 +863,26 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public goToAddProduct(): void {
-    void this.router.navigate(["/inventory/add-product"]);
+    void this.router.navigate(["/products/new"]);
+  }
+
+  public isColumnVisible(column: ProductTableColumn): boolean {
+    return this.visibleProductColumns[column];
+  }
+
+  public get visibleProductColumnCount(): number {
+    return this.productTableColumns.filter(column => this.visibleProductColumns[column.key]).length + 2;
+  }
+
+  public goToEditProduct(product: ProductRow): void {
+    if (!product?.id || !this.organizationId) {
+      this.toasty.error("Unable to open this product for editing.");
+      return;
+    }
+
+    void this.router.navigate(["/products/edit", product.id], {
+      queryParams: { organization_id: this.organizationId },
+    });
   }
 
   public openEditView(product: ProductRow): void {
@@ -857,6 +893,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.stockUpdateForm = this.createDefaultStockUpdateForm();
     this.stockUpdateErrorMessage = "";
     this.newBarcodeUomId = product.baseUomId ?? null;
+    this.newPriceUomId = product.baseUomId ? Number(product.baseUomId) : null;
     this.newConversionFromUomId = null;
     this.newConversionToUomId = product.baseUomId ?? null;
     this.newConversionFactor = null;
@@ -1723,11 +1760,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     if (Array.isArray(packages) && packages.length > 0 && packages[0].currency_code) {
       return packages[0].currency_code;
     }
-    return localStorage.getItem('currency_code') || 'SAR';
+    return this.currencyService.code;
   }
 
   private formatCurrency(value: number, currencyCode?: string): string {
-    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    const currency = currencyCode || this.currencyService.code;
     try {
       return value.toLocaleString(undefined, {
         style: "currency",
@@ -1741,7 +1778,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   private formatCompactCurrency(value: number, currencyCode?: string): string {
-    const currency = currencyCode || localStorage.getItem('currency_code') || 'SAR';
+    const currency = currencyCode || this.currencyService.code;
     try {
       return value.toLocaleString(undefined, {
         style: "currency",
@@ -2130,6 +2167,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     this.http.get<any>(`${this.apiUrl}/api/uoms`).subscribe({
       next: (res) => {
         this.activeUoms = Array.isArray(res) ? res : (res?.data || []);
+        if (!this.newPriceUomId) {
+          const baseId = this.selectedProduct?.baseUomId ? Number(this.selectedProduct.baseUomId) : null;
+          const firstId = this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null;
+          this.newPriceUomId = baseId ?? firstId;
+        }
       },
       error: (err) => console.error("Error fetching active UOMs:", err)
     });
@@ -2198,6 +2240,7 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     const payload = {
       price: String(this.editingPriceValue),
       price_list_id: priceItem.price_list_id,
+      uom_id: priceItem.uom_id ?? null,
       uom_code: priceItem.uom_code,
       min_quantity: priceItem.min_quantity != null ? String(priceItem.min_quantity) : "1",
       valid_from: priceItem.valid_from ? new Date(priceItem.valid_from).toISOString() : null,
@@ -2236,16 +2279,20 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public addPrice(): void {
     if (!this.selectedProduct || this.newPriceValue === null || this.newPriceValue < 0 || !this.newPriceListId) return;
 
+    const uomId = this.newPriceUomId
+      ? Number(this.newPriceUomId)
+      : (this.selectedProduct.baseUomId ? Number(this.selectedProduct.baseUomId) : (this.activeUoms[0]?.id ? Number(this.activeUoms[0].id) : null));
     const payload = {
+      is_active: true,
+      metadata: {},
+      min_quantity: Number(this.newPriceMinQuantity ?? 1),
       price: Number(this.newPriceValue),
       price_list_id: Number(this.newPriceListId),
-      uom_code: this.newPriceUomCode,
-      min_quantity: Number(this.newPriceMinQuantity ?? 1),
-      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
-      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null,
-      is_active: true,
       product_id: this.selectedProduct.id,
-      product_variant_id: this.selectedVariantId
+      product_variant_id: this.selectedVariantId,
+      uom_id: uomId,
+      valid_from: this.newPriceValidFrom ? new Date(this.newPriceValidFrom).toISOString() : null,
+      valid_to: this.newPriceValidTo ? new Date(this.newPriceValidTo).toISOString() : null
     };
 
     this.http.post(`${this.apiUrl}/api/product-prices`, payload).subscribe({

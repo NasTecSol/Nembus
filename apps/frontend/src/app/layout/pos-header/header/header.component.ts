@@ -21,6 +21,7 @@ import { StoreService, PriceListTab } from '../../../core/services/store.service
 import { CashierSessionService } from '../../../core/services/cashier-session.service';
 import { CartUIService } from '../../../core/services/cart-ui.service';
 import { DeviceConfigService } from '../../../core/services/device-config.service';
+import { CurrencyService } from '../../../core/services/currency.service';
 import { CartState } from '../../../core/store/cart/cart.state';
 import { ClearCart } from '../../../core/store/cart/cart.actions';
 import { ClearRestaurantOrder } from '../../../core/store/restaurant/restaurant-order.actions';
@@ -81,6 +82,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly capabilities = inject(AppCapabilitiesService);
   private readonly nativePrinter = inject(NativePrinterService);
+  public readonly currencyService = inject(CurrencyService);
   public readonly isPosMode: boolean = this.capabilities.isPos;
 
   openPosPrinterConfig(): void {

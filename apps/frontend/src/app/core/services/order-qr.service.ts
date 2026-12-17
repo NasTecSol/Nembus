@@ -1,19 +1,138 @@
 import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom, timeout } from 'rxjs';
 import * as QRCode from 'qrcode';
 import { CartStateModel } from '../store/cart/cart.model';
+import { environment } from '../../../environments/environment';
+
+export interface OrderQrResult {
+  dataUrl: string | null;
+  mode: 'order_tracker' | 'receipt';
+  url?: string;
+}
+
+export interface StorePriceCheckQrResponse {
+  token: string;
+  store_id: number;
+  store_name: string;
+  currency: string;
+  url: string;
+  created_at?: string;
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class OrderQrService {
+  constructor(private http: HttpClient) {}
 
   /**
-   * Builds the receipt URL and generates a QR code data-URL for it.
+   * Renders any URL as a high-contrast QR code data URL.
+   */
+  async renderQrDataUrl(url: string, width = 300): Promise<string | null> {
+    try {
+      return await QRCode.toDataURL(url, {
+        width,
+        margin: 2,
+        color: {
+          dark: '#0f172a',
+          light: '#f8fafc'
+        },
+        errorCorrectionLevel: 'M'
+      });
+    } catch (err) {
+      console.error('OrderQrService: Failed to render QR data URL', err);
+      return null;
+    }
+  }
+
+  /**
+   * Issues an opaque App Clip order-tracking token from cloud-server (/clip/o/<token>)
+   * so customers can scan the CFD QR with their iPhone camera (App Clip + Live Activity)
+   * or any phone browser (live web tracker fallback).
    *
-   * The URL encodes a compact order payload as base64 JSON in the `d` query param:
-   *   /order-receipt?d=<base64>
-   *
-   * Returns null if QR generation fails.
+   * Falls back seamlessly to the offline static receipt QR if the network/cloud is unavailable.
+   */
+  async generateOrderTrackingQr(
+    cart: CartStateModel,
+    extra: {
+      paymentMethod?: string;
+      currency?: string;
+      storeName?: string;
+      storeId?: number;
+      orderNumber?: string;
+      etaMinutes?: number;
+    } = {}
+  ): Promise<OrderQrResult> {
+    const orderId = cart.orderId ? String(cart.orderId) : '';
+    const orderNumber = extra.orderNumber || (orderId ? orderId.slice(0, 8).toUpperCase() : '');
+    // Order tracking tokens are created by cloud-server, not by the local POS API.
+    // POS builds use baseUrl for their local engine, so send this one request to
+    // cloudBaseUrl instead. Cloud builds continue using their normal baseUrl.
+    const trackingApiBaseUrl = environment.appMode === 'cloud'
+      ? environment.baseUrl
+      : (environment.cloudBaseUrl || 'https://nembus.nashrms.com');
+
+    if (orderId || orderNumber) {
+      try {
+        const res = await firstValueFrom(
+          this.http
+            .post<{ token: string; url: string }>(
+              `${trackingApiBaseUrl}/api/clip/order-token`,
+              {
+                order_id: orderId,
+                order_number: orderNumber,
+                store_id: extra.storeId ?? 0,
+                shop_name: extra.storeName ?? '',
+                currency: extra.currency ?? 'SAR',
+                eta_minutes: extra.etaMinutes ?? 10,
+                total_amount: cart.totalAmount ?? 0,
+                items: (cart.items ?? []).map((i) => ({
+                  name: i.name,
+                  quantity: i.quantity,
+                  price: i.price
+                }))
+              }
+            )
+            .pipe(timeout(2500))
+        );
+
+        if (res?.url) {
+          const dataUrl = await this.renderQrDataUrl(res.url);
+          if (dataUrl) {
+            return { dataUrl, mode: 'order_tracker', url: res.url };
+          }
+        }
+      } catch (err) {
+        console.warn('OrderQrService: Order tracking token unavailable, falling back to static receipt QR:', err);
+      }
+    }
+
+    const fallbackDataUrl = await this.generateOrderQr(cart, extra);
+    return { dataUrl: fallbackDataUrl, mode: 'receipt' };
+  }
+
+  /**
+   * Fetches or creates a store's persistent aisle Price Check QR (/clip/p/<storeToken>).
+   */
+  getStorePriceCheckQr(storeId: number) {
+    return this.http.get<StorePriceCheckQrResponse>(
+      `${environment.baseUrl}/api/stores/${storeId}/price-check-qr`
+    );
+  }
+
+  /**
+   * Revokes the store's previous Price Check QR token and generates a fresh one.
+   */
+  regenerateStorePriceCheckQr(storeId: number) {
+    return this.http.post<StorePriceCheckQrResponse>(
+      `${environment.baseUrl}/api/stores/${storeId}/price-check-qr/regenerate`,
+      {}
+    );
+  }
+
+  /**
+   * Builds the static offline receipt URL and generates a QR code data-URL for it.
    */
   async generateOrderQr(
     cart: CartStateModel,
@@ -41,23 +160,15 @@ export class OrderQrService {
         completedAt: new Date().toISOString()
       };
 
-      const encoded = btoa(JSON.stringify(payload));
-      // Always use the production public URL so the QR is scannable from any device (phone, tablet).
-      // Points to the standalone order-receipt.html (a plain static file, no Angular routing needed).
-      // This avoids the Angular router's catch-all redirect to auth/login for unauthenticated users.
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+      let binary = '';
+      jsonBytes.forEach((b) => {
+        binary += String.fromCharCode(b);
+      });
+      const encoded = encodeURIComponent(btoa(binary));
       const receiptUrl = `https://nembus.nashrms.com/order-receipt.html?d=${encoded}`;
 
-      const dataUrl = await QRCode.toDataURL(receiptUrl, {
-        width: 300,
-        margin: 2,
-        color: {
-          dark: '#0f172a',   // slate-900
-          light: '#f8fafc'   // slate-50
-        },
-        errorCorrectionLevel: 'M'
-      });
-
-      return dataUrl;
+      return await this.renderQrDataUrl(receiptUrl);
     } catch (err) {
       console.error('OrderQrService: Failed to generate QR code', err);
       return null;

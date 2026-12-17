@@ -1,9 +1,9 @@
 -- name: CreateOrganization :one
 INSERT INTO organizations (
     name, code, legal_name, tax_id, currency_code, 
-    fiscal_year_variant, is_active, metadata
+    fiscal_year_variant, is_active, metadata, default_tax_category_id
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8
+    $1, $2, $3, $4, $5, $6, $7, $8, sqlc.narg(default_tax_category_id)::int
 ) RETURNING *;
 
 -- name: GetOrganization :one
@@ -27,7 +27,12 @@ SET
     currency_code = COALESCE(sqlc.narg(currency_code), currency_code),
     fiscal_year_variant = COALESCE(sqlc.narg(fiscal_year_variant), fiscal_year_variant),
     is_active = COALESCE(sqlc.narg(is_active), is_active),
-    metadata = COALESCE(sqlc.narg(metadata), metadata)
+    metadata = COALESCE(sqlc.narg(metadata), metadata),
+    default_tax_category_id = CASE
+        WHEN sqlc.arg(set_default_tax_category_id)::bool
+            THEN sqlc.narg(default_tax_category_id)::int
+        ELSE default_tax_category_id
+    END
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

@@ -30,6 +30,12 @@ export class WholesaleComponent implements OnInit {
   }
 
   uomName: string = '';
+  currentCountDate: string = '';
+  wholesaleNumber: string = '';
+  wholesaleUnitsMeasure: string = '';
+  bulkVolume: string = '';
+  bulkVolumeUnits: string = '';
+  inventoryUom: string = '';
 
   fetchUomById(id: number) {
     this.http.get<any>(`${this.apiUrl}/api/uoms/${id}`).subscribe({

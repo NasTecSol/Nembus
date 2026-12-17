@@ -13,11 +13,15 @@ export function CloneTenant(arg1:string):Promise<string>;
 
 export function CloneTenantWithOptions(arg1:string,arg2:boolean):Promise<string>;
 
+export function CreateDisplayHandoff(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string,arg7:string):Promise<string>;
+
 export function CreateInitialAdmin(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<string>;
 
 export function CreateInitialOrganization(arg1:string,arg2:string):Promise<string>;
 
 export function CreateInitialTenant(arg1:string,arg2:string):Promise<string>;
+
+export function DiscardQuarantinedSyncItems(arg1:Array<number>):Promise<number>;
 
 export function FetchCloudTenants(arg1:string):Promise<any>;
 
@@ -41,6 +45,10 @@ export function GetDBStatus():Promise<string>;
 
 export function GetDevToken():Promise<string>;
 
+export function GetDisplayLANBaseURL():Promise<string>;
+
+export function GetLocalDisplayBaseURL():Promise<string>;
+
 export function GetSyncQueueStatus():Promise<sync.SyncQueueStatus>;
 
 export function InitializeSync():Promise<void>;
@@ -50,6 +58,8 @@ export function IsAppSetup():Promise<boolean>;
 export function IsBackendReady():Promise<boolean>;
 
 export function LoadDeviceConfig():Promise<string>;
+
+export function OpenExternalDisplayWindow(arg1:string,arg2:number,arg3:number,arg4:number,arg5:number):Promise<void>;
 
 export function PrepareForUpdate():Promise<string>;
 
@@ -64,3 +74,5 @@ export function StartDatabase(arg1:string,arg2:string,arg3:string,arg4:number):P
 export function StartGeideaPayment(arg1:number,arg2:number,arg3:string):Promise<string>;
 
 export function StartSyncService(arg1:string):Promise<void>;
+
+export function SwitchDeviceStore(arg1:string):Promise<string>;

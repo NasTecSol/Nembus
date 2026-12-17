@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
@@ -7,6 +7,7 @@ import { catchError } from "rxjs/operators";
 import { RestaurantApiService, MenuCategory } from "../../../../core/services/restaurant-api.service";
 import { StoreService } from "../../../../core/services/store.service";
 import { AuthService } from "../../../../core/services/auth.service";
+import { CurrencyService } from "../../../../core/services/currency.service";
 
 export interface Modifiers {
   id: number;
@@ -195,6 +196,7 @@ interface RecipeReference {
   templateUrl: "./menu-items.component.html",
 })
 export class MenuItemsComponent implements OnInit, OnDestroy {
+  public readonly currencyService = inject(CurrencyService);
   // Navigation & Page State
   public showForm: boolean = false;
   public isEditing: boolean = false;

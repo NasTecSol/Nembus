@@ -113,6 +113,16 @@ func (q *Queries) DeleteUomPackagingTemplateLevel(ctx context.Context, id int32)
 	return err
 }
 
+const deleteUomPackagingTemplateLevels = `-- name: DeleteUomPackagingTemplateLevels :exec
+DELETE FROM uom_packaging_template_levels
+WHERE template_id = $1
+`
+
+func (q *Queries) DeleteUomPackagingTemplateLevels(ctx context.Context, templateID int32) error {
+	_, err := q.db.Exec(ctx, deleteUomPackagingTemplateLevels, templateID)
+	return err
+}
+
 const getPackagingTemplateWithLevels = `-- name: GetPackagingTemplateWithLevels :many
 
 SELECT 

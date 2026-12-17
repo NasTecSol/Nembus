@@ -634,7 +634,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=\"nembus-sap-agent\", deployment_environment=~\"$environment\"}"
+          "expr": "{service_name=\"nembus-sap-agent\", deployment_environment=~\"$environment\"} != \"ITM9 UoM prices extracted\""
         }
       ]
     },
@@ -661,6 +661,41 @@
           "limit": 25
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 13,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-sap-agent\", deployment_environment=~\"$environment\"} |~ \"status 502|discrepancy warning|fetch unposted transactions failed\"",
+          "refId": "A"
+        }
+      ],
+      "title": "SAP Upstream 502s & Reconciliation Discrepancies",
+      "type": "logs"
     }
   ]
 }

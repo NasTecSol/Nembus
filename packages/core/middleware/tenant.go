@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -82,11 +82,20 @@ func TenantMiddleware(tm *manager.Manager) gin.HandlerFunc {
 
 		pool, err := tm.GetPool(c.Request.Context(), tenantID)
 		if err != nil {
+			reqTenantCtx := telemetry.WithTenantSlug(c.Request.Context(), tenantID)
 			if shouldLog, priorSuppressed := errThrottle.shouldLog(tenantID, time.Now()); shouldLog {
 				if priorSuppressed > 0 {
-					log.Printf("Failed to get tenant pool for slug '%s' (%d repeated errors suppressed in last %v): %v", tenantID, priorSuppressed, tenantErrorLogThrottleWindow, err)
+					telemetry.LogWarn(reqTenantCtx, "failed to get tenant pool",
+						slog.String("requested_tenant_slug", tenantID),
+						slog.Int("suppressed_count", priorSuppressed),
+						slog.String("window", tenantErrorLogThrottleWindow.String()),
+						slog.String("error", err.Error()),
+					)
 				} else {
-					log.Printf("Failed to get tenant pool for slug '%s': %v", tenantID, err)
+					telemetry.LogWarn(reqTenantCtx, "failed to get tenant pool",
+						slog.String("requested_tenant_slug", tenantID),
+						slog.String("error", err.Error()),
+					)
 				}
 			} else {
 				c.Set(TenantNotFoundThrottledKey, true)
