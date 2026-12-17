@@ -6,8 +6,15 @@
         Add New Tenant
       </h2>
       <p class="text-sm text-slate-500">
-        Create a new tenant environment with custom configuration
+        Provision a new tenant from the master golden catalog (subset by profile)
       </p>
+      <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" [(ngModel)]="useProvisionWizard" [ngModelOptions]="{standalone: true}" />
+          Guided provision (DB + menus + org + admin)
+        </label>
+        <span class="text-slate-400">Step {{ wizardStep }} / 4</span>
+      </div>
     </div>
 
     <!-- Form Card -->
@@ -23,7 +30,17 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+        <div *ngIf="useProvisionWizard && wizardStep === 1" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+          <div class="md:col-span-2">
+            <label class="mb-2 block text-sm font-medium text-slate-700">Business profile</label>
+            <select formControlName="profile" (change)="onProfileChange($any($event.target).value)"
+              class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm">
+              <option *ngFor="let p of profiles" [value]="p.code">{{ p.label }} — {{ p.description || p.code }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div *ngIf="!useProvisionWizard || wizardStep >= 2" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
           <!-- Tenant Name -->
           <div class="md:col-span-2">
             <label class="mb-2 block text-sm font-medium text-slate-700">
@@ -152,7 +169,7 @@
           </div> -->
 
           <!-- Database Username -->
-          <div class="md:col-span-2">
+          <div class="md:col-span-2" *ngIf="!useProvisionWizard">
           <label class="mb-2 block text-sm font-medium text-slate-700">
             Database Connection String <span class="text-red-500">*</span>
           </label>
@@ -184,8 +201,42 @@
           </div> -->
         </div>
 
+        <div *ngIf="useProvisionWizard && wizardStep === 3" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+          <div class="md:col-span-2">
+            <label class="mb-2 block text-sm font-medium text-slate-700">Organization name</label>
+            <input formControlName="organization_name" class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm" />
+          </div>
+          <div formArrayName="stores" class="md:col-span-2 contents">
+          <div *ngFor="let store of storesArray.controls; let i = index" [formGroupName]="i" class="md:col-span-2 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <input formControlName="name" placeholder="Store name" class="rounded-lg border px-3 py-2 text-sm" />
+            <input formControlName="code" placeholder="Code" class="rounded-lg border px-3 py-2 text-sm" />
+            <input formControlName="store_type" placeholder="retail / coffee_shop / wholesale" class="rounded-lg border px-3 py-2 text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <button type="button" (click)="addStore()" class="text-sm text-primary">+ Add store</button>
+          </div>
+          </div>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="enable_sap" /> SAP integration</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" formControlName="enable_zatca" /> ZATCA e-invoicing</label>
+        </div>
+
+        <div *ngIf="useProvisionWizard && wizardStep === 4" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+          <div class="md:col-span-1">
+            <label class="mb-2 block text-sm font-medium">Admin username</label>
+            <input formControlName="admin_username" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
+          </div>
+          <div class="md:col-span-1">
+            <label class="mb-2 block text-sm font-medium">Admin email</label>
+            <input formControlName="admin_email" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="mb-2 block text-sm font-medium">Admin password</label>
+            <input type="password" formControlName="admin_password" class="w-full rounded-lg border px-4 py-2.5 text-sm" />
+          </div>
+        </div>
+
         <!-- Settings Section -->
-        <div class="border-b border-slate-100 bg-slate-50 px-6 py-4">
+        <div *ngIf="!useProvisionWizard" class="border-b border-slate-100 bg-slate-50 px-6 py-4">
           <div class="flex items-center gap-2">
             <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50">
               <i class="fas fa-cog text-sm text-purple-600"></i>
@@ -194,7 +245,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
+        <div *ngIf="!useProvisionWizard" class="grid grid-cols-1 gap-6 p-6 md:grid-cols-2">
           <!-- Plan -->
           <div>
             <label class="mb-2 block text-sm font-medium text-slate-700">
@@ -271,6 +322,8 @@
 
         <!-- Action Buttons -->
         <div class="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+          <button *ngIf="useProvisionWizard && wizardStep > 1" type="button" (click)="prevStep()" class="mr-auto rounded-lg border px-4 py-2 text-sm">Back</button>
+          <button *ngIf="useProvisionWizard && wizardStep < 4" type="button" (click)="nextStep()" class="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white">Next</button>
           <button
             type="button"
             (click)="onCancel()"
@@ -280,6 +333,7 @@
             Cancel
           </button>
           <button
+            *ngIf="!useProvisionWizard || wizardStep === 4"
             type="submit"
             class="rounded-lg px-6 py-2.5 text-sm font-medium text-white transition-all"
             [class.bg-primary]="isFormValid && !isSubmitting"

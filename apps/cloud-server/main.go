@@ -21,6 +21,7 @@ import (
 	"github.com/NasTecSol/nembus-core/repository"
 	router "github.com/NasTecSol/nembus-core/routing"
 	"github.com/NasTecSol/nembus-core/telemetry"
+	"github.com/NasTecSol/nembus-core/tenantprovision"
 	"github.com/NasTecSol/nembus-core/usecase"
 	cloudzatca "github.com/NasTecSol/nembus-core/zatca"
 	"github.com/NasTecSol/nembus-server/internal/appclip"
@@ -238,6 +239,30 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterStorageLocationsRoutes(api, storageLocationsHandler)
 		tenantHandler := handler.NewTenantHandler(tenantUC)
 		router.RegisterTenantRoutes(api, tenantHandler)
+		migDir := os.Getenv("NEMBUS_MIGRATIONS_DIR")
+		if migDir == "" {
+			if wd, err := os.Getwd(); err == nil {
+				candidates := []string{
+					filepath.Join(wd, "packages", "core", "db", "migrations"),
+					filepath.Join(wd, "..", "..", "packages", "core", "db", "migrations"),
+				}
+				for _, c := range candidates {
+					if st, err := os.Stat(c); err == nil && st.IsDir() {
+						migDir, _ = filepath.Abs(c)
+						break
+					}
+				}
+			}
+		}
+		provSvc := &tenantprovision.Service{
+			MasterPool:    masterPool,
+			MasterRepo:    masterRepo,
+			MigrationsDir: migDir,
+			OnTenantCreated: func(slug string) {
+				tenantManager.InvalidateNegativeCache(slug)
+			},
+		}
+		router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(provSvc))
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
