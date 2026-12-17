@@ -11,6 +11,13 @@ import { CreatePromotionComponent } from "./components/restaurant-promotions/cre
 
 export const RESTAURANT_ROUTES: Routes = [
   {
+    path: "kitchen-settings",
+    loadComponent: () =>
+      import("./components/kitchen-settings/kitchen-settings.component").then(
+        (m) => m.KitchenSettingsComponent
+      ),
+  },
+  {
     path: "catalog/recipes",
     component: RecipesComponent,
   },

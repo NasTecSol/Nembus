@@ -311,7 +311,7 @@ func (h *KitchenHandler) SubmitOrder(c *gin.Context) {
 		Modifiers  json.RawMessage
 		Combo      json.RawMessage
 	}
-	rows, err := tx.Query(c, `SELECT id,menu_item_id,COALESCE(menu_item_name,mi.name),quantity,notes,modifiers_snapshot,combo_components_snapshot FROM restaurant_order_items roi JOIN menu_items mi ON mi.id=roi.menu_item_id WHERE order_id=$1 ORDER BY line_number NULLS LAST,created_at,id`, orderID)
+	rows, err := tx.Query(c, `SELECT roi.id,roi.menu_item_id,COALESCE(roi.menu_item_name,mi.name),roi.quantity,roi.notes,roi.modifiers_snapshot,roi.combo_components_snapshot FROM restaurant_order_items roi JOIN menu_items mi ON mi.id=roi.menu_item_id WHERE roi.order_id=$1 ORDER BY roi.line_number NULLS LAST,roi.created_at,roi.id`, orderID)
 	if err != nil {
 		kitchenError(c, 500, err.Error())
 		return

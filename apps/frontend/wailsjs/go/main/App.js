@@ -70,24 +70,20 @@ export function GetAppVersion() {
   return window['go']['main']['App']['GetAppVersion']();
 }
 
-export function GetLocalDisplayBaseURL() {
-  return window['go']['main']['App']['GetLocalDisplayBaseURL']();
-}
-
-export function GetDisplayLANBaseURL() {
-  return window['go']['main']['App']['GetDisplayLANBaseURL']();
-}
-
-export function OpenExternalDisplayWindow(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['main']['App']['OpenExternalDisplayWindow'](arg1, arg2, arg3, arg4, arg5);
-}
-
 export function GetDBStatus() {
   return window['go']['main']['App']['GetDBStatus']();
 }
 
 export function GetDevToken() {
   return window['go']['main']['App']['GetDevToken']();
+}
+
+export function GetDisplayLANBaseURL() {
+  return window['go']['main']['App']['GetDisplayLANBaseURL']();
+}
+
+export function GetLocalDisplayBaseURL() {
+  return window['go']['main']['App']['GetLocalDisplayBaseURL']();
 }
 
 export function GetSyncQueueStatus() {
@@ -108,6 +104,10 @@ export function IsBackendReady() {
 
 export function LoadDeviceConfig() {
   return window['go']['main']['App']['LoadDeviceConfig']();
+}
+
+export function OpenExternalDisplayWindow(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['OpenExternalDisplayWindow'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function PrepareForUpdate() {
