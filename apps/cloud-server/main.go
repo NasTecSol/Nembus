@@ -262,6 +262,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 				tenantManager.InvalidateNegativeCache(slug)
 			},
 		}
+		provSvc.StartWorker(context.Background())
 		router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(provSvc))
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)

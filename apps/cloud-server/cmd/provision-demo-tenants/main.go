@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -17,8 +18,12 @@ import (
 )
 
 func main() {
-	seedMaster := flag.Bool("seed-master", false, "Seed golden catalog into master DB")
-	tenants := flag.String("tenants", "demo-retail,demo-coffee,demo-wholesale,demo-zatca", "Comma-separated slugs to provision")
+	publish := flag.Bool("publish", false, "Publish canonical Go catalog release & templates into master DB")
+	seedMaster := flag.Bool("seed-master", false, "Alias for -publish")
+	tenants := flag.String("tenants", "", "Comma-separated demo-* slugs to provision (e.g. demo-retail,demo-coffee,demo-wholesale,demo-zatca)")
+	verifySlug := flag.String("verify", "", "Verify a provisioned tenant slug and emit JSON report")
+	resetSlug := flag.String("reset", "", "Reset and drop DB for a demo-* slug tracked in provision_jobs")
+	dryRunSlug := flag.String("upgrade-dry-run", "", "Run catalog upgrade dry-run for a tenant slug")
 	migrations := flag.String("migrations", "", "Atlas migrations directory")
 	flag.Parse()
 
@@ -30,17 +35,34 @@ func main() {
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, masterURL)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal(tenantprovision.SanitizeError(err))
 	}
 	defer pool.Close()
-	repo := repository.New(pool)
 
+	// Safety guardrail: refuse non-localhost DBs for CLI demo operations.
+	if err := tenantprovision.ValidateLocalhostPool(pool); err != nil {
+		log.Fatalf("REFUSED: %v", err)
+	}
+	fmt.Printf("Connected to localhost master DB: host=%s db=%s\n", pool.Config().ConnConfig.Host, pool.Config().ConnConfig.Database)
+
+	repo := repository.New(pool)
 	migDir := *migrations
 	if migDir == "" {
 		wd, _ := os.Getwd()
-		migDir = filepath.Join(wd, "..", "..", "..", "packages", "core", "db", "migrations")
+		candidates := []string{
+			filepath.Join(wd, "packages", "core", "db", "migrations"),
+			filepath.Join(wd, "..", "..", "packages", "core", "db", "migrations"),
+		}
+		for _, c := range candidates {
+			if st, err := os.Stat(c); err == nil && st.IsDir() {
+				migDir, _ = filepath.Abs(c)
+				break
+			}
+		}
 	}
-	migDir, _ = filepath.Abs(migDir)
+	if migDir != "" {
+		migDir, _ = filepath.Abs(migDir)
+	}
 
 	svc := &tenantprovision.Service{
 		MasterPool:    pool,
@@ -48,57 +70,116 @@ func main() {
 		MigrationsDir: migDir,
 	}
 
-	if *seedMaster {
-		if err := svc.SeedMasterGoldenCatalog(ctx); err != nil {
-			log.Fatalf("seed master: %v", err)
-		}
-		log.Println("master golden catalog seeded")
-	}
-
-	specs := []struct {
-		slug    string
-		profile tenantcatalog.ProfileCode
-		zatca   bool
-		sap     bool
-		store   string
-	}{
-		{"demo-retail", tenantcatalog.ProfileRetail, false, false, "retail"},
-		{"demo-coffee", tenantcatalog.ProfileCoffee, false, false, "coffee_shop"},
-		{"demo-wholesale", tenantcatalog.ProfileWholesale, false, true, "wholesale"},
-		{"demo-zatca", tenantcatalog.ProfileEnterprise, true, false, "retail"},
-	}
-
-	want := map[string]struct{}{}
-	for _, s := range strings.Split(*tenants, ",") {
-		want[strings.TrimSpace(s)] = struct{}{}
-	}
-
-	for _, sp := range specs {
-		if len(want) > 0 {
-			if _, ok := want[sp.slug]; !ok {
-				continue
-			}
-		}
-		name := strings.ReplaceAll(sp.slug, "-", " ")
-		res, err := svc.Provision(ctx, tenantprovision.Request{
-			TenantName:       name,
-			Slug:             sp.slug,
-			Profile:          sp.profile,
-			OrganizationName: name + " Org",
-			OrganizationCode: strings.ToUpper(strings.ReplaceAll(sp.slug, "-", "_")),
-			Stores: []tenantprovision.StoreInput{
-				{Name: "Main", Code: "MAIN", StoreType: sp.store},
-			},
-			AdminUsername: "admin",
-			AdminEmail:    "admin@" + sp.slug + ".nembus.local",
-			AdminPassword: "ChangeMe!" + sp.slug,
-			EnableSAP:     sp.sap,
-			EnableZATCA:   sp.zatca,
-		})
+	if *publish || *seedMaster {
+		rel, err := svc.PublishRelease(ctx, "cli-publish")
 		if err != nil {
-			log.Printf("provision %s: %v", sp.slug, err)
+			log.Fatalf("publish release: %v", err)
+		}
+		b, _ := json.MarshalIndent(rel, "", "  ")
+		fmt.Println(string(b))
+	}
+
+	if *resetSlug != "" {
+		if err := tenantprovision.ValidateDemoSlug(*resetSlug); err != nil {
+			log.Fatalf("reset refused: %v", err)
+		}
+		var jobID string
+		err := pool.QueryRow(ctx, `SELECT id::text FROM provision_jobs WHERE slug = $1 ORDER BY created_at DESC LIMIT 1`, *resetSlug).Scan(&jobID)
+		if err != nil {
+			log.Fatalf("no provision_job found for %s: %v", *resetSlug, err)
+		}
+		if err := svc.ResetJob(ctx, jobID); err != nil {
+			log.Fatalf("reset %s: %v", *resetSlug, err)
+		}
+		fmt.Printf("RESET OK slug=%s job=%s\n", *resetSlug, jobID)
+		return
+	}
+
+	if *verifySlug != "" {
+		rep, err := svc.VerifyTenant(ctx, *verifySlug)
+		if err != nil {
+			log.Fatalf("verify %s: %v", *verifySlug, err)
+		}
+		b, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(b))
+		if !rep.Passed {
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *dryRunSlug != "" {
+		rep, err := svc.UpgradeDryRun(ctx, *dryRunSlug)
+		if err != nil {
+			log.Fatalf("upgrade-dry-run %s: %v", *dryRunSlug, err)
+		}
+		b, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(b))
+		return
+	}
+
+	if strings.TrimSpace(*tenants) == "" {
+		return
+	}
+
+	specs := map[string]struct {
+		profile   tenantcatalog.ProfileCode
+		zatca     bool
+		zatcaMode string
+		sap       bool
+		zk        bool
+		store     string
+	}{
+		"demo-retail":    {tenantcatalog.ProfileRetail, false, "disabled", false, false, "retail"},
+		"demo-coffee":    {tenantcatalog.ProfileCoffee, false, "disabled", false, false, "coffee_shop"},
+		"demo-wholesale": {tenantcatalog.ProfileWholesale, false, "disabled", true, false, "wholesale"},
+		"demo-zatca":     {tenantcatalog.ProfileEnterprise, true, "simulation", true, true, "retail"},
+	}
+
+	for _, rawSlug := range strings.Split(*tenants, ",") {
+		slug := strings.ToLower(strings.TrimSpace(rawSlug))
+		if slug == "" {
 			continue
 		}
-		fmt.Printf("OK %s db=%s org=%d user=%d\n", res.Slug, res.Database, res.OrganizationID, res.AdminUserID)
+		if err := tenantprovision.ValidateDemoSlug(slug); err != nil {
+			log.Fatalf("REFUSED slug %q: %v", slug, err)
+		}
+		sp, ok := specs[slug]
+		if !ok {
+			sp = specs["demo-retail"]
+		}
+		name := strings.ReplaceAll(slug, "-", " ")
+		storeIn := tenantprovision.StoreInput{Name: "Main Store", Code: "MAIN", StoreType: sp.store}
+		if sp.sap {
+			storeIn.SAP = &tenantprovision.SAPStoreMapping{
+				Warehouse:    "WH-MAIN",
+				TaxCode:      "VAT15",
+				CustomerCode: "WALK-IN",
+				Series:       "POS-MAIN",
+			}
+		}
+		res, err := svc.Provision(ctx, tenantprovision.Request{
+			TenantName:       name,
+			Slug:             slug,
+			Profile:          sp.profile,
+			OrganizationName: name + " Org",
+			OrganizationCode: strings.ToUpper(strings.ReplaceAll(slug, "-", "_")),
+			CurrencyCode:     "SAR",
+			Timezone:         "Asia/Riyadh",
+			Stores:           []tenantprovision.StoreInput{storeIn},
+			AdminUsername:    "admin",
+			AdminEmail:       "admin@" + slug + ".nembus.local",
+			EnableSAP:        sp.sap,
+			EnableZATCA:      sp.zatca,
+			ZATCAMode:        sp.zatcaMode,
+			EnableZK:         sp.zk,
+			PolicyPreset:     "standard",
+		})
+		if err != nil {
+			log.Fatalf("provision %s: %v", slug, err)
+		}
+		// Never print plaintext password to logs!
+		fmt.Printf("OK slug=%s db=%s org=%d admin_id=%d catalog_v=%d hash=%s must_change_pw=%v\n",
+			res.Slug, res.Database, res.OrganizationID, res.AdminUserID, res.CatalogVersion, res.CatalogHash[:12], res.MustChangePassword)
 	}
 }

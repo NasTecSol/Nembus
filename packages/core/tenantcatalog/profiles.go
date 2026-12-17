@@ -46,7 +46,7 @@ var Profiles = map[ProfileCode]Profile{
 		Label:       "Enterprise (full cloud)",
 		Description: "Full module set including admin, ZATCA, and tenant management.",
 		ModuleCodes: []string{
-			"dashboard", "tenants", "organizations", "users", "stores", "pos", "cashiers",
+			"dashboard", "organizations", "users", "stores", "pos", "cashiers",
 			"products", "inventory", "customers", "suppliers", "purchasing", "wholesale",
 			"restaurant", "zatca", "reports", "admin", "settings",
 		},

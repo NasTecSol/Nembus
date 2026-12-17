@@ -717,6 +717,17 @@ type CashierSession struct {
 	UpdatedAt            pgtype.Timestamp `json:"updated_at"`
 }
 
+type CatalogRelease struct {
+	ID          int32           `json:"id"`
+	Version     int32           `json:"version"`
+	ContentHash string          `json:"content_hash"`
+	Status      string          `json:"status"`
+	Payload     json.RawMessage `json:"payload"`
+	PublishedBy string          `json:"published_by"`
+	PublishedAt time.Time       `json:"published_at"`
+	CreatedAt   time.Time       `json:"created_at"`
+}
+
 type ChangeLog struct {
 	Seq        int64           `json:"seq"`
 	EntityType string          `json:"entity_type"`
@@ -1500,6 +1511,20 @@ type OrderStatusHistory struct {
 	UpdatedAt       pgtype.Timestamp  `json:"updated_at"`
 }
 
+type OrgPolicy struct {
+	ID                 int32           `json:"id"`
+	OrganizationID     int32           `json:"organization_id"`
+	StoreID            pgtype.Int4     `json:"store_id"`
+	PolicyDefinitionID int32           `json:"policy_definition_id"`
+	PolicyKey          string          `json:"policy_key"`
+	Value              json.RawMessage `json:"value"`
+	CatalogOrigin      string          `json:"catalog_origin"`
+	ContentHash        string          `json:"content_hash"`
+	IsCustomized       bool            `json:"is_customized"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
+
 type Organization struct {
 	ID                   int32            `json:"id"`
 	Name                 string           `json:"name"`
@@ -1563,6 +1588,56 @@ type Permission struct {
 	Description pgtype.Text      `json:"description"`
 	Metadata    json.RawMessage  `json:"metadata"`
 	CreatedAt   pgtype.Timestamp `json:"created_at"`
+}
+
+type PolicyDefinition struct {
+	ID            int32           `json:"id"`
+	Key           string          `json:"key"`
+	Domain        string          `json:"domain"`
+	Name          string          `json:"name"`
+	Description   string          `json:"description"`
+	ValueType     string          `json:"value_type"`
+	DefaultValue  json.RawMessage `json:"default_value"`
+	OverrideLevel string          `json:"override_level"`
+	CatalogOrigin string          `json:"catalog_origin"`
+	ContentHash   string          `json:"content_hash"`
+	IsActive      bool            `json:"is_active"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+}
+
+type PolicyRule struct {
+	ID                 int32           `json:"id"`
+	OrganizationID     int32           `json:"organization_id"`
+	StoreID            pgtype.Int4     `json:"store_id"`
+	Key                string          `json:"key"`
+	Domain             string          `json:"domain"`
+	Resource           string          `json:"resource"`
+	Condition          json.RawMessage `json:"condition"`
+	Action             string          `json:"action"`
+	RequiredPermission string          `json:"required_permission"`
+	TargetRoleCode     string          `json:"target_role_code"`
+	IsEnabled          bool            `json:"is_enabled"`
+	CatalogOrigin      string          `json:"catalog_origin"`
+	ContentHash        string          `json:"content_hash"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
+
+type PolicyRuleDefault struct {
+	ID                 int32           `json:"id"`
+	TemplateCode       string          `json:"template_code"`
+	RuleKey            string          `json:"rule_key"`
+	Domain             string          `json:"domain"`
+	Resource           string          `json:"resource"`
+	Condition          json.RawMessage `json:"condition"`
+	Action             string          `json:"action"`
+	RequiredPermission string          `json:"required_permission"`
+	TargetRoleCode     string          `json:"target_role_code"`
+	IsEnabled          bool            `json:"is_enabled"`
+	CatalogOrigin      string          `json:"catalog_origin"`
+	ContentHash        string          `json:"content_hash"`
+	CreatedAt          time.Time       `json:"created_at"`
 }
 
 type PosPayment struct {
@@ -1868,6 +1943,38 @@ type Promotion struct {
 	Metadata            json.RawMessage  `json:"metadata"`
 	CreatedAt           pgtype.Timestamp `json:"created_at"`
 	UpdatedAt           pgtype.Timestamp `json:"updated_at"`
+}
+
+type ProvisionJob struct {
+	ID                 uuid.UUID          `json:"id"`
+	Slug               string             `json:"slug"`
+	TemplateCode       string             `json:"template_code"`
+	ReleaseVersion     int32              `json:"release_version"`
+	DatabaseName       string             `json:"database_name"`
+	Status             string             `json:"status"`
+	CurrentStep        string             `json:"current_step"`
+	ErrorMessage       string             `json:"error_message"`
+	RequestPayload     json.RawMessage    `json:"request_payload"`
+	ResultPayload      json.RawMessage    `json:"result_payload"`
+	OneTimePasswordEnc string             `json:"one_time_password_enc"`
+	PasswordViewedAt   pgtype.Timestamptz `json:"password_viewed_at"`
+	CreatedBy          string             `json:"created_by"`
+	Attempts           int32              `json:"attempts"`
+	LockedBy           string             `json:"locked_by"`
+	HeartbeatAt        pgtype.Timestamptz `json:"heartbeat_at"`
+	CreatedAt          time.Time          `json:"created_at"`
+	UpdatedAt          time.Time          `json:"updated_at"`
+}
+
+type ProvisionJobStep struct {
+	ID           int32              `json:"id"`
+	JobID        uuid.UUID          `json:"job_id"`
+	StepName     string             `json:"step_name"`
+	StepOrder    int32              `json:"step_order"`
+	Status       string             `json:"status"`
+	ErrorMessage string             `json:"error_message"`
+	StartedAt    pgtype.Timestamptz `json:"started_at"`
+	FinishedAt   pgtype.Timestamptz `json:"finished_at"`
 }
 
 type PurchaseAnalytic struct {
@@ -3008,6 +3115,21 @@ type Tenant struct {
 	Settings   json.RawMessage  `json:"settings"`
 	CreatedAt  pgtype.Timestamp `json:"created_at"`
 	UpdatedAt  pgtype.Timestamp `json:"updated_at"`
+}
+
+type TenantTemplate struct {
+	ID                  int32           `json:"id"`
+	ReleaseID           int32           `json:"release_id"`
+	Code                string          `json:"code"`
+	Label               string          `json:"label"`
+	Description         string          `json:"description"`
+	ModuleCodes         json.RawMessage `json:"module_codes"`
+	StoreTypes          json.RawMessage `json:"store_types"`
+	DefaultIntegrations json.RawMessage `json:"default_integrations"`
+	DomainDefaults      json.RawMessage `json:"domain_defaults"`
+	ContentHash         string          `json:"content_hash"`
+	IsActive            bool            `json:"is_active"`
+	CreatedAt           time.Time       `json:"created_at"`
 }
 
 type TransferRequest struct {

@@ -1,45 +1,11 @@
 {
-  "version": "v1",
-  "description": "Golden navigation superset and per-tenant catalog bootstrap contract",
-  "generated_from": "packages/core/tenantcatalog",
-  "profiles": {
-    "retail": {
-      "module_codes": ["dashboard", "stores", "pos", "cashiers", "products", "inventory", "customers", "reports", "settings"]
-    },
-    "coffee_shop": {
-      "module_codes": ["dashboard", "stores", "pos", "cashiers", "products", "inventory", "customers", "restaurant", "reports", "settings"]
-    },
-    "wholesale": {
-      "module_codes": ["dashboard", "organizations", "stores", "pos", "products", "inventory", "customers", "suppliers", "purchasing", "wholesale", "reports", "settings"]
-    },
-    "enterprise": {
-      "module_codes": ["dashboard", "tenants", "organizations", "users", "stores", "pos", "cashiers", "products", "inventory", "customers", "suppliers", "purchasing", "wholesale", "restaurant", "zatca", "reports", "admin", "settings"]
-    }
-  },
-  "master_tables": [
-    "modules",
-    "menus",
-    "submenus",
-    "permissions",
-    "module_permissions",
-    "menu_permissions",
-    "submenu_permissions",
-    "roles",
-    "role_permissions"
+  "content_hash": "cd8e61600886d995f6c05a241d8e3e59e2cf94c497a3f3021aeb928342166bd7",
+  "generated_by": "go generate ./tenantcatalog/...",
+  "profiles": [
+    "retail",
+    "coffee_shop",
+    "wholesale",
+    "enterprise"
   ],
-  "per_tenant_catalog_seed": {
-    "admin_role_code": "tenant_admin",
-    "admin_username_default": "admin",
-    "products": [
-      { "sku": "SEED-PLAIN", "has_variants": false },
-      { "sku": "SEED-VARIANT", "has_variants": true, "variant_count_min": 2 }
-    ],
-    "price_lists": [
-      { "code": "RETAIL", "price_list_type": "retail" },
-      { "code": "WHOLESALE", "price_list_type": "wholesale" }
-    ],
-    "tax_category_code": "VAT15",
-    "uom_code": "EA",
-    "currency_code": "SAR"
-  }
+  "schema_version": 1
 }

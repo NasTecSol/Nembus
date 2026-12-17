@@ -36,7 +36,7 @@ func modDashboard() GoldenModule {
 
 func modTenants() GoldenModule {
 	return GoldenModule{
-		Code: "tenants", Name: "Tenant management", Icon: "building", Order: 2,
+		Code: "tenants", Name: "Tenant management", Icon: "building", Order: 2, MasterOnly: true,
 		Menus: []GoldenMenu{
 			{Code: "tenant_list", Name: "Tenants", RoutePath: "/admin/tenants/list", Icon: "list", Order: 1,
 				Submenus: []GoldenSubmenu{
