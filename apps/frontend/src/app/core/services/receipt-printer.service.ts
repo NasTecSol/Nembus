@@ -89,6 +89,49 @@ export class ReceiptPrinterService {
     }
   }
 
+  /**
+   * Dispatches a non-blocking Kitchen Order Ticket (KOT) to the configured kitchen/station printer.
+   * Never opens a blocking error modal so kitchen order flow stays uninterrupted if a physical printer is offline.
+   */
+  async printKitchenTicket(payload: PrintPayload): Promise<'success' | 'skipped'> {
+    if (this.capabilities.isMobile) {
+      try {
+        await this.nativePrinter.printWithConfig(payload.receipt);
+        return 'success';
+      } catch (err: any) {
+        console.warn('⚠️ Mobile kitchen ticket print skipped (printer unavailable):', err);
+        return 'skipped';
+      }
+    }
+
+    const url = 'http://localhost:8080/api/print/receipt';
+    let savedKitchen: Record<string, any> = {};
+    try {
+      savedKitchen = JSON.parse(localStorage.getItem('kitchen_printer_settings') ?? '{}') || {};
+    } catch {
+      savedKitchen = {};
+    }
+
+    const kitchenPayload = this.enrichDesktopPayload({
+      ...payload,
+      printer: {
+        mode: String(savedKitchen['mode'] ?? payload.printer?.mode ?? 'usb'),
+        printer_name: String(savedKitchen['printer_name'] ?? payload.printer?.printer_name ?? 'POS-Kitchen'),
+        network_ip: String(savedKitchen['network_ip'] ?? payload.printer?.network_ip ?? ''),
+        network_port: String(savedKitchen['network_port'] ?? payload.printer?.network_port ?? '9100'),
+        serial_port: String(savedKitchen['serial_port'] ?? payload.printer?.serial_port ?? 'COM1'),
+      },
+    });
+
+    try {
+      await firstValueFrom(this.http.post<any>(url, kitchenPayload));
+      return 'success';
+    } catch (err: any) {
+      console.warn('⚠️ Kitchen ticket print skipped (printer unavailable):', err);
+      return 'skipped';
+    }
+  }
+
   private notifyReceiptPrinted(response: any): void {
     if (response?.data?.qr_status === 'not_reported' || response?.data?.qr_status === 'unavailable') {
       this.toastr.warning('Receipt printed without ZATCA QR; reporting is still pending or unavailable');
