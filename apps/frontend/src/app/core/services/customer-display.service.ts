@@ -19,6 +19,7 @@ export class CustomerDisplayService implements OnDestroy {
   private isBroadcasting = false;
   private subscriptions = new Subscription();
   private stateApiBase = environment.baseUrl;
+  private orderCompletedHoldUntil = 0;
 
   constructor(private store: Store, private http: HttpClient) {
     const bridge = (window as any)?.go?.main?.App;
@@ -153,7 +154,7 @@ export class CustomerDisplayService implements OnDestroy {
     const baseUrl = wailsApp?.GetLocalDisplayBaseURL
       ? await wailsApp.GetLocalDisplayBaseURL()
       : (window.location.origin.startsWith('http') ? window.location.origin : environment.baseUrl);
-    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/index.html?route=customer-display`;
+    const displayUrl = `${String(baseUrl).replace(/\/$/, '')}/?route=customer-display`;
     if (wailsApp?.OpenExternalDisplayWindow) {
       try {
         await wailsApp.OpenExternalDisplayWindow(displayUrl, left, top, width, height);
@@ -224,6 +225,8 @@ export class CustomerDisplayService implements OnDestroy {
     qrMode: 'order_tracker' | 'receipt' = 'order_tracker',
     qrUrl?: string | null
   ): void {
+    const holdMs = qrMode === 'order_tracker' ? 25000 : 15000;
+    this.orderCompletedHoldUntil = Date.now() + holdMs;
     const cartSnapshot = CustomerDisplayService.mapRestaurantOrderToCart(order);
     this.postMessage({
       type: 'ORDER_SENT_TO_KITCHEN',
@@ -247,6 +250,8 @@ export class CustomerDisplayService implements OnDestroy {
     qrMode: 'order_tracker' | 'receipt' = 'receipt',
     qrUrl?: string | null
   ): void {
+    const holdMs = qrMode === 'order_tracker' ? 25000 : 15000;
+    this.orderCompletedHoldUntil = Date.now() + holdMs;
     this.postMessage({
       type: 'ORDER_COMPLETED',
       payload: cart,
@@ -257,13 +262,21 @@ export class CustomerDisplayService implements OnDestroy {
   }
 
   private broadcastCart(cart: CartStateModel): void {
-    this.postMessage({
-      type: 'CART_UPDATE',
-      payload: cart
-    });
+    const hasActiveContent = Boolean((cart?.items && cart.items.length > 0) || cart?.customer?.name);
+    if (hasActiveContent) {
+      this.orderCompletedHoldUntil = 0;
+    }
+    const skipRemotePublish = !hasActiveContent && Date.now() < this.orderCompletedHoldUntil;
+    this.postMessage(
+      {
+        type: 'CART_UPDATE',
+        payload: cart
+      },
+      skipRemotePublish
+    );
   }
 
-  private postMessage(message: Record<string, any>): void {
+  private postMessage(message: Record<string, any>, skipRemotePublish = false): void {
     try {
       localStorage.setItem(CFD_STORAGE_KEY, JSON.stringify({ ...message, timestamp: Date.now() }));
     } catch {
@@ -274,7 +287,9 @@ export class CustomerDisplayService implements OnDestroy {
     } catch (e) {
       console.error('CustomerDisplayService: Failed to broadcast message', e);
     }
-    this.publishState(message);
+    if (!skipRemotePublish) {
+      this.publishState(message);
+    }
   }
 
   private publishState(state: unknown): void {

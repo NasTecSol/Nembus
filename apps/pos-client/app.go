@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	gosync "sync"
 	"sync/atomic"
 	"time"
 
@@ -207,6 +210,51 @@ func (a *App) OpenExternalDisplayWindow(url string, left, top, width, height int
 		return fmt.Errorf("display URL is required")
 	}
 	return openExternalDisplayWindow(url, left, top, width, height)
+}
+
+type displayHandoffEntry struct {
+	Token        string `json:"token"`
+	TenantID     string `json:"tenant_id"`
+	StoreID      string `json:"store_id"`
+	StoreData    string `json:"store_data"`
+	CurrencyCode string `json:"currency_code"`
+	ExpiresAt    time.Time
+}
+
+var (
+	displayHandoffMu gosync.Mutex
+	displayHandoffs  = make(map[string]displayHandoffEntry)
+)
+
+// CreateDisplayHandoff creates a short-lived, single-use handoff code so an external
+// display window on localhost can authenticate without prompting the cashier again.
+func (a *App) CreateDisplayHandoff(token, tenantID, storeID, storeData, currencyCode string) (string, error) {
+	if strings.TrimSpace(token) == "" {
+		return "", fmt.Errorf("session token is required")
+	}
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generate handoff code: %w", err)
+	}
+	code := hex.EncodeToString(buf)
+	now := time.Now()
+
+	displayHandoffMu.Lock()
+	defer displayHandoffMu.Unlock()
+	for k, v := range displayHandoffs {
+		if now.After(v.ExpiresAt) {
+			delete(displayHandoffs, k)
+		}
+	}
+	displayHandoffs[code] = displayHandoffEntry{
+		Token:        token,
+		TenantID:     tenantID,
+		StoreID:      storeID,
+		StoreData:    storeData,
+		CurrencyCode: currencyCode,
+		ExpiresAt:    now.Add(60 * time.Second),
+	}
+	return code, nil
 }
 
 // CheckForUpdates queries GitHub releases to detect newer versions.
@@ -956,6 +1004,32 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 		ExtraMiddleware:     extraMiddleware,
 	})
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	r.GET("/api/display/handoff", func(c *gin.Context) {
+		code := strings.TrimSpace(c.Query("code"))
+		if code == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "code is required"})
+			return
+		}
+		now := time.Now()
+		displayHandoffMu.Lock()
+		entry, ok := displayHandoffs[code]
+		if ok {
+			delete(displayHandoffs, code)
+		}
+		displayHandoffMu.Unlock()
+
+		if !ok || now.After(entry.ExpiresAt) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired handoff code"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"token":         entry.Token,
+			"tenant_id":     entry.TenantID,
+			"store_id":      entry.StoreID,
+			"store_data":    entry.StoreData,
+			"currency_code": entry.CurrencyCode,
+		})
+	})
 	frontendAssets, err := fs.Sub(assets, "frontend/dist")
 	if err == nil {
 		files := http.FS(frontendAssets)
@@ -966,15 +1040,27 @@ func buildDesktopRouter(tenantManager *manager.Manager, masterRepo *repository.Q
 				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 				return
 			}
-			if path == "" {
-				path = "index.html"
+			if path == "" || path == "index.html" {
+				indexBytes, readErr := fs.ReadFile(frontendAssets, "index.html")
+				if readErr != nil {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				c.Data(http.StatusOK, "text/html; charset=utf-8", indexBytes)
+				return
 			}
 			if _, statErr := fs.Stat(frontendAssets, path); statErr != nil {
 				if filepath.Ext(path) != "" {
 					c.Status(http.StatusNotFound)
 					return
 				}
-				path = "index.html"
+				indexBytes, readErr := fs.ReadFile(frontendAssets, "index.html")
+				if readErr != nil {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				c.Data(http.StatusOK, "text/html; charset=utf-8", indexBytes)
+				return
 			}
 			c.Request.URL.Path = "/" + path
 			fileServer.ServeHTTP(c.Writer, c.Request)
