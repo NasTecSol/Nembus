@@ -251,7 +251,7 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 		{Key: "role.tenant_admin", Code: "tenant_admin", Name: "Tenant Administrator", Description: "Full tenant access", IsSystemRole: true, Permissions: adminPerms},
 		{Key: "role.manager", Code: "manager", Name: "Store Manager", Description: "Store operations, pricing, and approvals", IsSystemRole: true, Permissions: append(modPerms("dashboard", "stores", "pos", "products", "inventory", "customers", "reports"), "approvals:review", "policies:manage", "notifications:manage", "uom:manage")},
 		{Key: "role.cashier", Code: "cashier", Name: "Cashier", Description: "POS checkout and customer lookup", IsSystemRole: true, Permissions: modPerms("dashboard", "pos", "cashiers", "customers")},
-		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "reports", "purchasing", "wholesale", "zatca"), "tax:manage", "payments:manage", "approvals:review")},
+		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", "zatca"), "tax:manage", "payments:manage", "approvals:review")},
 		{Key: "role.approver", Code: "approver", Name: "Approver", Description: "Review and approve threshold requests", IsSystemRole: true, Permissions: append(modPerms("dashboard", "purchasing", "reports"), "approvals:review")},
 		{Key: "role.warehouse", Code: "warehouse", Name: "Warehouse Operator", Description: "Inventory, UOM, and supplier receiving", IsSystemRole: true, Permissions: append(modPerms("dashboard", "inventory", "products", "suppliers", "purchasing"), "uom:manage")},
 	}
@@ -301,6 +301,36 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 	}
 }
 
+func baseChartOfAccounts() []ChartOfAccountTemplate {
+	return []ChartOfAccountTemplate{
+		{Key: "coa.1000", Code: "1000", Name: "Assets", Type: "asset"},
+		{Key: "coa.1010", Code: "1010", Name: "Cash on Hand (SAR)", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1020", Code: "1020", Name: "Card & Geidea Clearing", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1100", Code: "1100", Name: "Accounts Receivable", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1200", Code: "1200", Name: "Merchandise Inventory", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.2000", Code: "2000", Name: "Liabilities", Type: "liability"},
+		{Key: "coa.2010", Code: "2010", Name: "Accounts Payable", Type: "liability", ParentCode: "2000"},
+		{Key: "coa.2100", Code: "2100", Name: "VAT Output Payable (15%)", Type: "liability", ParentCode: "2000"},
+		{Key: "coa.3000", Code: "3000", Name: "Owner Equity", Type: "equity"},
+		{Key: "coa.4000", Code: "4000", Name: "Sales Revenue", Type: "revenue"},
+		{Key: "coa.5000", Code: "5000", Name: "Cost of Goods Sold", Type: "expense"},
+		{Key: "coa.6000", Code: "6000", Name: "Operating Expenses", Type: "expense"},
+	}
+}
+
+func baseGLMappings() []GLMappingTemplate {
+	return []GLMappingTemplate{
+		{Key: "glm.cash", MappingType: "cash", AccountCode: "1010"},
+		{Key: "glm.card_clearing", MappingType: "card_clearing", AccountCode: "1020"},
+		{Key: "glm.ar", MappingType: "ar", AccountCode: "1100"},
+		{Key: "glm.inventory", MappingType: "inventory", AccountCode: "1200"},
+		{Key: "glm.ap", MappingType: "ap", AccountCode: "2010"},
+		{Key: "glm.vat_payable", MappingType: "vat_payable", AccountCode: "2100"},
+		{Key: "glm.sales_revenue", MappingType: "sales_revenue", AccountCode: "4000"},
+		{Key: "glm.cogs", MappingType: "cogs", AccountCode: "5000"},
+	}
+}
+
 // DomainBundleForProfile builds the complete §2A domain seed bundle for a profile.
 func DomainBundleForProfile(profile ProfileCode) DomainBundle {
 	return DomainBundle{
@@ -320,6 +350,8 @@ func DomainBundleForProfile(profile ProfileCode) DomainBundle {
 		RoleTemplates:          baseRoleTemplates(profile),
 		PriceLists:             basePriceLists(),
 		Products:               baseProducts(profile),
+		ChartOfAccounts:        baseChartOfAccounts(),
+		GLMappings:             baseGLMappings(),
 	}
 }
 

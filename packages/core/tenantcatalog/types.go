@@ -211,6 +211,20 @@ type SampleProductTemplate struct {
 	Variants       []SampleVariantTemplate `json:"variants,omitempty"`
 }
 
+type ChartOfAccountTemplate struct {
+	Key        string `json:"key"`
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	Type       string `json:"type"` // asset | liability | equity | revenue | expense
+	ParentCode string `json:"parent_code,omitempty"`
+}
+
+type GLMappingTemplate struct {
+	Key         string `json:"key"`
+	MappingType string `json:"mapping_type"`
+	AccountCode string `json:"account_code"`
+}
+
 // DomainBundle holds all §2A seed templates for a specific profile.
 type DomainBundle struct {
 	UOMs                   []UOMTemplate                   `json:"uoms"`
@@ -229,6 +243,8 @@ type DomainBundle struct {
 	RoleTemplates          []RoleTemplate                  `json:"role_templates"`
 	PriceLists             []SamplePriceListTemplate       `json:"price_lists"`
 	Products               []SampleProductTemplate         `json:"products"`
+	ChartOfAccounts        []ChartOfAccountTemplate        `json:"chart_of_accounts"`
+	GLMappings             []GLMappingTemplate             `json:"gl_mappings"`
 }
 
 // ReleaseSnapshot is the canonical immutable master catalog release payload.

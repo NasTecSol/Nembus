@@ -97,6 +97,8 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 	uomConvs := count("product_uom_conversions", `SELECT COUNT(*) FROM product_uom_conversions`)
 	customers := count("customers", `SELECT COUNT(*) FROM customers WHERE is_active = true`)
 	stores := count("stores", `SELECT COUNT(*) FROM stores WHERE is_active = true`)
+	coaAccounts := count("coa_accounts", `SELECT COUNT(*) FROM chart_of_accounts WHERE is_active = true`)
+	glMappings := count("gl_mappings", `SELECT COUNT(*) FROM gl_account_mappings`)
 
 	// Org catalog version/hash stamp
 	var orgMetaRaw []byte
@@ -180,6 +182,7 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 	assertCheck("roles_and_admin", roles >= 6 && adminAssigned >= 1 && mustChangeCount >= 1 && masterOnlyLeaked == 0, "roles/admin invalid or master-only permission leaked")
 	assertCheck("products_and_price_lists", priceLists >= 2 && products >= 2 && variants >= 2 && uomConvs >= 2 && badProductUOM == 0 && customers >= 1, "products/variants/price lists/UOM conversions/customer incomplete")
 	assertCheck("stores_complete", stores > 0 && storesMissingSetup == 0, "one or more stores missing default price list or receipt settings")
+	assertCheck("accounting_coa_and_mappings", coaAccounts >= 10 && glMappings >= 6, fmt.Sprintf("accounting COA/GL mappings incomplete (coa=%d, mappings=%d)", coaAccounts, glMappings))
 	assertCheck("catalog_hash_matches_master", rep.HashMatchesMaster, fmt.Sprintf("catalog hash/version mismatch (tenant=%d/%s master=%d/%s)", rep.CatalogVersion, rep.CatalogHash, masterVer, masterHash))
 
 	rep.Passed = len(rep.Errors) == 0

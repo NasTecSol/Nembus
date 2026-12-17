@@ -19,6 +19,7 @@ func GoldenCatalog() []GoldenModule {
 		modWholesale(),
 		modRestaurant(),
 		modZatca(),
+		modAccounting(),
 		modReports(),
 		modAdmin(),
 		modSettings(),
@@ -167,6 +168,16 @@ func modZatca() GoldenModule {
 		Code: "zatca", Name: "ZATCA e-invoicing", Icon: "file-invoice", Order: 15,
 		Menus: []GoldenMenu{
 			{Code: "zatca", Name: "ZATCA", RoutePath: "/zatca", Icon: "file-invoice", Order: 1},
+		},
+	}
+}
+
+func modAccounting() GoldenModule {
+	return GoldenModule{
+		Code: "accounting", Name: "Accounting", Description: "Chart of Accounts and GL Mappings", Icon: "book", Order: 16,
+		Menus: []GoldenMenu{
+			{Code: "chart_of_accounts", Name: "Chart of Accounts", RoutePath: "/accounting/chart-of-accounts", Icon: "list", Order: 1},
+			{Code: "gl_mappings", Name: "GL Mappings", RoutePath: "/accounting/gl-mappings", Icon: "git-merge", Order: 2},
 		},
 	}
 }

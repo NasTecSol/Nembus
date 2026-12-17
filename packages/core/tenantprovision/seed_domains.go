@@ -486,5 +486,72 @@ func (s *Service) seedAllDomains(
 		return fmt.Errorf("seed default customer: %w", err)
 	}
 
+	// 13. Default Chart of Accounts (SAR retail SAP-aligned hierarchy) & GL Account Mappings
+	coaIDByCode := make(map[string]int32, len(bundle.ChartOfAccounts))
+	upsertCOA := func(acc tenantcatalog.ChartOfAccountTemplate, parentArg any) (int32, error) {
+		var id int32
+		_ = tx.QueryRow(ctx, `SELECT id FROM chart_of_accounts WHERE organization_id = $1 AND account_code = $2 LIMIT 1`, orgID, acc.Code).Scan(&id)
+		if id > 0 {
+			_, err := tx.Exec(ctx, `UPDATE chart_of_accounts SET account_name = $1, parent_account_id = $2, is_active = true WHERE id = $3`, acc.Name, parentArg, id)
+			return id, err
+		}
+		err := tx.QueryRow(ctx, `
+			INSERT INTO chart_of_accounts (organization_id, account_code, account_name, account_type, parent_account_id, is_active)
+			VALUES ($1,$2,$3,$4,$5,true)
+			RETURNING id`,
+			orgID, acc.Code, acc.Name, acc.Type, parentArg,
+		).Scan(&id)
+		return id, err
+	}
+	// Pass 1: top-level accounts (ParentCode == "")
+	for _, acc := range bundle.ChartOfAccounts {
+		if acc.ParentCode != "" {
+			continue
+		}
+		id, err := upsertCOA(acc, nil)
+		if err != nil {
+			return fmt.Errorf("seed coa %s: %w", acc.Code, err)
+		}
+		coaIDByCode[acc.Code] = id
+	}
+	// Pass 2: child accounts referencing parent_account_id
+	for _, acc := range bundle.ChartOfAccounts {
+		if acc.ParentCode == "" {
+			continue
+		}
+		var parentArg any = nil
+		if pid, ok := coaIDByCode[acc.ParentCode]; ok {
+			parentArg = pid
+		}
+		id, err := upsertCOA(acc, parentArg)
+		if err != nil {
+			return fmt.Errorf("seed coa child %s: %w", acc.Code, err)
+		}
+		coaIDByCode[acc.Code] = id
+	}
+	// Default org-level GL Account Mappings (idempotent check)
+	for _, m := range bundle.GLMappings {
+		accID, ok := coaIDByCode[m.AccountCode]
+		if !ok {
+			return fmt.Errorf("gl mapping %s references missing account code %s", m.MappingType, m.AccountCode)
+		}
+		var existing int
+		_ = tx.QueryRow(ctx, `
+			SELECT COUNT(*) FROM gl_account_mappings
+			WHERE organization_id = $1 AND mapping_type = $2 AND store_id IS NULL`,
+			orgID, m.MappingType,
+		).Scan(&existing)
+		if existing == 0 {
+			_, err := tx.Exec(ctx, `
+				INSERT INTO gl_account_mappings (organization_id, mapping_type, store_id, gl_account_id)
+				VALUES ($1,$2,NULL,$3)`,
+				orgID, m.MappingType, accID,
+			)
+			if err != nil {
+				return fmt.Errorf("seed gl_mapping %s: %w", m.MappingType, err)
+			}
+		}
+	}
+
 	return tx.Commit(ctx)
 }

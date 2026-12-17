@@ -8,7 +8,7 @@ var Profiles = map[ProfileCode]Profile{
 		Description: "Single or multi-store retail POS with inventory and customers.",
 		ModuleCodes: []string{
 			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
-			"customers", "reports", "settings",
+			"customers", "accounting", "reports", "settings",
 		},
 		StoreTypes: []string{"retail"},
 		Metadata: map[string]any{
@@ -21,7 +21,7 @@ var Profiles = map[ProfileCode]Profile{
 		Description: "Cafe or restaurant with kitchen, menus, and POS.",
 		ModuleCodes: []string{
 			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
-			"customers", "restaurant", "reports", "settings",
+			"customers", "restaurant", "accounting", "reports", "settings",
 		},
 		StoreTypes: []string{"restaurant", "coffee_shop"},
 		Metadata: map[string]any{
@@ -34,7 +34,7 @@ var Profiles = map[ProfileCode]Profile{
 		Description: "Wholesale, purchasing, suppliers, and warehouse stores.",
 		ModuleCodes: []string{
 			"dashboard", "organizations", "stores", "pos", "products", "inventory",
-			"customers", "suppliers", "purchasing", "wholesale", "reports", "settings",
+			"customers", "suppliers", "purchasing", "wholesale", "accounting", "reports", "settings",
 		},
 		StoreTypes: []string{"wholesale", "warehouse"},
 		Metadata: map[string]any{
@@ -48,7 +48,7 @@ var Profiles = map[ProfileCode]Profile{
 		ModuleCodes: []string{
 			"dashboard", "organizations", "users", "stores", "pos", "cashiers",
 			"products", "inventory", "customers", "suppliers", "purchasing", "wholesale",
-			"restaurant", "zatca", "reports", "admin", "settings",
+			"restaurant", "zatca", "accounting", "reports", "admin", "settings",
 		},
 		StoreTypes: []string{"retail", "restaurant", "coffee_shop", "wholesale", "warehouse"},
 		Metadata: map[string]any{

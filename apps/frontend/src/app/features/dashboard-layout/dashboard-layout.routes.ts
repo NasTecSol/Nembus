@@ -264,6 +264,20 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
+        path: "accounting",
+        loadChildren: () =>
+          import("../accounting/accounting.module").then(
+            (m) => m.AccountingModule
+          ),
+      },
+      {
+        path: "pos-dashboard",
+        loadChildren: () =>
+          import("../pos-dashboard/dashboard.routes").then(
+            (m) => m.POS_DASHBOARD_ROUTES
+          ),
+      },
+      {
         path: "**",
         redirectTo: "dashboard",
       },
