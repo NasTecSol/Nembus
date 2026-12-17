@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +11,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { ReceiptPrinterService } from '../../../../core/services/receipt-printer.service';
 import { SupervisorAuthModalComponent } from '../../../../shared/supervisor-auth-modal/supervisor-auth-modal.component';
+import { CurrencyService } from '../../../../core/services/currency.service';
 
 interface SessionSummary {
   session_id?: string;
@@ -112,17 +113,17 @@ export interface DenominationItem {
                   </div>
                   <div class="flex justify-between pt-1 border-t border-gray-200/60 font-medium">
                     <span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span>
-                    <span class="font-bold text-emerald-600">SAR {{ openingBalance }}</span>
+                    <span class="font-bold text-emerald-600">{{ currencyService.currency() }} {{ openingBalance }}</span>
                   </div>
                 </div>
 
                 <!-- Closing Balance Input -->
                 <div>
                   <label for="closingBalance" class="block text-xs font-semibold text-gray-700 mb-1">
-                    {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} <span class="text-red-500">*</span>
+                    {{ 'POS.CLOSE_SESSION.CLOSING_BALANCE_LABEL' | translate }} ({{ currencyService.currency() }}) <span class="text-red-500">*</span>
                   </label>
                   <div class="relative">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">SAR</span>
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-xs font-bold text-gray-400 pointer-events-none">{{ currencyService.currency() }}</span>
                     <input
                       id="closingBalance"
                       type="number"
@@ -141,7 +142,7 @@ export interface DenominationItem {
                 <div class="grid grid-cols-2 gap-2.5">
                   <div>
                     <label for="expectedBalance" class="block text-xs font-semibold text-gray-700 mb-1">
-                      {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }}
+                      {{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE_LABEL' | translate }} ({{ currencyService.currency() }})
                     </label>
                     <input
                       id="expectedBalance"
@@ -165,7 +166,7 @@ export interface DenominationItem {
                         'bg-rose-50 border-rose-200 text-rose-700': getVariance() < 0
                       }"
                     >
-                      <span class="whitespace-nowrap font-extrabold">{{ getVariance() >= 0 ? '+' : '' }}SAR {{ getVariance().toFixed(2) }}</span>
+                      <span class="whitespace-nowrap font-extrabold">{{ getVariance() >= 0 ? '+' : '' }}{{ currencyService.currency() }} {{ getVariance().toFixed(2) }}</span>
                       <span class="text-[10px] font-semibold uppercase text-end shrink-0 whitespace-nowrap">{{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}</span>
                     </div>
                   </div>
@@ -228,7 +229,7 @@ export interface DenominationItem {
                         <div class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center text-xs">
                           <i class="fas fa-coins"></i>
                         </div>
-                        <span class="text-sm font-bold text-white">{{ 'POS.CLOSE_SESSION.CURRENCY_COUNT_TITLE' | translate }}</span>
+                        <span class="text-sm font-bold text-white">{{ 'POS.CLOSE_SESSION.CURRENCY_COUNT_TITLE' | translate }} ({{ currencyService.currency() }})</span>
                       </div>
                       <div class="flex items-center gap-3">
                         <button
@@ -243,7 +244,7 @@ export interface DenominationItem {
                         </button>
                         <div class="text-end">
                           <span class="text-[10px] text-white/70 uppercase tracking-wide font-semibold block leading-none mb-0.5">Counted Cash</span>
-                          <span class="text-base font-black text-white">SAR {{ calculateDenominationsTotal().toFixed(2) }}</span>
+                          <span class="text-base font-black text-white">{{ currencyService.currency() }} {{ calculateDenominationsTotal().toFixed(2) }}</span>
                         </div>
                       </div>
                     </div>
@@ -270,7 +271,7 @@ export interface DenominationItem {
                               : 'bg-slate-50 border-slate-200 hover:border-selectedobj/50'"
                             (click)="selectDenom(denom)"
                           >
-                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.label }}</span>
+                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.value }} {{ currencyService.currency() }}</span>
                             <input
                               type="number"
                               min="0"
@@ -302,7 +303,7 @@ export interface DenominationItem {
                               : 'bg-slate-50 border-slate-200 hover:border-selectedobj/50'"
                             (click)="selectDenom(denom)"
                           >
-                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.label }}</span>
+                            <span class="text-[9px] font-bold leading-tight mb-1" [ngClass]="activeDenom === denom ? 'text-selectedobj' : 'text-slate-500'">{{ denom.value }} {{ currencyService.currency() }}</span>
                             <input
                               type="number"
                               min="0"
@@ -327,10 +328,10 @@ export interface DenominationItem {
                       <!-- Active denom display -->
                       <div class="rounded-lg px-2 py-2 text-center" style="background: linear-gradient(135deg, #0F172B 0%, #0d3a36 100%);">
                         <div class="text-[9px] text-white/60 uppercase tracking-wide leading-none font-semibold">Editing</div>
-                        <div class="text-xs font-black text-selectedobj truncate mt-0.5">{{ activeDenom ? activeDenom.label : 'Select a row' }}</div>
+                        <div class="text-xs font-black text-selectedobj truncate mt-0.5">{{ activeDenom ? (activeDenom.value + ' ' + currencyService.currency()) : 'Select a row' }}</div>
                         <div class="text-2xl font-black text-white leading-tight mt-0.5">{{ activeDenom?.count || 0 }}</div>
                         <div class="text-[10px] text-white/70 font-bold mt-0.5" *ngIf="activeDenom && (activeDenom.count || 0) > 0">
-                          = SAR {{ activeDenom.total.toFixed(2) }}
+                          = {{ currencyService.currency() }} {{ activeDenom.total.toFixed(2) }}
                         </div>
                       </div>
 
@@ -474,13 +475,13 @@ export interface DenominationItem {
                     <span>{{ 'POS.CLOSE_SESSION.FINANCIAL_SUMMARY' | translate }}</span>
                   </h3>
                   <div class="space-y-2 text-xs">
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span><span class="font-semibold text-emerald-600">SAR {{ summary.opening_balance }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_SALES' | translate }}</span><span class="font-semibold text-blue-600">SAR {{ summary.total_sales || '0.00' }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.expected_balance }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.ACTUAL_CLOSING' | translate }}</span><span class="font-semibold text-emerald-600">SAR {{ summary.closing_balance }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OPENING_BALANCE' | translate }}</span><span class="font-semibold text-emerald-600">{{ currencyService.currency() }} {{ summary.opening_balance }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_SALES' | translate }}</span><span class="font-semibold text-blue-600">{{ currencyService.currency() }} {{ summary.total_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.EXPECTED_BALANCE' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.expected_balance }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.ACTUAL_CLOSING' | translate }}</span><span class="font-semibold text-emerald-600">{{ currencyService.currency() }} {{ summary.closing_balance }}</span></div>
                     <div class="flex justify-between items-center font-bold pt-1.5 border-t border-gray-200" [ngClass]="getVarianceClass(summary.variance)">
                       <span>{{ 'POS.CLOSE_SESSION.VARIANCE' | translate }}</span>
-                      <span>{{ getVarianceSign(summary.variance) }}SAR {{ formatValue(summary.variance) }}</span>
+                      <span>{{ getVarianceSign(summary.variance) }}{{ currencyService.currency() }} {{ formatValue(summary.variance) }}</span>
                     </div>
                   </div>
                 </div>
@@ -493,9 +494,9 @@ export interface DenominationItem {
                   </h3>
                   <div class="space-y-2 text-xs">
                     <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_TRANSACTIONS' | translate }}</span><span class="font-semibold text-gray-800">{{ summary.total_transactions || summary.transaction_count || 0 }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASH_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.cash_sales || '0.00' }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CARD_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.card_sales || '0.00' }}</span></div>
-                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OTHER_SALES' | translate }}</span><span class="font-semibold text-gray-800">SAR {{ summary.other_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASH_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.cash_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CARD_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.card_sales || '0.00' }}</span></div>
+                    <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OTHER_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.other_sales || '0.00' }}</span></div>
                   </div>
                 </div>
               </div>
@@ -562,6 +563,7 @@ export interface DenominationItem {
   `]
 })
 export class CloseSessionModalComponent implements OnInit, OnChanges {
+  public readonly currencyService = inject(CurrencyService);
   @Input() isVisible: boolean = false;
   @Output() sessionClosed = new EventEmitter<SessionSummary | undefined>();
   @Output() startNewSession = new EventEmitter<void>();
@@ -720,7 +722,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     }
     
     return {
-      currency: 'SAR',
+      currency: this.currencyService.code,
       counted_cash_total: parseFloat(this.calculateDenominationsTotal().toFixed(2)),
       cash_denominations: activeDenoms.reduce((acc, d) => {
         acc[String(d.value)] = d.count || 0;
@@ -1096,18 +1098,18 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
           
           <div class="divider"></div>
           <h3>FINANCIAL SUMMARY</h3>
-          <div class="row"><span>Opening Balance:</span><span>SAR ${s.opening_balance || '0.00'}</span></div>
-          <div class="row"><span>Total Sales:</span><span>SAR ${s.total_sales || '0.00'}</span></div>
-          <div class="row"><span>Expected Balance:</span><span>SAR ${s.expected_balance || '0.00'}</span></div>
-          <div class="row"><span>Actual Closing:</span><span>SAR ${s.closing_balance || '0.00'}</span></div>
-          <div class="row font-bold"><span>Variance:</span><span>${varianceSign}SAR ${this.formatValue(s.variance)}</span></div>
+          <div class="row"><span>Opening Balance:</span><span>${this.currencyService.code} ${s.opening_balance || '0.00'}</span></div>
+          <div class="row"><span>Total Sales:</span><span>${this.currencyService.code} ${s.total_sales || '0.00'}</span></div>
+          <div class="row"><span>Expected Balance:</span><span>${this.currencyService.code} ${s.expected_balance || '0.00'}</span></div>
+          <div class="row"><span>Actual Closing:</span><span>${this.currencyService.code} ${s.closing_balance || '0.00'}</span></div>
+          <div class="row font-bold"><span>Variance:</span><span>${varianceSign}${this.currencyService.code} ${this.formatValue(s.variance)}</span></div>
 
           <div class="divider"></div>
           <h3>SALES BREAKDOWN</h3>
           <div class="row"><span>Total Transactions:</span><span>${s.total_transactions || 0}</span></div>
-          <div class="row"><span>Cash Sales:</span><span>SAR ${s.cash_sales || '0.00'}</span></div>
-          <div class="row"><span>Card Sales:</span><span>SAR ${s.card_sales || '0.00'}</span></div>
-          <div class="row"><span>Other Sales:</span><span>SAR ${s.other_sales || '0.00'}</span></div>
+          <div class="row"><span>Cash Sales:</span><span>${this.currencyService.code} ${s.cash_sales || '0.00'}</span></div>
+          <div class="row"><span>Card Sales:</span><span>${this.currencyService.code} ${s.card_sales || '0.00'}</span></div>
+          <div class="row"><span>Other Sales:</span><span>${this.currencyService.code} ${s.other_sales || '0.00'}</span></div>
 
           ${s.closing_note ? `
             <div class="divider"></div>
