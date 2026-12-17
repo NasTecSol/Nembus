@@ -169,6 +169,7 @@ type SyncService struct {
 	lastAppliedSeq       atomic.Int64
 	orderSubmitter       OrderSubmitter
 	syncMu               sync.Mutex
+	syncPending          atomic.Bool
 	connMu               sync.Mutex
 	conn                 *grpc.ClientConn
 	sessionPullAckCh     chan int64
@@ -507,10 +508,15 @@ func (s *SyncService) performSync() {
 	// Startup, the timer and SyncNow can overlap. Only one worker may drain
 	// the queue, otherwise the same failure consumes several retries at once.
 	if !s.syncMu.TryLock() {
-		log.Printf("[gRPC SYNC] Previous cycle is still running for tenant %s", s.tenantSlug)
+		s.syncPending.Store(true)
 		return
 	}
-	defer s.syncMu.Unlock()
+	defer func() {
+		s.syncMu.Unlock()
+		if s.syncPending.Swap(false) && s.ctx != nil && s.ctx.Err() == nil {
+			go s.performSync()
+		}
+	}()
 	if s.masterPool == nil || s.ctx.Err() != nil {
 		return
 	}
@@ -604,7 +610,9 @@ func (s *SyncService) checkLocalDBHealth(now time.Time) bool {
 		s.dbDownFailures++
 		backoff := localDBBackoffDuration(s.dbDownFailures)
 		s.dbNextRetry = now.Add(backoff)
-		log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		if s.dbDownFailures <= 3 || s.dbDownFailures%10 == 0 {
+			log.Printf("⚠️ [POS DB] Local PostgreSQL unreachable for tenant %s (attempt %d, retrying in %v): %v", s.tenantSlug, s.dbDownFailures, backoff, err)
+		}
 		return false
 	}
 	if s.dbDownFailures > 0 {
