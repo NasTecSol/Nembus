@@ -747,7 +747,7 @@ func (h *KitchenHandler) CompletePrintJob(c *gin.Context) {
 		kitchenError(c, 400, "status must be printed or failed")
 		return
 	}
-	tag, err := p.Exec(c, `UPDATE kitchen_print_jobs SET status=$3,last_error=NULLIF($4,''),printed_at=CASE WHEN $3='printed' THEN NOW() ELSE printed_at END,updated_at=NOW() WHERE id=$1 AND device_id=$2 AND status='printing'`, id, in.DeviceID, in.Status, in.Error)
+	tag, err := p.Exec(c, `UPDATE kitchen_print_jobs SET status=$3::varchar,last_error=NULLIF($4,''),printed_at=CASE WHEN $3::varchar='printed' THEN NOW() ELSE printed_at END,updated_at=NOW() WHERE id=$1 AND device_id=$2 AND status='printing'`, id, in.DeviceID, in.Status, in.Error)
 	if err != nil {
 		kitchenError(c, 500, err.Error())
 		return

@@ -3,11 +3,13 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -337,6 +339,10 @@ func (uc *UOMUseCase) CreateProductUOMConversion(
 		Metadata:         metaBytes,
 	})
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return utils.NewResponse(utils.CodeConflict, "product UOM conversion already exists for this product and UOM pair", nil)
+		}
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
@@ -427,6 +433,10 @@ func (uc *UOMUseCase) UpdateProductUOMConversion(
 		Metadata:         metaBytes,
 	})
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return utils.NewResponse(utils.CodeConflict, "product UOM conversion already exists for this product and UOM pair", nil)
+		}
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
