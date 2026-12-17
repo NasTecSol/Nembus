@@ -6,12 +6,12 @@ import (
 )
 
 func RegisterGlAccountMappingRoutes(r *gin.RouterGroup, h *handler.GlAccountMappingsHandler) {
-	org := r.Group("/organizations/:orgId")
+	org := r.Group("/organizations/:id")
 	m := org.Group("/gl-account-mappings")
 	{
 		m.POST("", h.CreateGlAccountMapping)
 		m.GET("", h.ListGlAccountMappings)
-		m.PATCH("/:id", h.UpdateGlAccountMapping)
-		m.DELETE("/:id", h.DeleteGlAccountMapping)
+		m.PATCH("/:mappingId", h.UpdateGlAccountMapping)
+		m.DELETE("/:mappingId", h.DeleteGlAccountMapping)
 	}
 }

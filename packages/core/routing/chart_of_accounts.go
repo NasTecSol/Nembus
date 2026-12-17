@@ -6,12 +6,12 @@ import (
 )
 
 func RegisterChartOfAccountRoutes(r *gin.RouterGroup, h *handler.ChartOfAccountsHandler) {
-	org := r.Group("/organizations/:orgId")
+	org := r.Group("/organizations/:id")
 	coa := org.Group("/chart-of-accounts")
 	{
 		coa.POST("", h.CreateChartOfAccount)
 		coa.GET("", h.ListChartOfAccounts)
-		coa.GET("/:id", h.GetChartOfAccount)
-		coa.PATCH("/:id", h.UpdateChartOfAccount)
+		coa.GET("/:accountId", h.GetChartOfAccount)
+		coa.PATCH("/:accountId", h.UpdateChartOfAccount)
 	}
 }

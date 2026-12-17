@@ -96,7 +96,7 @@ func (h *GlAccountMappingsHandler) UpdateGlAccountMapping(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
 		return
 	}
-	resp := h.useCase.UpdateGlAccountMapping(c.Request.Context(), orgID, c.Param("id"), usecase.UpdateGlAccountMappingInput{
+	resp := h.useCase.UpdateGlAccountMapping(c.Request.Context(), orgID, c.Param("mappingId"), usecase.UpdateGlAccountMappingInput{
 		MappingType: req.MappingType,
 		StoreID:     req.StoreID,
 		GlAccountID: req.GlAccountID,
@@ -115,6 +115,6 @@ func (h *GlAccountMappingsHandler) DeleteGlAccountMapping(c *gin.Context) {
 	}
 	h.useCase.SetRepository(repo)
 
-	resp := h.useCase.DeleteGlAccountMapping(c.Request.Context(), orgID, c.Param("id"))
+	resp := h.useCase.DeleteGlAccountMapping(c.Request.Context(), orgID, c.Param("mappingId"))
 	c.JSON(resp.StatusCode, resp)
 }

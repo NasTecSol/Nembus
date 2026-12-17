@@ -30,7 +30,7 @@ func (h *ChartOfAccountsHandler) getRepositoryFromContext(c *gin.Context) *repos
 }
 
 func parseOrgIDParam(c *gin.Context) (int32, bool) {
-	orgIDStr := c.Param("orgId")
+	orgIDStr := c.Param("id")
 	orgID, err := strconv.ParseInt(orgIDStr, 10, 32)
 	if err != nil || orgID <= 0 {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid orgId", nil))
@@ -117,7 +117,7 @@ func (h *ChartOfAccountsHandler) GetChartOfAccount(c *gin.Context) {
 	}
 	h.useCase.SetRepository(repo)
 
-	resp := h.useCase.GetChartOfAccount(c.Request.Context(), orgID, c.Param("id"))
+	resp := h.useCase.GetChartOfAccount(c.Request.Context(), orgID, c.Param("accountId"))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -138,7 +138,7 @@ func (h *ChartOfAccountsHandler) UpdateChartOfAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
 		return
 	}
-	resp := h.useCase.UpdateChartOfAccount(c.Request.Context(), orgID, c.Param("id"), usecase.UpdateChartOfAccountInput{
+	resp := h.useCase.UpdateChartOfAccount(c.Request.Context(), orgID, c.Param("accountId"), usecase.UpdateChartOfAccountInput{
 		AccountName:     req.AccountName,
 		AccountType:     req.AccountType,
 		ParentAccountID: req.ParentAccountID,
