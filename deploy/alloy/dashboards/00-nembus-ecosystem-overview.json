@@ -659,7 +659,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{service_name=~\"nembus-.*\", deployment_environment=~\"$environment\"} |~ \"(?i)error|warn|fail|panic|exception|quarantin|❌|⚠️\""
+          "expr": "{service_name=~\"nembus-.*\", deployment_environment=~\"$environment\"} |~ \"(?i)error|warn|fail|panic|exception|quarantin|\u274c|\u26a0\ufe0f\""
         }
       ]
     },
@@ -686,6 +686,76 @@
           "limit": 25
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      },
+      "id": 13,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=~\"nembus-.*\", deployment_environment=~\"$environment\"} |~ \"SQLSTATE 42P01|ownership violation|Batch [0-9]+ failed|Batch [0-9]+ rejected\"",
+          "refId": "A"
+        }
+      ],
+      "title": "gRPC Sync Rejections & Schema Errors (42P01 / Ownership)",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      },
+      "id": 14,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service_name=\"nembus-sap-agent\", deployment_environment=~\"$environment\"} |~ \"status 502|discrepancy warning|fetch unposted transactions failed\"",
+          "refId": "A"
+        }
+      ],
+      "title": "SAP Upstream 502s & Reconciliation Discrepancies",
+      "type": "logs"
     }
   ]
 }

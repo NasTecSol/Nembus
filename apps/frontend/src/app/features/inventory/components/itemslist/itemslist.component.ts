@@ -22,6 +22,8 @@ type StockUpdateAdjustmentType =
 type StockMovementType = "Stock In" | "Stock Out" | "Transfer" | "Adjustment";
 type StockMovementStatus = "Completed" | "In Transit" | "Pending";
 
+type ProductTableColumn = "sku" | "category" | "brand" | "type" | "uom" | "price" | "stock" | "status";
+
 interface CatalogVariant {
   id: number;
   is_active: boolean;
@@ -291,6 +293,20 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   public selectedCategory = "All";
   public selectedStockStatus: StockFilterStatus = "all";
   public selectedType: ProductType | "All" = "All";
+  public isColumnPickerOpen = false;
+  public readonly productTableColumns: Array<{ key: ProductTableColumn; label: string }> = [
+    { key: "sku", label: "SKU" },
+    { key: "category", label: "Category" },
+    { key: "brand", label: "Brand" },
+    { key: "type", label: "Type" },
+    { key: "uom", label: "Base UOM" },
+    { key: "price", label: "Base price" },
+    { key: "stock", label: "Stock" },
+    { key: "status", label: "Status" },
+  ];
+  public visibleProductColumns: Record<ProductTableColumn, boolean> = {
+    sku: true, category: true, brand: true, type: true, uom: true, price: true, stock: true, status: true,
+  };
   public currentPage = 1;
   public limit = 100;
   public isEditMode = false;
@@ -847,7 +863,26 @@ export class ItemslistComponent implements OnInit, OnDestroy {
   }
 
   public goToAddProduct(): void {
-    void this.router.navigate(["/inventory/add-product"]);
+    void this.router.navigate(["/products/new"]);
+  }
+
+  public isColumnVisible(column: ProductTableColumn): boolean {
+    return this.visibleProductColumns[column];
+  }
+
+  public get visibleProductColumnCount(): number {
+    return this.productTableColumns.filter(column => this.visibleProductColumns[column.key]).length + 2;
+  }
+
+  public goToEditProduct(product: ProductRow): void {
+    if (!product?.id || !this.organizationId) {
+      this.toasty.error("Unable to open this product for editing.");
+      return;
+    }
+
+    void this.router.navigate(["/products/edit", product.id], {
+      queryParams: { organization_id: this.organizationId },
+    });
   }
 
   public openEditView(product: ProductRow): void {

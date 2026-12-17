@@ -241,6 +241,28 @@
             <p class="mt-1 text-xs text-gray-400">Unique tax identification number</p>
           </div>
 
+          <!-- Default Sales Tax -->
+          <div>
+            <label for="org-default-tax" class="mb-1.5 block text-sm font-medium text-gray-700">
+              Default Sales Tax
+            </label>
+            <select
+              id="org-default-tax"
+              name="default_tax_category_id"
+              [(ngModel)]="form.default_tax_category_id"
+              [disabled]="isLoadingTaxCategories"
+              class="w-full rounded-lg border-1 border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-gray-50"
+            >
+              <option [ngValue]="null">No default tax</option>
+              <option *ngFor="let tax of taxCategories" [ngValue]="tax.id">
+                {{ tax.name }}<ng-container *ngIf="tax.code"> ({{ tax.code }})</ng-container><ng-container *ngIf="tax.tax_rate !== null && tax.tax_rate !== undefined"> — {{ tax.tax_rate }}%</ng-container>
+              </option>
+            </select>
+            <p class="mt-1 text-xs text-gray-400">
+              {{ isLoadingTaxCategories ? 'Loading active tax categories...' : 'Preselected for new products; users can change it per product.' }}
+            </p>
+          </div>
+
         </div>
       </div>
 

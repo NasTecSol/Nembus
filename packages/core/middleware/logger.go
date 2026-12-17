@@ -68,7 +68,7 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		latencyMs := float64(latency.Microseconds()) / 1000.0
 		route := c.FullPath()
 		if route == "" {
-			route = rawPath
+			route = normalizeUnmatchedRoute(rawPath)
 		} else {
 			span.SetName(fmt.Sprintf("%s %s", method, route))
 		}
@@ -99,7 +99,10 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 		if c.FullPath() == "" && statusCode == http.StatusNotFound {
 			metricRoute = "/unmatched"
 		}
-		telemetry.RecordHTTPRequest(reqCtx, serviceName, method, metricRoute, tenantSlug, statusCode, latencyMs)
+		isSSE := strings.HasSuffix(route, "/events") || strings.Contains(strings.ToLower(c.Writer.Header().Get("Content-Type")), "text/event-stream")
+		if !isSSE {
+			telemetry.RecordHTTPRequest(reqCtx, serviceName, method, metricRoute, tenantSlug, statusCode, latencyMs)
+		}
 
 		fullPath := rawPath
 		if rawQuery != "" {
@@ -138,10 +141,12 @@ func OTelGinMiddleware(serviceName string) gin.HandlerFunc {
 // metrics and traces but should not flood structured INFO log streams.
 func isQuietHealthOrPollRoute(route string) bool {
 	switch route {
-	case "/health",
+	case "/",
+		"/health",
 		"/ready",
 		"/metrics",
 		"/api/notifications/unread-count",
+		"/api/kitchen/print-jobs/claim",
 		"/api/v1/logs",
 		"/api/v1/migration/status",
 		"/api/v1/sync/status",
@@ -153,6 +158,54 @@ func isQuietHealthOrPollRoute(route string) bool {
 	default:
 		return false
 	}
+}
+
+// normalizeUnmatchedRoute replaces UUID and numeric path segments with :id
+// so unmatched 404 routes do not leak high-cardinality IDs into http.route.
+func normalizeUnmatchedRoute(path string) string {
+	if path == "" || path == "/" {
+		return path
+	}
+	parts := strings.Split(path, "/")
+	changed := false
+	for i, p := range parts {
+		if p == "" {
+			continue
+		}
+		if isUUIDSegment(p) || isNumericSegment(p) {
+			parts[i] = ":id"
+			changed = true
+		}
+	}
+	if !changed {
+		return path
+	}
+	return strings.Join(parts, "/")
+}
+
+func isUUIDSegment(s string) bool {
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			continue
+		}
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func isNumericSegment(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // errorBodyCaptureWriter buffers up to maxBytes of the HTTP response body only
