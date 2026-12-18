@@ -880,8 +880,11 @@ export class ItemslistComponent implements OnInit, OnDestroy {
       return;
     }
 
-    void this.router.navigate(["/products/edit", product.id], {
-      queryParams: { organization_id: this.organizationId },
+    void this.router.navigate(["/products/edit"], {
+      state: {
+        productId: product.id,
+        organizationId: this.organizationId,
+      },
     });
   }
 

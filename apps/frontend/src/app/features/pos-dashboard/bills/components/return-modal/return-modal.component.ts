@@ -533,6 +533,7 @@ export class ReturnModalComponent implements OnChanges {
           printer_name: printerSettings?.printer_name ?? 'POS-Receipt'
         },
         receipt: {
+          type: 'return',
           receipt_number: this.completedResult.returnReference,
           store_id: Number(localStorage.getItem('store_id') || 0),
           original_receipt: this.transaction.transaction_number,

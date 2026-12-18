@@ -84,6 +84,10 @@ export class PosAppComponent implements OnInit {
             localStorage.setItem('tenantId', data.tenant_id);
             localStorage.setItem('last_cloned_tenant', data.tenant_id);
           }
+          if (data?.m2m_token && data?.m2m_tenant_id && data.m2m_tenant_id === data.tenant_id) {
+            localStorage.setItem('pos_m2m_token', data.m2m_token);
+            localStorage.setItem('pos_m2m_tenant_id', data.m2m_tenant_id);
+          }
           if (data?.store_id) {
             localStorage.setItem('store_id', String(data.store_id));
           }

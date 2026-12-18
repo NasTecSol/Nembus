@@ -156,17 +156,41 @@ export class TemplateSettingsComponent implements OnInit {
       return;
     }
     this.settingDefaultTemplateId = template.id;
-    this.organizationService.setStoreDefaultReceiptTemplate(this.storeId, template.id).subscribe({
+    this.organizationService
+      .setStoreDefaultReceiptTemplate(this.storeId, template.id, template.type, template.language)
+      .subscribe({
+        next: () => {
+          this.storeDefaultTemplate = { ...template, is_default: true };
+          this.storeTemplateSource = "store";
+          this.settingDefaultTemplateId = null;
+          this.toasty.success(`“${template.name}” is now the store default receipt template`);
+        },
+        error: error => {
+          console.error("Failed to set store default receipt template:", error);
+          this.settingDefaultTemplateId = null;
+          this.toasty.error("Failed to set store default receipt template");
+        },
+      });
+  }
+
+  inheritOrganizationDefault(): void {
+    if (!this.storeId) {
+      this.toasty.error("No store is selected");
+      return;
+    }
+    const type = this.storeDefaultTemplate?.type || "receipt";
+    const language = this.storeDefaultTemplate?.language || "en";
+    this.settingDefaultTemplateId = -1;
+    this.organizationService.setStoreDefaultReceiptTemplate(this.storeId, null, type, language).subscribe({
       next: () => {
-        this.storeDefaultTemplate = { ...template, is_default: true };
-        this.storeTemplateSource = "store";
         this.settingDefaultTemplateId = null;
-        this.toasty.success(`“${template.name}” is now the store default receipt template`);
+        this.toasty.success("Store now inherits the organization default receipt template");
+        this.loadStoreDefaultTemplate();
       },
       error: error => {
-        console.error("Failed to set store default receipt template:", error);
+        console.error("Failed to clear store default receipt template:", error);
         this.settingDefaultTemplateId = null;
-        this.toasty.error("Failed to set store default receipt template");
+        this.toasty.error("Failed to inherit organization default receipt template");
       },
     });
   }

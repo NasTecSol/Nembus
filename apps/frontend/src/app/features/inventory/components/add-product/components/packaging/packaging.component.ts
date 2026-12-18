@@ -19,6 +19,7 @@ interface VariantRow {
   variantName: string;
   sku: string;
   active: boolean;
+  metadata?: Record<string, unknown>;
 }
 
 @Component({
@@ -40,6 +41,7 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
   private attributeSub?: Subscription;
   private axesDataSub?: Subscription;
+  private savedVariantRows: VariantRow[] = [];
 
   constructor(
     public addProductService: AddProductService,
@@ -47,6 +49,11 @@ export class PackagingComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
+    this.savedVariantRows = this.mapSavedVariants(
+      this.addProductService.getProductVariants() || [],
+      this.addProductService.getVariantAttributes()
+    );
+    this.variantRows = this.cloneVariantRows(this.savedVariantRows);
     this.attributeSub = this.addProductService
       .getVariantAttributes$()
       .subscribe(attributes => this.setupAttributes(attributes));
@@ -96,12 +103,10 @@ export class PackagingComponent implements OnInit, OnDestroy {
     });
 
     if (this.attributes.length === 0) {
-      this.variantRows = [];
+      this.syncVariantsToService();
     } else {
       this.regenerateVariants();
     }
-
-    this.syncVariantsToService();
   }
 
   hasAttribute(name: string): boolean {
@@ -257,7 +262,6 @@ export class PackagingComponent implements OnInit, OnDestroy {
   private regenerateVariants(): void {
     const activeAttributes = this.attributes.filter(attr => attr.values.length > 0);
     if (activeAttributes.length === 0) {
-      this.variantRows = [];
       this.syncVariantsToService();
       return;
     }
@@ -285,7 +289,10 @@ export class PackagingComponent implements OnInit, OnDestroy {
       .trim();
 
     const existingByKey = new Map(
-      this.variantRows.map(row => [row.key.toLowerCase(), row])
+      this.variantRows.map(row => {
+        const key = this.getVariantKey(row.attributes, order);
+        return [key.toLowerCase(), { ...row, key }] as const;
+      })
     );
     const usedSkus = new Set<string>();
     const nextRows: VariantRow[] = [];
@@ -358,38 +365,9 @@ export class PackagingComponent implements OnInit, OnDestroy {
     this.saveProductVariants(true);
   }
 
-  saveAxesOnly(): void {
-    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
-    if (!productId) {
-      this.toasty.error("Save the product basics before saving variant axes.");
-      return;
-    }
-    if (this.hasIncompleteAxes) {
-      this.toasty.error("Add a value to every variant axis.");
-      return;
-    }
-
-    const axes = this.attributes.map(attribute => ({
-      name: attribute.name.trim(),
-      values: [...attribute.values],
-    }));
-    this.isSaving = true;
-    this.addProductService.saveVariantAxes(productId, axes).subscribe({
-      next: () => {
-        this.isSaving = false;
-        this.toasty.success("Variant axes saved successfully.");
-      },
-      error: () => {
-        this.isSaving = false;
-        this.toasty.error("Failed to save variant axes.");
-      },
-    });
-  }
-
   saveVariantsOnly(): void {
-    // A new product must persist axes before its first variants; edit mode can
-    // update variants independently after axes have already been saved.
-    this.saveProductVariants(!this.addProductService.getCreatedProduct()?.id);
+    const productId = Number(this.addProductService.getCreatedProduct()?.id || 0);
+    this.saveProductVariants(this.isEditMode || !productId);
   }
 
   trackByAttribute(_: number, attribute: VariantAttribute): string {
@@ -554,6 +532,43 @@ export class PackagingComponent implements OnInit, OnDestroy {
     return order.map(name => `${name}:${attributes[name]}`).join("|");
   }
 
+  private mapSavedVariants(variants: any[], attributeOrder: string[]): VariantRow[] {
+    const rows: VariantRow[] = [];
+    (variants || []).forEach(variant => {
+      const id = Number(variant?.id || 0);
+      if (id <= 0) return;
+
+      const attributes: Record<string, string> = {};
+      const rawAttributes = variant?.variant_attributes;
+      if (rawAttributes && typeof rawAttributes === "object" && !Array.isArray(rawAttributes)) {
+        Object.entries(rawAttributes).forEach(([name, value]) => {
+          if (value !== null && value !== undefined) {
+            attributes[name] = String(value);
+          }
+        });
+      }
+
+      const matchingOrder = attributeOrder.filter(name =>
+        Object.prototype.hasOwnProperty.call(attributes, name)
+      );
+      const order = matchingOrder.length ? matchingOrder : Object.keys(attributes);
+      rows.push({
+        id,
+        key: this.getVariantKey(attributes, order),
+        attributes,
+        variantName: variant?.variant_name || this.buildVariantName(attributes, order),
+        sku: variant?.variant_sku || "",
+        active: variant?.is_active !== false,
+        metadata: variant?.metadata || {},
+      });
+    });
+    return rows;
+  }
+
+  private cloneVariantRows(rows: VariantRow[]): VariantRow[] {
+    return rows.map(row => ({ ...row, attributes: { ...row.attributes } }));
+  }
+
   private pruneVariantRows(): void {
     const allowed = new Set(this.attributes.map(attribute => attribute.name));
 
@@ -610,6 +625,7 @@ export class PackagingComponent implements OnInit, OnDestroy {
         variant_sku: variant.sku,
         is_active: variant.active,
         variant_attributes: variant.attributes,
+        metadata: variant.metadata || {},
       }))
     );
   }
@@ -686,6 +702,21 @@ export class PackagingComponent implements OnInit, OnDestroy {
                 metadata: variant.metadata || {},
               })
             );
+            if (this.isEditMode) {
+              const creates = variants.map((variant: any) =>
+                this.addProductService.postProductVariant({
+                  is_active: variant.is_active ?? true,
+                  metadata: variant.metadata || {},
+                  product_id: productId,
+                  variant_attributes: variant.variant_attributes || {},
+                  variant_name: variant.variant_name || "",
+                  variant_sku: variant.variant_sku || "",
+                })
+              );
+              const requests = [...updates, ...creates];
+              return requests.length ? forkJoin(requests) : of([]);
+            }
+
             const createRequest = variantPayload.length
               ? this.addProductService.bulkCreateProductVariants(productId, variantPayload)
               : of(null);
@@ -696,6 +727,26 @@ export class PackagingComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (res: any) => {
         this.isSaving = false;
+        if (this.isEditMode) {
+          const responses = Array.isArray(res) ? res : [];
+          const newRows = this.variantRows.filter(row => !row.id);
+          const createdVariants = variants.map((variant: any, index: number) => {
+            const response = responses[existingVariants.length + index];
+            const created = response?.data ?? response;
+            const id = Number(created?.id ?? created?.product_variant_id) || undefined;
+            if (newRows[index] && id) {
+              newRows[index].id = id;
+            }
+            return { ...variant, id };
+          });
+          const savedVariants = [...existingVariants, ...createdVariants];
+          this.addProductService.setProductVariants(savedVariants);
+          this.addProductService.setCreatedProductVariants(savedVariants);
+          this.toasty.success("Product variants saved successfully.");
+          this.stepComplete.emit();
+          return;
+        }
+
         if (!variantPayload.length) {
           this.toasty.success(existingProductId ? "Variant axes saved successfully" : "Product and variant axes saved successfully");
           this.stepComplete.emit();
@@ -718,8 +769,8 @@ export class PackagingComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isSaving = false;
-        console.error("Failed to create product variants:", err);
-        this.toasty.error(err?.error?.message || "Failed to create product or variants");
+        console.error("Failed to save product variants:", err);
+        this.toasty.error(err?.error?.message || "Failed to save product or variants");
       },
     });
   }
