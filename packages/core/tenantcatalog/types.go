@@ -10,6 +10,17 @@ const (
 	ProfileEnterprise ProfileCode = "enterprise"
 )
 
+// Surface identifies which frontend route tree(s) a catalog node belongs to:
+// Back-Office (cloud web), POS, or both. It lets each surface render its own
+// tailored navigation without duplicating catalog definitions.
+type Surface string
+
+const (
+	SurfaceBackOffice Surface = "back_office"
+	SurfacePOS        Surface = "pos"
+	SurfaceBoth       Surface = "both"
+)
+
 // GoldenModule is one navigable module in the master superset catalog.
 type GoldenModule struct {
 	Code        string       `json:"code"`
@@ -17,6 +28,7 @@ type GoldenModule struct {
 	Description string       `json:"description,omitempty"`
 	Icon        string       `json:"icon,omitempty"`
 	Order       int          `json:"order"`
+	Surface     Surface      `json:"surface,omitempty"`
 	MasterOnly  bool         `json:"master_only,omitempty"`
 	Menus       []GoldenMenu `json:"menus"`
 }
@@ -27,25 +39,53 @@ type GoldenMenu struct {
 	RoutePath string          `json:"route_path"`
 	Icon      string          `json:"icon,omitempty"`
 	Order     int             `json:"order"`
+	Surface   Surface         `json:"surface,omitempty"`
 	Submenus  []GoldenSubmenu `json:"submenus,omitempty"`
 }
 
 type GoldenSubmenu struct {
-	Code      string `json:"code"`
-	Name      string `json:"name"`
-	RoutePath string `json:"route_path"`
-	Icon      string `json:"icon,omitempty"`
-	Order     int    `json:"order"`
+	Code      string  `json:"code"`
+	Name      string  `json:"name"`
+	RoutePath string  `json:"route_path"`
+	Icon      string  `json:"icon,omitempty"`
+	Order     int     `json:"order"`
+	Surface   Surface `json:"surface,omitempty"`
 }
 
-// Profile returns enabled module codes, store types, integration defaults, and §2A domain templates.
+// ProfileUICustomization is the tenant-ready UI customisation envelope attached
+// to each profile as Metadata["ui_customization"]. It is aligned with
+// /admin/ui-modules so tenants can further toggle, reorder or rename menus per
+// role without code changes.
+type ProfileUICustomization struct {
+	EnabledSurfaces     []Surface          `json:"enabled_surfaces"`
+	DefaultLandingRoute map[Surface]string `json:"default_landing_route"`
+	SidebarDensity      string             `json:"sidebar_density"`
+	ThemePreset         string             `json:"theme_preset"`
+	PinnedShortcuts     []string           `json:"pinned_shortcuts,omitempty"`
+	LabelOverrides      map[string]string  `json:"label_overrides,omitempty"`
+	ExcludeMenus        []string           `json:"exclude_menus,omitempty"`
+	ExcludeSubmenus     []string           `json:"exclude_submenus,omitempty"`
+	AllowTenantToggle   bool               `json:"allow_tenant_toggle"`
+	AllowTenantReorder  bool               `json:"allow_tenant_reorder"`
+	AllowTenantRename   bool               `json:"allow_tenant_rename"`
+}
+
+// Profile returns enabled module codes, store types, integration defaults, §2A
+// domain templates and shape profile-level UI customisation (v4).
 type Profile struct {
-	Code        ProfileCode    `json:"code"`
-	Label       string         `json:"label"`
-	Description string         `json:"description"`
-	ModuleCodes []string       `json:"module_codes"`
-	StoreTypes  []string       `json:"store_types"`
-	Metadata    map[string]any `json:"metadata"`
+	Code        ProfileCode `json:"code"`
+	Label       string      `json:"label"`
+	Description string      `json:"description"`
+	ModuleCodes []string    `json:"module_codes"`
+	StoreTypes  []string    `json:"store_types"`
+	// Profile-level UI customisation (v4): optional menu/submenu filtering,
+	// per-surface landing routes, pinned shortcuts and label overrides.
+	ExcludeMenus        []string           `json:"exclude_menus,omitempty"`
+	ExcludeSubmenus     []string           `json:"exclude_submenus,omitempty"`
+	DefaultLandingRoute map[Surface]string `json:"default_landing_route,omitempty"`
+	PinnedShortcuts     []string           `json:"pinned_shortcuts,omitempty"`
+	LabelOverrides      map[string]string  `json:"label_overrides,omitempty"`
+	Metadata            map[string]any     `json:"metadata"`
 }
 
 // --- §2A Domain Template Types ---
@@ -249,9 +289,9 @@ type DomainBundle struct {
 
 // ReleaseSnapshot is the canonical immutable master catalog release payload.
 type ReleaseSnapshot struct {
-	SchemaVersion int                        `json:"schema_version"`
-	Modules       []GoldenModule             `json:"modules"`
-	Permissions   []PermissionTemplate       `json:"permissions"`
-	Profiles      map[ProfileCode]Profile    `json:"profiles"`
+	SchemaVersion int                          `json:"schema_version"`
+	Modules       []GoldenModule               `json:"modules"`
+	Permissions   []PermissionTemplate         `json:"permissions"`
+	Profiles      map[ProfileCode]Profile      `json:"profiles"`
 	Domains       map[ProfileCode]DomainBundle `json:"domains"`
 }
