@@ -553,5 +553,52 @@ func (s *Service) seedAllDomains(
 		}
 	}
 
+	// 14. Default Cost Centers & Balanced Opening Balance Journal Entry (idempotent)
+	upsertCC := func(code, name, dim string) (int32, error) {
+		var ccID int32
+		_ = tx.QueryRow(ctx, `SELECT id FROM cost_centers WHERE organization_id = $1 AND code = $2 LIMIT 1`, orgID, code).Scan(&ccID)
+		if ccID > 0 {
+			return ccID, nil
+		}
+		err := tx.QueryRow(ctx, `
+			INSERT INTO cost_centers (organization_id, code, name, dimension, is_active)
+			VALUES ($1,$2,$3,$4,true)
+			RETURNING id`,
+			orgID, code, name, dim,
+		).Scan(&ccID)
+		return ccID, err
+	}
+	mainCCID, err := upsertCC("MAIN", "Main Branch", "store")
+	if err != nil {
+		return fmt.Errorf("seed cost_center MAIN: %w", err)
+	}
+	hqCCID, err := upsertCC("HQ", "Headquarters", "department")
+	if err != nil {
+		return fmt.Errorf("seed cost_center HQ: %w", err)
+	}
+
+	var openingJECount int
+	_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM journal_entries WHERE organization_id = $1 AND reference_type = 'opening'`, orgID).Scan(&openingJECount)
+	if openingJECount == 0 && coaIDByCode["1010"] > 0 && coaIDByCode["3000"] > 0 {
+		var jeID int64
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO journal_entries (organization_id, entry_number, posting_date, reference_type, reference_id, memo)
+			VALUES ($1, 'JE-OPENING-0001', CURRENT_DATE, 'opening', 'seed-v1', 'Initial cash drawer & owner equity opening balance')
+			RETURNING id`,
+			orgID,
+		).Scan(&jeID); err != nil {
+			return fmt.Errorf("seed opening journal header: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO journal_lines (journal_id, account_id, cost_center_id, debit, credit, memo)
+			VALUES
+				($1, $2, $3, 10000.00, 0.00, 'Opening cash float (SAR)'),
+				($1, $4, $5, 0.00, 10000.00, 'Owner initial equity')`,
+			jeID, coaIDByCode["1010"], mainCCID, coaIDByCode["3000"], hqCCID,
+		); err != nil {
+			return fmt.Errorf("seed opening journal lines: %w", err)
+		}
+	}
+
 	return tx.Commit(ctx)
 }

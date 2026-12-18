@@ -99,6 +99,8 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 	stores := count("stores", `SELECT COUNT(*) FROM stores WHERE is_active = true`)
 	coaAccounts := count("coa_accounts", `SELECT COUNT(*) FROM chart_of_accounts WHERE is_active = true`)
 	glMappings := count("gl_mappings", `SELECT COUNT(*) FROM gl_account_mappings`)
+	costCenters := count("cost_centers", `SELECT COUNT(*) FROM cost_centers WHERE is_active = true`)
+	journalEntries := count("journal_entries", `SELECT COUNT(*) FROM journal_entries`)
 
 	// Org catalog version/hash stamp
 	var orgMetaRaw []byte
@@ -182,7 +184,11 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 	assertCheck("roles_and_admin", roles >= 6 && adminAssigned >= 1 && mustChangeCount >= 1 && masterOnlyLeaked == 0, "roles/admin invalid or master-only permission leaked")
 	assertCheck("products_and_price_lists", priceLists >= 2 && products >= 2 && variants >= 2 && uomConvs >= 2 && badProductUOM == 0 && customers >= 1, "products/variants/price lists/UOM conversions/customer incomplete")
 	assertCheck("stores_complete", stores > 0 && storesMissingSetup == 0, "one or more stores missing default price list or receipt settings")
+	var ledgerImbalance float64
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(SUM(debit - credit), 0)::float8 FROM journal_lines`).Scan(&ledgerImbalance)
+
 	assertCheck("accounting_coa_and_mappings", coaAccounts >= 10 && glMappings >= 6, fmt.Sprintf("accounting COA/GL mappings incomplete (coa=%d, mappings=%d)", coaAccounts, glMappings))
+	assertCheck("accounting_ledger_seeded", costCenters >= 2 && journalEntries >= 1 && ledgerImbalance == 0, fmt.Sprintf("cost centers/opening journal incomplete or unbalanced (cc=%d, je=%d, diff=%.2f)", costCenters, journalEntries, ledgerImbalance))
 	assertCheck("catalog_hash_matches_master", rep.HashMatchesMaster, fmt.Sprintf("catalog hash/version mismatch (tenant=%d/%s master=%d/%s)", rep.CatalogVersion, rep.CatalogHash, masterVer, masterHash))
 
 	rep.Passed = len(rep.Errors) == 0

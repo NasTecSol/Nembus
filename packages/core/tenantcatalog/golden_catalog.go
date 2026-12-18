@@ -174,10 +174,12 @@ func modZatca() GoldenModule {
 
 func modAccounting() GoldenModule {
 	return GoldenModule{
-		Code: "accounting", Name: "Accounting", Description: "Chart of Accounts and GL Mappings", Icon: "book", Order: 16,
+		Code: "accounting", Name: "Accounting", Description: "Chart of Accounts, Journal Entries, Trial Balance, and GL Mappings", Icon: "book", Order: 16,
 		Menus: []GoldenMenu{
 			{Code: "chart_of_accounts", Name: "Chart of Accounts", RoutePath: "/accounting/chart-of-accounts", Icon: "list", Order: 1},
-			{Code: "gl_mappings", Name: "GL Mappings", RoutePath: "/accounting/gl-mappings", Icon: "git-merge", Order: 2},
+			{Code: "journal_entries", Name: "Journal Entries", RoutePath: "/accounting/journal-entries", Icon: "file-text", Order: 2},
+			{Code: "trial_balance", Name: "Trial Balance", RoutePath: "/accounting/trial-balance", Icon: "scale", Order: 3},
+			{Code: "gl_mappings", Name: "GL Mappings", RoutePath: "/accounting/gl-mappings", Icon: "git-merge", Order: 4},
 		},
 	}
 }
@@ -197,6 +199,7 @@ func modAdmin() GoldenModule {
 		Menus: []GoldenMenu{
 			{Code: "ui_modules", Name: "UI modules", RoutePath: "/admin/ui-modules", Icon: "layout", Order: 1},
 			{Code: "audit_logs", Name: "Audit logs", RoutePath: "/admin/audit-logs", Icon: "file-text", Order: 2},
+			{Code: "org_policies", Name: "Organization policies", RoutePath: "/admin/policies", Icon: "sliders", Order: 3},
 		},
 	}
 }
