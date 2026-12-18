@@ -35,84 +35,60 @@ export const ADMIN_ROUTES: Routes = [
          path: "menus",
          component: MenueManageComponent,
        },
-         {
+        {
          path: "permissions",
-         component: MenueManageComponent,
+         redirectTo: "menus",
+         pathMatch: "full",
        },
-
-         {
-    path: "settings",
-    children: [
-      {
-        path: "",
-        redirectTo: "general",
-        pathMatch: "full",
-      },
-      {
-        path: "general",
-        loadComponent: () =>
-          import("./components/general-settings/general-settings.component").then(
-            (m) => m.GeneralSettingsComponent
-          ),
-      },
-      {
-        path: "tax",
-        loadComponent: () =>
-          import("./components/tax-config/tax-config.component").then(
-            (m) => m.TaxConfigComponent
-          ),
-      },
-   
-    
-    ],
-  },
-          {
-    path: "ui-modules",
-    children: [
-      {
-        path: "",
-        redirectTo: "list",
-        pathMatch: "full",
-      },
-      {
-        path: "list",
-        loadComponent: () =>
-          import("./components/module-list/module-list.component").then(
-            (m) => m.ModuleListComponent
-          ),
-      },  
-      {
-        path: "menus",
-        loadComponent: () =>
-          import("./components/menue-manage/menue-manage.component").then(
-            (m) => m.MenueManageComponent
-          ),
-      }, 
-      {
-        path: "menus",
-        loadComponent: () =>
-          import("./components/menue-manage/menue-manage.component").then(
-            (m) => m.MenueManageComponent
-          ),
-      },
        {
-        path: "permissions",
-        loadComponent: () =>
-          import("./components/permissions-manage/permissions-manage.component").then(
-            (m) => m.PermissionsManageComponent
-          ),
-      },
-      {
-        path:"submenu",
-        loadComponent: () =>
-          import("./components/submenu-manage/submenu-manage.component").then(
-            (m) => m.SubmenuManageComponent
-          ),
-      }
-   
-    
-    ],
-  },
+         path: "settings",
+         redirectTo: "general",
+         pathMatch: "full",
+       },
+       {
+         path: "settings/general",
+         redirectTo: "general",
+         pathMatch: "full",
+       },
+       {
+         path: "settings/tax",
+         redirectTo: "tax",
+         pathMatch: "full",
+       },
+       {
+         path: "ui-modules",
+         children: [
+           {
+             path: "",
+             redirectTo: "list",
+             pathMatch: "full",
+           },
+           {
+             path: "list",
+             redirectTo: "../list",
+             pathMatch: "full",
+           },
+           {
+             path: "menus",
+             redirectTo: "../menus",
+             pathMatch: "full",
+           },
+           {
+             path: "permissions",
+             loadComponent: () =>
+               import("./components/permissions-manage/permissions-manage.component").then(
+                 (m) => m.PermissionsManageComponent
+               ),
+           },
+           {
+             path: "submenu",
+             loadComponent: () =>
+               import("./components/submenu-manage/submenu-manage.component").then(
+                 (m) => m.SubmenuManageComponent
+               ),
+           },
+         ],
+       },
 
 ];
 

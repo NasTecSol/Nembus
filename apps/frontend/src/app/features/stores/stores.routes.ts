@@ -14,7 +14,8 @@ export const STORES_ROUTES: Routes = [
   },
   {
     path: "new",
-    component: AddStoreComponent,
+    redirectTo: "add-store",
+    pathMatch: "full",
   },
   {
     path: "add-store",

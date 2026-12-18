@@ -45,10 +45,8 @@ export const POS_DASHBOARD_ROUTES: Routes = [
   },
   {
     path: "kitchen-orders",
-    loadComponent: () =>
-      import("../restaurant/components/active-orders/active-orders.component").then(
-        (m) => m.ActiveOrdersComponent
-      ),
+    redirectTo: "active-orders",
+    pathMatch: "full",
   },
   {
     path: "active-orders",

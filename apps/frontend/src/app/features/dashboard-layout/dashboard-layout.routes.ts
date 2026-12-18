@@ -139,55 +139,59 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
 },
           {
             path: "users",
-            children: [
-              {
-                path: "list",
-                loadComponent: () =>
-                  import("../user-roles/components/user-list/user-list.component").then(
-                    (m) => m.UserListComponent
-                  ),
-              },
-              {
-                path: "new",
-                loadComponent: () =>
-                  import("../user-roles/components/add-user/add-user.component").then(
-                    (m) => m.AddUserComponent
-                  ),
-              },
-              {
-                path: "",
-                loadChildren: () =>
-                  import("../user-roles/user-roles.module").then(
-                    (m) => m.UserRolesModule
-                  ),
-              },
-            ],
+            redirectTo: "../users/list",
+            pathMatch: "full",
+          },
+          {
+            path: "users/list",
+            redirectTo: "../users/list",
+            pathMatch: "full",
+          },
+          {
+            path: "users/permissions",
+            redirectTo: "../users/permissions",
+            pathMatch: "full",
+          },
+          {
+            path: "users/activity",
+            redirectTo: "../users/activity",
+            pathMatch: "full",
+          },
+          {
+            path: "users/new",
+            loadComponent: () =>
+              import("../user-roles/components/add-user/add-user.component").then(
+                (m) => m.AddUserComponent
+              ),
           },
           {
             path: "roles",
-            children: [
-              {
-                path: "list",
-                loadComponent: () =>
-                  import("../user-roles/components/role-list/role-list.component").then(
-                    (m) => m.RoleListComponent
-                  ),
-              },
-              {
-                path: "new",
-                loadComponent: () =>
-                  import("../user-roles/components/add-role/add-role.component").then(
-                    (m) => m.AddRoleComponent
-                  ),
-              },
-              {
-                path: "",
-                loadChildren: () =>
-                  import("../user-roles/user-roles.module").then(
-                    (m) => m.UserRolesModule
-                  ),
-              },
-            ],
+            redirectTo: "roles/list",
+            pathMatch: "full",
+          },
+          {
+            path: "roles/list",
+            loadComponent: () =>
+              import("../user-roles/components/role-list/role-list.component").then(
+                (m) => m.RoleListComponent
+              ),
+          },
+          {
+            path: "roles/new",
+            loadComponent: () =>
+              import("../user-roles/components/add-role/add-role.component").then(
+                (m) => m.AddRoleComponent
+              ),
+          },
+          {
+            path: "roles/permissions",
+            redirectTo: "../users/permissions",
+            pathMatch: "full",
+          },
+          {
+            path: "roles/activity",
+            redirectTo: "../users/activity",
+            pathMatch: "full",
           },
 
           {
@@ -199,23 +203,14 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           },
           {
             path: "settings",
-            loadChildren: () =>
-              import("../settings/settings.module").then(
-                (m) => m.SettingsModule
-              ),
+            redirectTo: "../settings",
+            pathMatch: "full",
           },
           {
             path: "audit-logs",
             loadChildren: () =>
               import("../audit-logs/audit-logs.module").then(
                 (m) => m.AuditLogsModule
-              ),
-          },
-          {
-            path: "policies",
-            loadComponent: () =>
-              import("../admin/components/org-policies/org-policies.component").then(
-                (m) => m.OrgPoliciesComponent
               ),
           },
         ],

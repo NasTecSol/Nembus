@@ -446,7 +446,7 @@ export class PoListComponent implements OnInit {
 
   public viewOrderDetails(order: PurchaseOrderRecord): void {
     if (!order || !order.id) return;
-    this.router.navigate(['/purchase-orders/detail', order.id]);
+    this.router.navigate(['/purchase-orders', order.id]);
   }
 
   public selectOrder(order: PurchaseOrderRecord): void {

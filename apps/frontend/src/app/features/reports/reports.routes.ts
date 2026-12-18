@@ -57,127 +57,94 @@ export const REPORTS_ROUTES: Routes = [
         path: "z-report",
         component: ZReportComponent,
       },
-        {
+  {
     path: "sales",
-    children: [
-      {
-        path: "",
-        redirectTo: "daily",
-        pathMatch: "full",
-      },
-      {
-        path: "daily",
-        loadComponent: () =>
-          import("./components/daily-sales/daily-sales.component").then(
-            (m) => m.DailySalesComponent
-          ),
-      },
-      {
-        path: "monthly",
-        loadComponent: () =>
-          import("./components/monthly-sales/monthly-sales.component").then(
-            (m) => m.MonthlySalesComponent
-          ),
-      },
-        {
-        path: "products",
-        loadComponent: () =>
-          import("./components/product-performance/product-performance.component").then(
-            (m) => m.ProductPerformanceComponent
-          ),
-      },
-    
-    ],
+    redirectTo: "daily",
+    pathMatch: "full",
   },
-   {
+  {
+    path: "sales/daily",
+    redirectTo: "daily",
+    pathMatch: "full",
+  },
+  {
+    path: "sales/monthly",
+    redirectTo: "monthly",
+    pathMatch: "full",
+  },
+  {
+    path: "sales/products",
+    redirectTo: "products",
+    pathMatch: "full",
+  },
+  {
     path: "purchases",
-    children: [
-      {
-        path: "",
-        redirectTo: "summary",
-        pathMatch: "full",
-      },
-      {
-        path: "summary",
-        loadComponent: () =>
-          import("./components/purchase-summary/purchase-summary.component").then(
-            (m) => m.PurchaseSummaryComponent
-          ),
-      },
-      {
-        path: "suppliers",
-        loadComponent: () =>
-          import("./components/supplier-analysis/supplier-analysis.component").then(
-            (m) => m.SupplierAnalysisComponent
-          ),
-      },
-   
-    
-    ],
+    redirectTo: "summary",
+    pathMatch: "full",
   },
-   {
+  {
+    path: "purchases/summary",
+    redirectTo: "summary",
+    pathMatch: "full",
+  },
+  {
+    path: "purchases/suppliers",
+    redirectTo: "suppliers",
+    pathMatch: "full",
+  },
+  {
     path: "inventory",
-    children: [
-      {
-        path: "",
-        redirectTo: "valuation",
-        pathMatch: "full",
-      },
-      {
-        path: "valuation",
-        loadComponent: () =>
-          import("./components/stock-valuation/stock-valuation.component").then(
-            (m) => m.StockValuationComponent
-          ),
-      },
-      {
-        path: "turnover",
-        loadComponent: () =>
-          import("./components/inventory-turnover/inventory-turnover.component").then(
-            (m) => m.InventoryTurnoverComponent
-          ),
-      },
-      {
-        path: "z-report",
-        loadComponent: () =>
-          import("./components/z-report/z-report.component").then(
-            (m) => m.ZReportComponent
-          ),
-          
-        },
-   
-    
-    ],
+    redirectTo: "valuation",
+    pathMatch: "full",
   },
-    {
+  {
+    path: "inventory/valuation",
+    redirectTo: "valuation",
+    pathMatch: "full",
+  },
+  {
+    path: "inventory/turnover",
+    redirectTo: "turnover",
+    pathMatch: "full",
+  },
+  {
+    path: "inventory/z-report",
+    redirectTo: "z-report",
+    pathMatch: "full",
+  },
+  {
     path: "financial",
-    children: [
-      {
-        path: "",
-        redirectTo: "pl",
-        pathMatch: "full",
-      },
-      {
-        path: "pl",
-        loadComponent: () =>
-          import("./components/profit-loss/profit-loss.component").then(
-            (m) => m.ProfitLossComponent
-          ),
-      },
-      {
-        path: "discounts",
-        loadComponent: () =>
-          import("./components/discount-analysis/discount-analysis.component").then(
-            (m) => m.DiscountAnalysisComponent
-          ),
-      },
-   
-    
-    ],
+    redirectTo: "pl",
+    pathMatch: "full",
+  },
+  {
+    path: "financial/pl",
+    redirectTo: "pl",
+    pathMatch: "full",
+  },
+  {
+    path: "financial/discounts",
+    redirectTo: "discounts",
+    pathMatch: "full",
   },
   {
     path: "zatca",
-    loadChildren: () =>
-      import("../zatca/zatca.module").then((m) => m.ZatcaModule),
+    redirectTo: "../zatca/dashboard",
+    pathMatch: "full",
+  },
+  {
+    path: "zatca/dashboard",
+    redirectTo: "../zatca/dashboard",
+    pathMatch: "full",
+  },
+  {
+    path: "zatca/failed-pending",
+    redirectTo: "../zatca/failed-pending",
+    pathMatch: "full",
+  },
+  {
+    path: "zatca/submission-history",
+    redirectTo: "../zatca/submission-history",
+    pathMatch: "full",
   },
 ];
