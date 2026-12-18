@@ -1,10 +1,28 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>AUDIT_LOGS.VIEW_AUDIT_LOGS</h2>
-    </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p><span translate>AUDIT_LOGS.SUBMENU_ID_TEXT</span> {{ submenuId }}, <span translate>AUDIT_LOGS.CODE_TEXT</span> {{ submenuCode }}</p>
+<section class="min-h-screen bg-slate-50/70 p-4 sm:p-6">
+  <div class="mx-auto max-w-5xl space-y-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h1 class="text-2xl font-bold text-slate-900">Governance &amp; Audit Trails</h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Inspect immutable accounting postings, approval decisions, user activity, and organization policy overrides.
+      </p>
+      <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <a routerLink="/accounting/journal-entries" class="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <div class="font-semibold text-slate-900">GL Journal Ledger</div>
+          <div class="mt-1 text-xs text-slate-500">Immutable double-entry audit trail</div>
+        </a>
+        <a routerLink="/admin/organizations/approvals" class="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <div class="font-semibold text-slate-900">Approval History</div>
+          <div class="mt-1 text-xs text-slate-500">Reviewer decisions &amp; timestamps</div>
+        </a>
+        <a routerLink="/admin/policies" class="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <div class="font-semibold text-slate-900">Organization Policies</div>
+          <div class="mt-1 text-xs text-slate-500">Catalog overrides &amp; governance rules</div>
+        </a>
+        <a routerLink="/admin/users/list" class="rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+          <div class="font-semibold text-slate-900">Users &amp; Roles</div>
+          <div class="mt-1 text-xs text-slate-500">RBAC assignments &amp; activity</div>
+        </a>
+      </div>
     </div>
   </div>
 </section>

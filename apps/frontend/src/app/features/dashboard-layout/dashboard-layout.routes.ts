@@ -211,6 +211,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
                 (m) => m.AuditLogsModule
               ),
           },
+          {
+            path: "policies",
+            loadComponent: () =>
+              import("../admin/components/org-policies/org-policies.component").then(
+                (m) => m.OrgPoliciesComponent
+              ),
+          },
         ],
       },
       {

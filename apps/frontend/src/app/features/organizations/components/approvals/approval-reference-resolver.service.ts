@@ -14,7 +14,13 @@ import type {
 export class ApprovalReferenceResolverService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly baseUrl = environment.baseUrl;
+  private readonly baseUrl =
+    !environment.production &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '9876'
+      ? ''
+      : environment.baseUrl;
 
   private readonly productCache = new Map<
     number,
