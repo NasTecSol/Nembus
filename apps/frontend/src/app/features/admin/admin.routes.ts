@@ -17,6 +17,13 @@ export const ADMIN_ROUTES: Routes = [
          component: GeneralSettingsComponent,
        },
        {
+         path: "policies",
+         loadComponent: () =>
+           import("./components/org-policies/org-policies.component").then(
+             (m) => m.OrgPoliciesComponent
+           ),
+       },
+       {
          path: "tax",
          component: TaxConfigComponent,
        },

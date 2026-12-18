@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { CashierSessionService, CashierSession } from '../../../core/services/cashier-session.service';
+import { CurrencyService } from '../../../core/services/currency.service';
 import { formatLocalTime } from '../../../core/utils/date-time.utils';
 
 interface HistoricalSession {
@@ -140,10 +141,10 @@ interface HistoricalSession {
                     <span class="block text-slate-800 font-medium">{{ formatDate(item.opened_at) }}</span>
                     <span class="block text-xs text-slate-400 mt-0.5">{{ formatTime(item.opened_at) }}</span>
                   </td>
-                  <td class="px-6 py-4 text-right font-mono">SAR {{ item.opening_balance | number:'1.2-2' }}</td>
-                  <td class="px-6 py-4 text-right font-mono text-sky-600 font-semibold">SAR {{ item.total_sales | number:'1.2-2' }}</td>
+                  <td class="px-6 py-4 text-right font-mono">{{ currencyCode }} {{ item.opening_balance | number:'1.2-2' }}</td>
+                  <td class="px-6 py-4 text-right font-mono text-sky-600 font-semibold">{{ currencyCode }} {{ item.total_sales | number:'1.2-2' }}</td>
                   <td class="px-6 py-4 text-right font-mono">
-                    <span *ngIf="item.closing_balance !== null">SAR {{ item.closing_balance | number:'1.2-2' }}</span>
+                    <span *ngIf="item.closing_balance !== null">{{ currencyCode }} {{ item.closing_balance | number:'1.2-2' }}</span>
                     <span *ngIf="item.closing_balance === null" class="text-slate-400 italic">--</span>
                   </td>
                   <td class="px-6 py-4 text-right font-mono">
@@ -151,7 +152,7 @@ interface HistoricalSession {
                       *ngIf="item.variance !== null"
                       [ngClass]="item.variance === 0 ? 'text-slate-700' : item.variance > 0 ? 'text-green-600 font-semibold' : 'text-rose-600 font-semibold'"
                     >
-                      SAR {{ item.variance | number:'1.2-2' }}
+                      {{ currencyCode }} {{ item.variance | number:'1.2-2' }}
                     </span>
                     <span *ngIf="item.variance === null" class="text-slate-400 italic">--</span>
                   </td>
@@ -253,22 +254,22 @@ interface HistoricalSession {
               </div>
               <div class="flex justify-between p-3.5">
                 <span class="text-slate-600">Sales revenue:</span>
-                <span class="font-mono font-semibold text-sky-600">SAR {{ selectedSession.total_sales | number:'1.2-2' }}</span>
+                <span class="font-mono font-semibold text-sky-600">{{ currencyCode }} {{ selectedSession.total_sales | number:'1.2-2' }}</span>
               </div>
               <div class="flex justify-between p-3.5 bg-slate-50/50">
                 <span class="text-slate-800 font-semibold">Expected Balance:</span>
-                <span class="font-mono font-bold text-slate-800">SAR {{ (selectedSession.expected_balance || (selectedSession.opening_balance + selectedSession.total_sales)) | number:'1.2-2' }}</span>
+                <span class="font-mono font-bold text-slate-800">{{ currencyCode }} {{ (selectedSession.expected_balance || (selectedSession.opening_balance + selectedSession.total_sales)) | number:'1.2-2' }}</span>
               </div>
               <div class="flex justify-between p-3.5" *ngIf="selectedSession.closing_balance !== null">
                 <span class="text-slate-600">Actual Closing Balance:</span>
-                <span class="font-mono font-semibold text-slate-800">SAR {{ selectedSession.closing_balance | number:'1.2-2' }}</span>
+                <span class="font-mono font-semibold text-slate-800">{{ currencyCode }} {{ selectedSession.closing_balance | number:'1.2-2' }}</span>
               </div>
               <div class="flex justify-between p-3.5 bg-slate-50/50" *ngIf="selectedSession.variance !== null">
                 <span class="text-slate-800 font-semibold">Variance:</span>
                 <span class="font-mono font-bold"
                   [ngClass]="selectedSession.variance === 0 ? 'text-slate-700' : selectedSession.variance > 0 ? 'text-green-600' : 'text-rose-600'"
                 >
-                  SAR {{ selectedSession.variance | number:'1.2-2' }}
+                  {{ currencyCode }} {{ selectedSession.variance | number:'1.2-2' }}
                 </span>
               </div>
             </div>
@@ -298,10 +299,13 @@ interface HistoricalSession {
   `]
 })
 export class SessionHistoryComponent implements OnInit {
+  private readonly currencyService = inject(CurrencyService);
+
   public activeSession: CashierSession | null = null;
   public historicalSessions: HistoricalSession[] = [];
   public filteredSessions: HistoricalSession[] = [];
   public isLoading = true;
+  public currencyCode = 'SAR';
 
   public statusFilter = 'all';
   public selectedSession: HistoricalSession | null = null;
@@ -312,6 +316,7 @@ export class SessionHistoryComponent implements OnInit {
   ) {}
 
   async ngOnInit(): Promise<void> {
+    this.currencyCode = this.currencyService.code || 'SAR';
     await this.loadSessionsData();
   }
 
@@ -319,53 +324,39 @@ export class SessionHistoryComponent implements OnInit {
     this.isLoading = true;
     try {
       this.activeSession = await this.sessionService.fetchActiveSession();
-      
-      // Load mockup historical session data
-      // (This aligns with typical cashier history; if an endpoint is missing, it ensures a premium working UI)
-      this.historicalSessions = [
-        {
-          id: '00000000-0000-4000-8000-000000000003',
-          session_number: 'SES-20260713-042',
-          opened_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-          closed_at: new Date(Date.now() - 16 * 3600 * 1000).toISOString(),
-          opening_balance: 1000,
-          closing_balance: 1523.50,
-          expected_balance: 1523.50,
-          variance: 0.00,
-          total_sales: 523.50,
-          transaction_count: 14,
-          status: 'closed'
-        },
-        {
-          id: '00000000-0000-4000-8000-000000000002',
-          session_number: 'SES-20260712-019',
-          opened_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-          closed_at: new Date(Date.now() - 2 * 24 * 3600 * 1000 + 8 * 3600 * 1000).toISOString(),
-          opening_balance: 500,
-          closing_balance: 1240.00,
-          expected_balance: 1250.00,
-          variance: -10.00,
-          total_sales: 750.00,
-          transaction_count: 22,
-          status: 'closed'
-        },
-        {
-          id: '00000000-0000-4000-8000-000000000001',
-          session_number: 'SES-20260711-008',
-          opened_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
-          closed_at: new Date(Date.now() - 3 * 24 * 3600 * 1000 + 7.5 * 3600 * 1000).toISOString(),
-          opening_balance: 500,
-          closing_balance: 980.00,
-          expected_balance: 975.00,
-          variance: 5.00,
-          total_sales: 475.00,
-          transaction_count: 11,
-          status: 'closed'
-        }
-      ];
+      const cashierId = this.sessionService.getCashierId();
+      const storeId = Number(localStorage.getItem('store_id') || '0');
+      let rawRows: any[] = [];
+      if (cashierId) {
+        rawRows = await this.sessionService.getCashierSessionHistory(cashierId);
+      } else if (Number.isInteger(storeId) && storeId > 0) {
+        rawRows = await this.sessionService.getStoreSessionHistory(storeId);
+      }
 
-      // Add the active session in history view as well if open
-      if (this.activeSession) {
+      this.historicalSessions = (rawRows || []).map((row: any): HistoricalSession => {
+        const opening = Number(row.opening_balance ?? 0);
+        const closing = row.closing_balance !== null && row.closing_balance !== undefined ? Number(row.closing_balance) : null;
+        const expected = row.expected_balance !== null && row.expected_balance !== undefined ? Number(row.expected_balance) : null;
+        const variance = row.variance !== null && row.variance !== undefined ? Number(row.variance) : null;
+        const sales = Number(row.total_sales ?? (expected !== null ? expected - opening : 0));
+        const status: 'open' | 'closed' = String(row.status || '').toLowerCase() === 'open' ? 'open' : 'closed';
+        return {
+          id: String(row.id || ''),
+          session_number: String(row.session_number || ''),
+          opened_at: String(row.opened_at || row.opening_time || new Date().toISOString()),
+          closed_at: row.closed_at ? String(row.closed_at) : null,
+          opening_balance: Number.isFinite(opening) ? opening : 0,
+          closing_balance: closing !== null && Number.isFinite(closing) ? closing : null,
+          expected_balance: expected !== null && Number.isFinite(expected) ? expected : null,
+          variance: variance !== null && Number.isFinite(variance) ? variance : null,
+          total_sales: Number.isFinite(sales) ? sales : 0,
+          transaction_count: Number(row.transaction_count ?? 0),
+          status,
+        };
+      });
+
+      // Merge the active open session at the top if not already in the history response
+      if (this.activeSession && !this.historicalSessions.some((s) => s.id === this.activeSession!.id)) {
         const liveSummary = await this.sessionService.fetchSessionSummary(this.activeSession.id);
         const liveOpening = parseFloat(String(this.activeSession.opening_balance)) || 0;
         const liveSales = parseFloat(String(liveSummary?.total_sales)) || 0;
@@ -383,7 +374,6 @@ export class SessionHistoryComponent implements OnInit {
           transaction_count: liveSummary?.transaction_count || 0,
           status: 'open'
         };
-        // Add active session to the front
         this.historicalSessions.unshift(liveSession);
       }
 

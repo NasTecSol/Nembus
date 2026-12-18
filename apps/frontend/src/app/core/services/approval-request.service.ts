@@ -31,7 +31,14 @@ function checkResponse(response: any): void {
 
 @Injectable({ providedIn: 'root' })
 export class ApprovalRequestService {
-  private readonly url = `${environment.baseUrl}/api/approvals`;
+  private readonly baseUrl =
+    !environment.production &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '9876'
+      ? ''
+      : environment.baseUrl;
+  private readonly url = `${this.baseUrl}/api/approvals`;
   constructor(private readonly http: HttpClient) {}
 
   list(): Observable<ApiApprovalRequest[]> {
@@ -78,7 +85,7 @@ export class ApprovalRequestService {
 
   getUserName(id: number): Observable<string> {
     return this.http
-      .get<unknown>(`${environment.baseUrl}/api/users/${id}`)
+      .get<unknown>(`${this.baseUrl}/api/users/${id}`)
       .pipe(
         map((response) => {
           const body = response as any;

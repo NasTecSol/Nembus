@@ -211,6 +211,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
                 (m) => m.AuditLogsModule
               ),
           },
+          {
+            path: "policies",
+            loadComponent: () =>
+              import("../admin/components/org-policies/org-policies.component").then(
+                (m) => m.OrgPoliciesComponent
+              ),
+          },
         ],
       },
       {
@@ -261,6 +268,20 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../notifications/notifications.module").then(
             (m) => m.NotificationsModule
+          ),
+      },
+      {
+        path: "accounting",
+        loadChildren: () =>
+          import("../accounting/accounting.module").then(
+            (m) => m.AccountingModule
+          ),
+      },
+      {
+        path: "pos-dashboard",
+        loadChildren: () =>
+          import("../pos-dashboard/dashboard.routes").then(
+            (m) => m.POS_DASHBOARD_ROUTES
           ),
       },
       {

@@ -1,0 +1,11 @@
+{
+  "content_hash": "fdd33067f054337290516519a2884318b12b4afb99d624f1899c89223bdd7f36",
+  "generated_by": "go generate ./tenantcatalog/...",
+  "profiles": [
+    "retail",
+    "coffee_shop",
+    "wholesale",
+    "enterprise"
+  ],
+  "schema_version": 1
+}
