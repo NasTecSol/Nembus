@@ -58,6 +58,15 @@ func (a *SAPInvoiceStockAccommodator) SetPoster(p SAPInvoicePoster) {
 }
 
 func (a *SAPInvoiceStockAccommodator) Accommodate(ctx context.Context, repo *repository.Queries, req repository.ApprovalRequest, reviewerID int32) error {
+	return a.accommodate(ctx, repo, req, &reviewerID)
+}
+
+// accommodateSystem uses the same domain action without attributing it to a user.
+func (a *SAPInvoiceStockAccommodator) accommodateSystem(ctx context.Context, repo *repository.Queries, req repository.ApprovalRequest) error {
+	return a.accommodate(ctx, repo, req, nil)
+}
+
+func (a *SAPInvoiceStockAccommodator) accommodate(ctx context.Context, repo *repository.Queries, req repository.ApprovalRequest, reviewerID *int32) error {
 	if repo == nil {
 		return errors.New("repository is not configured")
 	}
@@ -93,21 +102,21 @@ func (a *SAPInvoiceStockAccommodator) Accommodate(ctx context.Context, repo *rep
 			"sap_doc_num":    docNum,
 			"sap_sync_state": "synced",
 			"sap_posted_at":  time.Now().Format(time.RFC3339),
-			"approved_by":    reviewerID,
 		}
+		setSAPApprovalActor(meta, reviewerID)
 		rawMeta, _ := json.Marshal(meta)
-		_ = repo.UpdatePosTransactionMetadata(ctx, repository.UpdatePosTransactionMetadataParams{
+		return repo.UpdatePosTransactionMetadata(ctx, repository.UpdatePosTransactionMetadataParams{
 			ID:       payload.TransactionID,
 			Metadata: rawMeta,
 		})
 	} else {
 		meta := map[string]any{
 			"sap_sync_state": "approved_pending_upload",
-			"approved_by":    reviewerID,
 			"approved_at":    time.Now().Format(time.RFC3339),
 		}
+		setSAPApprovalActor(meta, reviewerID)
 		rawMeta, _ := json.Marshal(meta)
-		_ = repo.PatchPosTransactionMetadata(ctx, repository.PatchPosTransactionMetadataParams{
+		return repo.PatchPosTransactionMetadata(ctx, repository.PatchPosTransactionMetadataParams{
 			ID:      payload.TransactionID,
 			Column2: rawMeta,
 		})
@@ -115,16 +124,24 @@ func (a *SAPInvoiceStockAccommodator) Accommodate(ctx context.Context, repo *rep
 	return nil
 }
 
-func (a *SAPInvoiceStockAccommodator) accommodateSalesOrder(ctx context.Context, repo *repository.Queries, payload SAPInvoiceStockPayload, reviewerID int32) error {
+func setSAPApprovalActor(meta map[string]any, reviewerID *int32) {
+	if reviewerID != nil {
+		meta["approved_by"] = *reviewerID
+	} else {
+		meta["approval_origin"] = "system"
+	}
+}
+
+func (a *SAPInvoiceStockAccommodator) accommodateSalesOrder(ctx context.Context, repo *repository.Queries, payload SAPInvoiceStockPayload, reviewerID *int32) error {
 	orderID, err := uuid.Parse(payload.SalesOrderID)
 	if err != nil {
 		return fmt.Errorf("invalid sales_order_id: %w", err)
 	}
 	meta := map[string]any{
 		"sap_sync_state": "approved_pending_upload",
-		"approved_by":    reviewerID,
 		"approved_at":    time.Now().Format(time.RFC3339),
 	}
+	setSAPApprovalActor(meta, reviewerID)
 	rawMeta, _ := json.Marshal(meta)
 	return repo.PatchSalesOrderV2Metadata(ctx, repository.PatchSalesOrderV2MetadataParams{
 		ID:      orderID,
