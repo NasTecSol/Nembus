@@ -12,6 +12,7 @@ import {
   GlAccountMapping,
   GlAccountMappingsService,
 } from '../../../../core/services/gl-account-mappings.service';
+import { AccountingV1Service } from '../../../../core/services/accounting-v1.service';
 
 @Component({
   selector: 'app-gl-mappings',
@@ -29,13 +30,29 @@ import {
               Map POS, AP, AR, VAT, and inventory posting dimensions to your Chart of Accounts
             </p>
           </div>
-          <a
-            routerLink="/accounting/chart-of-accounts"
-            data-testid="link-coa"
-            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Back to Chart of Accounts
-          </a>
+          <div class="flex flex-wrap items-center gap-2">
+            <a
+              routerLink="/accounting/journal-entries"
+              data-testid="link-journal-entries"
+              class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Journal Entries
+            </a>
+            <a
+              routerLink="/accounting/trial-balance"
+              data-testid="link-trial-balance"
+              class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Trial Balance
+            </a>
+            <a
+              routerLink="/accounting/chart-of-accounts"
+              data-testid="link-coa"
+              class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Back to Chart of Accounts
+            </a>
+          </div>
         </div>
 
         <!-- Add Mapping Form -->
@@ -103,15 +120,30 @@ import {
           </table>
         </div>
 
-        <!-- Honest Read-Only Journal Preview (Shift Close -> GL Mapping) -->
-        <div class="dashboard-card rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm" data-testid="journal-preview-card">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-amber-900">Shift Close → GL Journal Preview (Read-Only)</h3>
-            <span class="rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">PREVIEW ONLY</span>
+        <!-- Live Shift Close -> GL Journal Posting Preview -->
+        <div class="dashboard-card rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 shadow-sm" data-testid="journal-preview-card">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Shift Close → GL Journal Integration</h3>
+              <p class="mt-0.5 text-xs text-slate-600">
+                Uses your org GL mappings to post a balanced double-entry journal for a 115.00 SAR cash sale (100.00 net + 15.00 VAT 15%).
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span *ngIf="lastPostedEntryNumber" class="rounded-full bg-emerald-100 px-3 py-1 font-mono text-xs font-semibold text-emerald-800">
+                Posted {{ lastPostedEntryNumber }}
+              </span>
+              <button
+                type="button"
+                data-testid="btn-post-shift-journal"
+                [disabled]="isPostingShift"
+                (click)="postSampleShiftJournal()"
+                class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              >
+                {{ isPostingShift ? 'Posting...' : 'Post Sample Shift Journal' }}
+              </button>
+            </div>
           </div>
-          <p class="mt-1 text-xs text-amber-800">
-            Illustrates balanced double-entry lines for a sample 115.00 SAR cash sale (100.00 net + 15.00 VAT 15%) using your current GL mappings. Automated GL posting is tracked in backlog.
-          </p>
           <div class="mt-3 overflow-x-auto rounded-lg border border-amber-200 bg-white">
             <table class="min-w-full divide-y divide-slate-100 text-xs">
               <thead class="bg-slate-50 text-left font-semibold text-slate-600">
@@ -153,11 +185,14 @@ export class GlMappingsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly coaService = inject(ChartOfAccountsService);
   private readonly mappingService = inject(GlAccountMappingsService);
+  private readonly accountingService = inject(AccountingV1Service);
   private readonly toasty = inject(ToastrService);
 
   accounts: ChartOfAccount[] = [];
   mappings: GlAccountMapping[] = [];
   isSaving = false;
+  isPostingShift = false;
+  lastPostedEntryNumber = '';
   orgId = 1;
 
   readonly mappingTypes = [
@@ -232,6 +267,31 @@ export class GlMappingsComponent implements OnInit {
       await this.loadAll();
     } catch (err: any) {
       this.toasty.error(err?.error?.message || 'Failed to delete GL mapping');
+    }
+  }
+
+  async postSampleShiftJournal(): Promise<void> {
+    if (this.isPostingShift) return;
+    this.isPostingShift = true;
+    try {
+      const shiftId = `sample-shift-${new Date().toISOString().slice(0, 10)}`;
+      const res = await firstValueFrom(
+        this.accountingService.postShiftCloseJournal(this.orgId, {
+          shift_id: shiftId,
+          posting_date: new Date().toISOString().slice(0, 10),
+          cash_total: 115.0,
+          card_total: 0,
+          net_sales: 100.0,
+          vat_total: 15.0,
+          memo: 'Sample POS Shift Close GL posting',
+        })
+      );
+      this.lastPostedEntryNumber = res?.data?.entry_number || 'OK';
+      this.toasty.success(`Posted shift close journal ${this.lastPostedEntryNumber}`);
+    } catch (err: any) {
+      this.toasty.error(err?.error?.message || 'Failed to post shift journal (verify cash, sales_revenue, and vat_payable mappings exist)');
+    } finally {
+      this.isPostingShift = false;
     }
   }
 }

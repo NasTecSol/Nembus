@@ -20,4 +20,18 @@ export const ACCOUNTING_ROUTES: Routes = [
         (m) => m.GlMappingsComponent
       ),
   },
+  {
+    path: 'journal-entries',
+    loadComponent: () =>
+      import('./components/journal-entries/journal-entries.component').then(
+        (m) => m.JournalEntriesComponent
+      ),
+  },
+  {
+    path: 'trial-balance',
+    loadComponent: () =>
+      import('./components/trial-balance/trial-balance.component').then(
+        (m) => m.TrialBalanceComponent
+      ),
+  },
 ];
