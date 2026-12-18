@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 import { Subscription } from 'rxjs';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
@@ -70,7 +71,7 @@ export interface PurchaseOrderRecord {
 @Component({
   selector: 'app-po-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './po-list.component.html',
   styleUrl: './po-list.component.scss'
 })
