@@ -9,10 +9,11 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { BusinessPartnerService } from '../../../../core/services/business-partner.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-supplier-list',
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './supplier-list.component.html',
 })
 export class SupplierListComponent implements OnInit, OnDestroy {
