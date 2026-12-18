@@ -3,9 +3,11 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -288,12 +290,23 @@ func updateStockHoldPayloadOnHand(raw json.RawMessage, productID int32, sku stri
 	if len(raw) == 0 || json.Unmarshal(raw, &payload) != nil || len(payload.ShortageItems) == 0 {
 		return nil, false
 	}
+	var fields map[string]json.RawMessage
+	var items []map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["shortage_items"], &items) != nil || len(items) != len(payload.ShortageItems) {
+		return nil, false
+	}
 	changed := false
 	for i := range payload.ShortageItems {
 		item := &payload.ShortageItems[i]
-		if (productID > 0 && item.ProductID == productID) || (sku != "" && strings.EqualFold(item.ProductSKU, sku)) {
+		matchesID := productID > 0 && item.ProductID == productID
+		matchesSKU := sku != "" && strings.EqualFold(strings.TrimSpace(item.ProductSKU), strings.TrimSpace(sku))
+		if (item.ProductID > 0 && matchesID && (item.ProductSKU == "" || matchesSKU)) || (item.ProductID <= 0 && matchesSKU) {
 			if item.SAPOnHand != onHand {
-				item.SAPOnHand = onHand
+				value, err := json.Marshal(onHand)
+				if err != nil || items[i] == nil {
+					return nil, false
+				}
+				items[i]["sap_on_hand"] = value
 				changed = true
 			}
 		}
@@ -301,31 +314,37 @@ func updateStockHoldPayloadOnHand(raw json.RawMessage, productID int32, sku stri
 	if !changed {
 		return nil, false
 	}
-	updated, err := json.Marshal(payload)
+	updatedItems, err := json.Marshal(items)
+	if err != nil {
+		return nil, false
+	}
+	fields["shortage_items"] = updatedItems
+	updated, err := json.Marshal(fields)
 	if err != nil {
 		return nil, false
 	}
 	return updated, true
 }
 
-// refreshPendingStockHoldOnHand updates sap_on_hand on pending sap_invoice.stock_hold
-// requests when downstream inventory syncs fresh stock for the same product and store.
-func refreshPendingStockHoldOnHand(ctx context.Context, tx pgx.Tx, orgID int, storeID, productID int64, sku string, onHand float64) {
+// refreshPendingStockHoldOnHand updates matching pending requests in the inventory transaction.
+func refreshPendingStockHoldOnHand(ctx context.Context, tx pgx.Tx, orgID int, storeID, productID int64, storeCode, sku string, onHand float64) error {
 	if _, err := tx.Exec(ctx, "SAVEPOINT sp_refresh_stock_hold"); err != nil {
-		return
+		return err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, payload
-		FROM approval_requests
-		WHERE organization_id = $1
-		  AND domain = 'sap_invoice'
-		  AND action = 'stock_hold'
-		  AND status = 'pending'
-		  AND ((payload->>'store_id') IS NULL OR (payload->>'store_id')::int = $2)
-	`, orgID, storeID)
+		SELECT id, payload FROM approval_requests
+		WHERE organization_id = $1 AND domain = 'sap_invoice' AND action = 'stock_hold'
+		  AND status = 'pending' AND payload->>'store_id' = $2
+		ORDER BY id FOR UPDATE`, orgID, strconv.FormatInt(storeID, 10))
 	if err != nil {
 		_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT sp_refresh_stock_hold")
-		return
+		_, _ = tx.Exec(ctx, "RELEASE SAVEPOINT sp_refresh_stock_hold")
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+			// Older installations may not have the approval tables yet.
+			return nil
+		}
+		return err
 	}
 	type pendingRow struct {
 		id      int64
@@ -334,22 +353,37 @@ func refreshPendingStockHoldOnHand(ctx context.Context, tx pgx.Tx, orgID int, st
 	var pending []pendingRow
 	for rows.Next() {
 		var r pendingRow
-		if scanErr := rows.Scan(&r.id, &r.payload); scanErr == nil {
-			pending = append(pending, r)
+		if err = rows.Scan(&r.id, &r.payload); err != nil {
+			break
 		}
+		pending = append(pending, r)
+	}
+	if err == nil {
+		err = rows.Err()
 	}
 	rows.Close()
-	_, _ = tx.Exec(ctx, "RELEASE SAVEPOINT sp_refresh_stock_hold")
-
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT sp_refresh_stock_hold"); err != nil {
+		return err
+	}
 	for _, r := range pending {
+		var hold SAPInvoiceStockPayload
+		if json.Unmarshal(r.payload, &hold) != nil || strings.TrimSpace(storeCode) == "" ||
+			!strings.EqualFold(strings.TrimSpace(hold.WarehouseCode), strings.TrimSpace(storeCode)) {
+			continue
+		}
 		if updated, ok := updateStockHoldPayloadOnHand(r.payload, int32(productID), sku, onHand); ok {
-			_ = execWithSavepoint(ctx, tx, `
-				UPDATE approval_requests
-				SET payload = $3, updated_at = CURRENT_TIMESTAMP
-				WHERE id = $1 AND organization_id = $2 AND status = 'pending'
-			`, r.id, orgID, updated)
+			_, err = tx.Exec(ctx, `
+				UPDATE approval_requests SET payload = $3, updated_at = CURRENT_TIMESTAMP
+				WHERE id = $1 AND organization_id = $2 AND status = 'pending'`, r.id, orgID, updated)
+			if err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, payload *contracts.MigrationBatchPayload) (*contracts.MigrationBatchResponse, error) {
@@ -378,6 +412,8 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 	failed := 0
 	skipped := 0 // A29: rows intentionally not inserted (replay no-ops, unmatched lookups)
 	var errs []string
+	// Only successfully committed inventory rows may trigger stock-hold review.
+	touchedInventoryStores := make(map[int64]string)
 
 	// 1. Record Batch in Staging Audit Table — advisory only: a staging
 	// failure (missing schema, permissions) must never abort the batch.
@@ -1362,7 +1398,10 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				}
 			}
 			if staged > prevStaged {
-				refreshPendingStockHoldOnHand(ctx, tx, payload.OrganizationID, *storeID, *productID, inv.ProductSKU, inv.QuantityOnHand)
+				touchedInventoryStores[*storeID] = inv.StoreCode
+				if err := refreshPendingStockHoldOnHand(ctx, tx, payload.OrganizationID, *storeID, *productID, inv.StoreCode, inv.ProductSKU, inv.QuantityOnHand); err != nil {
+					return nil, fmt.Errorf("refresh stock holds for %s@%s: %w", inv.ProductSKU, inv.StoreCode, err)
+				}
 			}
 		}
 
@@ -2386,6 +2425,9 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 		return nil, fmt.Errorf("failed to commit batch transaction: %w", err)
 	}
 
+	for storeID, storeCode := range touchedInventoryStores {
+		uc.reviewPendingStockHolds(ctx, int32(payload.OrganizationID), storeID, storeCode)
+	}
 	return &contracts.MigrationBatchResponse{
 		Success:        !allFailed,
 		BatchID:        payload.BatchID,
