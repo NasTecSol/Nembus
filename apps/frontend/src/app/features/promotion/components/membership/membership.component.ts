@@ -1,31 +1,72 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
+import { environment } from '../../../../../environments/environment';
+import { AuthService } from '../../../../core/services/auth.service';
+
+export interface MembershipOfferRow {
+  number: number;
+  code: string;
+  name: string;
+}
 
 @Component({
   selector: 'app-membership',
-  imports: [CommonModule,TranslateModule],
+  imports: [CommonModule, TranslateModule],
   templateUrl: './membership.component.html',
 })
-export class MembershipComponent {
-public discountOffers = [
-    { number: 123, code: 101, name: "50%" },
-    { number: 124, code: 102, name: "30%" },
-    { number: 125, code: 103, name: "10%" },
-    { number: 126, code: 104, name: "25%" },
-    { number: 127, code: 105, name: "15%" },
-    { number: 128, code: 106, name: "5%" },
-    { number: 129, code: 107, name: "40%" },
-    { number: 130, code: 108, name: "60%" },
-    { number: 131, code: 109, name: "20%" },
-    { number: 132, code: 110, name: "35%" },
-    { number: 130, code: 108, name: "60%" },
-    { number: 131, code: 109, name: "20%" },
-    { number: 132, code: 110, name: "35%" },
-  ];
-  public activeRow = this.discountOffers[0];
+export class MembershipComponent implements OnInit {
+  private readonly baseUrl = environment.baseUrl;
 
-  setActiveRow(row: any) {
+  public discountOffers: MembershipOfferRow[] = [];
+  public activeRow: MembershipOfferRow | null = null;
+  public isLoading = false;
+  public errorMessage = '';
+
+  constructor(private http: HttpClient, private authService: AuthService) {}
+
+  ngOnInit(): void {
+    this.loadMembershipOffers();
+  }
+
+  loadMembershipOffers(): void {
+    const orgId = this.authService.getOrganizationId();
+    this.isLoading = true;
+    this.errorMessage = '';
+    this.http
+      .get<any>(
+        `${this.baseUrl}/api/promotions?organization_id=${orgId}&limit=200&offset=0`
+      )
+      .subscribe({
+        next: (res) => {
+          const rows: any[] = Array.isArray(res?.data) ? res.data : [];
+          this.discountOffers = rows
+            .filter(
+              (p) =>
+                String(p?.promotion_type || '').toLowerCase().includes('member') ||
+                (Array.isArray(p?.target_customer_tiers) &&
+                  p.target_customer_tiers.length > 0)
+            )
+            .map((p) => ({
+              number: Number(p.id),
+              code: String(p.code ?? ''),
+              name: String(p.name ?? ''),
+            }));
+          this.activeRow = this.discountOffers[0] ?? null;
+          this.isLoading = false;
+        },
+        error: (err) => {
+          this.isLoading = false;
+          this.discountOffers = [];
+          this.activeRow = null;
+          this.errorMessage =
+            err?.error?.message || 'Failed to load membership offers.';
+        },
+      });
+  }
+
+  setActiveRow(row: MembershipOfferRow): void {
     this.activeRow = row;
   }
 }

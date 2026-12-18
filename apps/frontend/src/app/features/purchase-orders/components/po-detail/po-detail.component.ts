@@ -514,12 +514,8 @@ export class PoDetailComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isApproving = false;
         console.error('Approval failed:', err);
-        // Optimistically update if backend endpoint succeeds or mock
-        if (this.po) {
-          this.po.status = 'approved';
-          this.po.status_label = 'Approved';
-        }
-        this.toasty.success(`Purchase Order ${this.po?.po_number} approved.`, 'Success');
+        const msg = err?.error?.message || 'Failed to approve purchase order.';
+        this.toasty.error(msg, 'Approval Failed');
       }
     });
   }

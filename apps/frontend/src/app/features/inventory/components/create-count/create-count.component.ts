@@ -522,7 +522,9 @@ export class CreateCountComponent implements OnInit, OnDestroy {
   fetchStoreProducts(storeId: number): void {
     this.isLoadingProducts = true;
     this.http.get<any>(`${this.apiUrl}/api/pos/stores/${storeId}/products`).pipe(
-      catchError(() => this.http.get<any>(`${this.apiUrl}/api/products`)),
+      catchError(() => this.http.get<any>(`${this.apiUrl}/api/products/master-catalog`, {
+        params: new HttpParams().set('organization_id', String(this.currentOrgId)).set('limit', '100').set('offset', '0')
+      })),
       catchError((err) => {
         console.error('Failed to fetch store products:', err);
         return of({ data: [] });
@@ -1048,11 +1050,10 @@ export class CreateCountComponent implements OnInit, OnDestroy {
           );
           this.router.navigate(['/inventory/counts/list']);
         } else {
-          this.toastyService.success(
-            `Stock Count ${this.countNumber} has been initiated.`,
-            'Initiated'
+          this.toastyService.error(
+            'Unexpected response while initiating the stock count.',
+            'Initiation Error'
           );
-          this.router.navigate(['/inventory/counts/list']);
         }
       },
       error: (err) => {
@@ -1105,9 +1106,10 @@ export class CreateCountComponent implements OnInit, OnDestroy {
         this.isSavingDraft = false;
         this.toastyService.success(`Count draft ${this.countNumber} saved.`, 'Draft Saved');
       },
-      error: () => {
+      error: (err) => {
         this.isSavingDraft = false;
-        this.toastyService.info(`Draft ${this.countNumber} saved locally.`, 'Draft Saved');
+        const errMsg = err?.error?.message || err?.message || 'Failed to save stock count draft.';
+        this.toastyService.error(errMsg, 'Draft Save Failed');
       }
     });
   }

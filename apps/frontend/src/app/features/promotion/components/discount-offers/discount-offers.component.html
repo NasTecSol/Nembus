@@ -197,6 +197,10 @@
           <i class="fa fa-print text-3xl"></i>
           <span translate>PROMOTIONS.PRINT</span>
         </button>
+        <button type="button" class="btn-base bg-primary" (click)="openAddModal()" [disabled]="isSaving">
+          <i class="fa fa-plus text-3xl"></i>
+          <span translate>PROMOTIONS.ADD_ITEM</span>
+        </button>
         <button class="btn-base bg-primary">
           <i class="fa fa-edit text-3xl"></i>
           <span translate>PROMOTIONS.EDIT</span>
@@ -204,4 +208,9 @@
       </div>
     </div>
   </div>
+  <app-add-modal
+    [isOpen]="isAddModalOpen"
+    (close)="closeAddModal()"
+    (submit)="onAddModalSubmit($event)"
+  ></app-add-modal>
 </div>
