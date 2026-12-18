@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/NasTecSol/nembus-core/handler"
+	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
 	router "github.com/NasTecSol/nembus-core/routing"
 	"github.com/NasTecSol/nembus-core/tenantprovision"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -45,6 +47,20 @@ func TestOnboardingAPIAsyncJobAndSecurityGuards(t *testing.T) {
 
 	r := gin.New()
 	api := r.Group("/api")
+	api.Use(func(c *gin.Context) {
+		repo := repository.New(pool)
+		ctx := context.WithValue(c.Request.Context(), middleware.TenantSlugKey, "master")
+		ctx = context.WithValue(ctx, middleware.RepoKey, repo)
+		c.Request = c.Request.WithContext(ctx)
+		c.Set("is_m2m", false)
+		c.Set(string(middleware.UserIDKey), "1")
+		c.Set(string(middleware.ClaimsKey), jwt.MapClaims{
+			"user_id":    "1",
+			"user_login": "masteradmin",
+			"tenant_id":  "master",
+		})
+		c.Next()
+	})
 	router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(svc))
 
 	// 1. GET /api/onboarding/profiles from master DB

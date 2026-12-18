@@ -65,9 +65,10 @@ func (uc *AuthUseCase) Login(ctx context.Context, userLogin, password string) *r
 		return utils.NewResponse(utils.CodeError, "invalid credentials", nil)
 	}
 
-	// Generate JWT token - convert user ID from int32 to string and include organization ID
+	// Generate JWT token bound to the tenant that authenticated this login.
 	userIDStr := strconv.FormatInt(int64(user.ID), 10)
-	token, err := middleware.GenerateJWTToken(userIDStr, userLogin, user.OrganizationID)
+	tenantSlug, _ := ctx.Value(middleware.TenantSlugKey).(string)
+	token, err := middleware.GenerateJWTTokenForTenant(userIDStr, userLogin, tenantSlug, user.OrganizationID)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to generate token", nil)
 	}
@@ -250,7 +251,8 @@ func (uc *AuthUseCase) LoginWithBiometric(ctx context.Context, fmdBase64 string,
 	}
 
 	userIDStr := strconv.FormatInt(int64(matchedUserID), 10)
-	token, err := middleware.GenerateJWTToken(userIDStr, matchedUsername, matchedOrgID)
+	tenantSlug, _ := ctx.Value(middleware.TenantSlugKey).(string)
+	token, err := middleware.GenerateJWTTokenForTenant(userIDStr, matchedUsername, tenantSlug, matchedOrgID)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to generate token", nil)
 	}

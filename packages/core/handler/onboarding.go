@@ -4,8 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
+	"github.com/NasTecSol/nembus-core/middleware"
+	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/tenantprovision"
 	"github.com/NasTecSol/nembus-core/utils"
 
@@ -31,39 +34,79 @@ func isProductionEnv() bool {
 	return false
 }
 
-// requireMasterOperator blocks non-master tenant users from invoking control-plane onboarding mutations.
+// requireMasterOperator allows only an authenticated master-tenant operator.
+// The login token must be bound to tenant "master", the request must resolve to
+// that tenant, and the user must be an active master user with a control-plane role.
 func requireMasterOperator(c *gin.Context) (string, bool) {
-	// If TenantMiddleware resolved a non-master tenant slug, reject control-plane mutations.
-	if slugVal, ok := c.Get("tenant_slug"); ok {
-		if slug, ok := slugVal.(string); ok && slug != "" && slug != "master" && slug != "default" {
-			c.JSON(http.StatusForbidden, utils.NewResponse(utils.CodeForbidden, "onboarding operations require master admin context", nil))
-			return "", false
+	deny := func(msg string) (string, bool) {
+		c.JSON(http.StatusForbidden, utils.NewResponse(utils.CodeForbidden, msg, nil))
+		return "", false
+	}
+	if m2m, _ := c.Get("is_m2m"); m2m == true {
+		return deny("onboarding operations require a master admin user")
+	}
+
+	slug, _ := c.Request.Context().Value(middleware.TenantSlugKey).(string)
+	if strings.ToLower(strings.TrimSpace(slug)) != "master" {
+		return deny("onboarding operations require master admin context")
+	}
+
+	claims, ok := middleware.GetClaimsFromContext(c)
+	if !ok {
+		return deny("onboarding operations require a master admin token")
+	}
+	tokenTenant, _ := claims["tenant_id"].(string)
+	if strings.ToLower(strings.TrimSpace(tokenTenant)) != "master" {
+		return deny("onboarding operations require a master admin token")
+	}
+
+	userIDStr, _ := c.Get(string(middleware.UserIDKey))
+	userID, err := strconv.ParseInt(strings.TrimSpace(fmtUserID(userIDStr)), 10, 32)
+	if err != nil || userID <= 0 {
+		return deny("onboarding operations require a master admin user")
+	}
+
+	repo, _ := c.Request.Context().Value(middleware.RepoKey).(*repository.Queries)
+	if repo == nil {
+		return deny("onboarding operations require master admin context")
+	}
+	user, err := repo.GetUser(c.Request.Context(), int32(userID))
+	if err != nil || !user.IsActive.Valid || !user.IsActive.Bool {
+		return deny("onboarding operations require an active master admin user")
+	}
+	login, _ := claims["user_login"].(string)
+	if login == "" || !strings.EqualFold(login, user.Username) {
+		return deny("onboarding operations require a master admin user")
+	}
+
+	roles, err := repo.GetUserRoles(c.Request.Context(), user.ID)
+	if err != nil {
+		return deny("insufficient privileges for onboarding operation")
+	}
+	allowed := false
+	for _, role := range roles {
+		switch strings.ToLower(strings.TrimSpace(role.Code)) {
+		case "super_admin", "master_admin", "admin":
+			allowed = true
 		}
 	}
-	// If JWT claims set roles, require an admin/master role when present.
-	if rolesVal, ok := c.Get("roles"); ok {
-		if roles, ok := rolesVal.([]string); ok && len(roles) > 0 {
-			allowed := false
-			for _, r := range roles {
-				lr := strings.ToLower(r)
-				if lr == "super_admin" || lr == "master_admin" || lr == "admin" || lr == "tenant_admin" || lr == "onboarding.provision" {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
-				c.JSON(http.StatusForbidden, utils.NewResponse(utils.CodeForbidden, "insufficient privileges for onboarding operation", nil))
-				return "", false
-			}
-		}
+	if !allowed {
+		return deny("insufficient privileges for onboarding operation")
 	}
-	actor := "master-admin"
-	if u, ok := c.Get("username"); ok {
-		if s, ok := u.(string); ok && s != "" {
-			actor = s
-		}
+	return user.Username, true
+}
+
+func fmtUserID(v any) string {
+	switch id := v.(type) {
+	case string:
+		return id
+	case int32:
+		return strconv.FormatInt(int64(id), 10)
+	case int:
+		return strconv.Itoa(id)
+	default:
+		return ""
 	}
-	return actor, true
 }
 
 func writeOnboardingError(c *gin.Context, err error) {
@@ -160,6 +203,9 @@ func (h *OnboardingHandler) ResetProvisionJob(c *gin.Context) {
 // @Produce      json
 // @Router       /api/onboarding/profiles [get]
 func (h *OnboardingHandler) ListProfiles(c *gin.Context) {
+	if _, ok := requireMasterOperator(c); !ok {
+		return
+	}
 	templates, err := h.svc.ListTemplatesFromMaster(c.Request.Context())
 	if err != nil {
 		writeOnboardingError(c, err)
@@ -170,6 +216,9 @@ func (h *OnboardingHandler) ListProfiles(c *gin.Context) {
 
 // CheckSlug validates slug syntax, reserved denylist, and availability in master DB.
 func (h *OnboardingHandler) CheckSlug(c *gin.Context) {
+	if _, ok := requireMasterOperator(c); !ok {
+		return
+	}
 	slug := strings.ToLower(strings.TrimSpace(c.Query("slug")))
 	if err := tenantprovision.ValidateSlug(slug); err != nil {
 		c.JSON(http.StatusOK, utils.NewResponse(utils.CodeOK, "slug check", map[string]any{
