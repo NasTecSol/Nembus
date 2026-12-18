@@ -36,29 +36,37 @@ type ReceiptTemplate struct {
 
 // LineItem represents one sold item on the receipt.
 type LineItem struct {
-	Name  string  `json:"name"`
-	Qty   float64 `json:"qty"`
-	Price float64 `json:"price"`
+	Name      string   `json:"name"`
+	Qty       float64  `json:"qty"`
+	Price     float64  `json:"price"`
+	Modifiers []string `json:"modifiers"`
+	Notes     string   `json:"notes"`
 }
 
 // ReceiptData is the per-transaction payload sent by the frontend.
 type ReceiptData struct {
-	Type          string     `json:"type"` // e.g. "Z-REPORT" or standard sales transaction
-	ReceiptNumber string     `json:"receipt_number"`
-	SalesOrderID  string     `json:"sales_order_id"` // Persisted order used to load the reported ZATCA QR
-	StoreID       int32      `json:"store_id"`       // Used for store-scoped template resolution when no sale can be inferred
-	Language      string     `json:"language"`       // Language-specific printing template; defaults to English
-	Cashier       string     `json:"cashier"`
-	Terminal      string     `json:"terminal"`
-	Customer      string     `json:"customer"`
-	Items         []LineItem `json:"items"`
-	Discount      float64    `json:"discount"` // absolute amount
-	TaxRate       float64    `json:"tax_rate"` // e.g. 0.05 for 5 %
-	Paid          float64    `json:"paid"`     // total cash tendered
-	PaymentMethod string     `json:"payment_method"`
-	Barcode       string     `json:"barcode"`        // value encoded in barcode (e.g. receipt number)
-	QRCodeBase64  string     `json:"qr_code_base64"` // Saved signed payload set by PrintUseCase
-	Currency      string     `json:"currency"`       // e.g. "PKR"; defaults to "PKR"
+	Type            string     `json:"type"` // e.g. "Z-REPORT" or standard sales transaction
+	IsKitchenTicket bool       `json:"is_kitchen_ticket"`
+	ReceiptNumber   string     `json:"receipt_number"`
+	OrderID         string     `json:"order_id"`
+	OrderType       string     `json:"order_type"`
+	TableName       string     `json:"table_name"`
+	StationName     string     `json:"station_name"`
+	Notes           string     `json:"notes"`
+	SalesOrderID    string     `json:"sales_order_id"` // Persisted order used to load the reported ZATCA QR
+	StoreID         int32      `json:"store_id"`       // Used for store-scoped template resolution when no sale can be inferred
+	Language        string     `json:"language"`       // Language-specific printing template; defaults to English
+	Cashier         string     `json:"cashier"`
+	Terminal        string     `json:"terminal"`
+	Customer        string     `json:"customer"`
+	Items           []LineItem `json:"items"`
+	Discount        float64    `json:"discount"` // absolute amount
+	TaxRate         float64    `json:"tax_rate"` // e.g. 0.05 for 5 %
+	Paid            float64    `json:"paid"`     // total cash tendered
+	PaymentMethod   string     `json:"payment_method"`
+	Barcode         string     `json:"barcode"`        // value encoded in barcode (e.g. receipt number)
+	QRCodeBase64    string     `json:"qr_code_base64"` // Saved signed payload set by PrintUseCase
+	Currency        string     `json:"currency"`       // e.g. "PKR"; defaults to "PKR"
 
 	// Session Summary / Z-Report fields
 	OpeningBalance    float64 `json:"opening_balance"`
@@ -80,6 +88,9 @@ type ReceiptData struct {
 // BuildReceipt composes the ESC/POS byte stream for a receipt using the
 // supplied ReceiptTemplate (organisation branding) and ReceiptData (transaction).
 func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
+	if data.IsKitchenTicket || strings.EqualFold(data.Type, "KITCHEN_TICKET") {
+		return BuildKitchenTicket(tmpl, data)
+	}
 	if strings.EqualFold(data.Type, "Z-REPORT") || strings.Contains(strings.ToUpper(data.Type), "SUMMARY") {
 		return BuildSummaryReceipt(tmpl, data)
 	}
@@ -231,6 +242,58 @@ func BuildReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	w(CmdFeedLines(2))
 	w(CmdCut())
 
+	return buf.Bytes()
+}
+
+// BuildKitchenTicket prints kitchen preparation details without sale prices.
+func BuildKitchenTicket(tmpl ReceiptTemplate, data ReceiptData) []byte {
+	var buf bytes.Buffer
+	w := func(b []byte) { buf.Write(b) }
+	p := func(s string) { buf.WriteString(s) }
+
+	w(CmdInit())
+	if tmpl.Header.Name != "" {
+		writeText(&buf, tmpl.Header.Name, "center", true, false)
+	}
+	w(CmdAlign("center"))
+	w(CmdBold(true))
+	w(CmdDoubleHeight(true))
+	p("KITCHEN TICKET\n")
+	w(CmdDoubleHeight(false))
+	w(CmdBold(false))
+	w(Divider())
+	w(CmdAlign("left"))
+	if data.ReceiptNumber != "" {
+		writeText(&buf, "Order: "+data.ReceiptNumber, "left", true, false)
+	}
+	if data.OrderType != "" {
+		writeText(&buf, "Type: "+data.OrderType, "left", false, false)
+	}
+	if data.TableName != "" {
+		writeText(&buf, "Table: "+data.TableName, "left", true, false)
+	}
+	if data.StationName != "" {
+		writeText(&buf, "Station: "+data.StationName, "left", false, false)
+	}
+	w(Divider())
+	for _, item := range data.Items {
+		writeText(&buf, fmt.Sprintf("%g x %s", item.Qty, item.Name), "left", true, false)
+		for _, modifier := range item.Modifiers {
+			if strings.TrimSpace(modifier) != "" {
+				writeText(&buf, "  + "+modifier, "left", false, false)
+			}
+		}
+		if strings.TrimSpace(item.Notes) != "" {
+			writeText(&buf, "  Note: "+item.Notes, "left", false, false)
+		}
+	}
+	if strings.TrimSpace(data.Notes) != "" {
+		w(Divider())
+		writeText(&buf, "Order note: "+data.Notes, "left", true, false)
+	}
+	w(Divider())
+	w(CmdFeedLines(2))
+	w(CmdCut())
 	return buf.Bytes()
 }
 

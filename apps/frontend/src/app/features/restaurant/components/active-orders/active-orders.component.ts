@@ -61,6 +61,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   public selectedStationId: string = '';
   public pairingUrl: string | null = null;
   public pairingQrDataUrl: string | null = null;
+  public pairingError: string | null = null;
   public orderQrDataUrl: string | null = null;
   public orderQrUrl: string | null = null;
   public orderQrTitle = '';
@@ -94,6 +95,10 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // 1. Resolve store id from query params or localStorage
     const urlParams = new URLSearchParams(window.location.search);
+    const lanBaseUrl = urlParams.get('lan_base_url')?.trim().replace(/\/$/, '');
+    if (lanBaseUrl && /^https?:\/\//i.test(lanBaseUrl)) {
+      localStorage.setItem('kitchen_hub_url', lanBaseUrl);
+    }
     this.stationId = sessionStorage.getItem('kitchen_display_station_id') || urlParams.get('station_id');
     this.displaySession = !!sessionStorage.getItem('kitchen_display_token');
     if (this.displaySession) this.stationId = sessionStorage.getItem('kitchen_display_station_id');
@@ -324,19 +329,45 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
   createStationPairing(): void {
     if (!this.selectedStationId) return;
+    const displayParams = new URLSearchParams(window.location.search);
+    this.pairingError = null;
+    this.pairingUrl = null;
+    this.pairingQrDataUrl = null;
     this.kitchenApi.createPairCode(this.selectedStationId).subscribe({
       next: async response => {
         const code = response?.data?.code;
         if (!code) return;
-        let base = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || window.location.origin;
+        // A saved hub is an explicit cashier-LAN address and must take
+        // precedence over Wails auto-detection. A localhost QR only points
+        // back to the phone when scanned on another device.
+        let base = displayParams.get('lan_base_url')?.trim().replace(/\/$/, '') ||
+          localStorage.getItem('kitchen_hub_url')?.trim().replace(/\/$/, '') || '';
         const bridge = (window as any)?.go?.main?.App;
-        if (bridge?.GetDisplayLANBaseURL) {
+        if (!base && bridge?.GetDisplayLANBaseURL) {
           try { base = await bridge.GetDisplayLANBaseURL(); } catch { /* use current origin */ }
         }
+        if (!base && !bridge?.GetDisplayLANBaseURL) base = window.location.origin;
+
+        try {
+          const parsed = new URL(base);
+          const host = parsed.hostname.toLowerCase();
+          if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host)) {
+            this.pairingError = 'The pairing address is localhost, which the phone cannot use to reach the cashier PC. Enter the cashier PC’s LAN address (for example http://192.168.18.144:8080) under Store LAN kitchen hub, save it, then generate a new QR.';
+            return;
+          }
+        } catch {
+          this.pairingError = 'Could not determine a valid cashier LAN address. Enter it under Store LAN kitchen hub, save it, then generate a new QR.';
+          return;
+        }
+
         this.pairingUrl = `${String(base).replace(/\/$/, '')}/index.html?route=kitchen-display&pair_code=${encodeURIComponent(code)}`;
         this.pairingQrDataUrl = await this.orderQr.renderQrDataUrl(this.pairingUrl, 360);
+        if (!this.pairingQrDataUrl) this.pairingError = 'Could not create the pairing QR. Please generate a new code and try again.';
       },
-      error: error => console.warn('Could not create station pairing code', error)
+      error: error => {
+        this.pairingError = error?.error?.message || 'Could not create a station pairing code. Check the connection and try again.';
+        console.warn('Could not create station pairing code', error);
+      }
     });
   }
 

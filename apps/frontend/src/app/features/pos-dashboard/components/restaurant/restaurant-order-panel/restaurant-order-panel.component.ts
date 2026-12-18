@@ -29,7 +29,6 @@ import { KitchenDisplayService } from '../../../../../core/services/kitchen-disp
 import { KitchenApiService } from '../../../../../core/services/kitchen-api.service';
 import { CustomerDisplayService } from '../../../../../core/services/customer-display.service';
 import { OrderQrService } from '../../../../../core/services/order-qr.service';
-import { ReceiptPrinterService } from '../../../../../core/services/receipt-printer.service';
 
 @Component({
   selector: 'app-restaurant-order-panel',
@@ -86,8 +85,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
     private kitchenDisplayService: KitchenDisplayService,
     private kitchenApi: KitchenApiService,
     private customerDisplayService: CustomerDisplayService,
-    private orderQrService: OrderQrService,
-    private printerService: ReceiptPrinterService
+    private orderQrService: OrderQrService
   ) {}
 
   ngOnInit(): void {
@@ -410,7 +408,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
                 this.store.dispatch(new SetRestaurantOrderId(existingOrderId, serverOrderNumber));
                 this.store.dispatch(new SetRestaurantOrderStatus('pending'));
                 this.afterSent(existingOrderId, sentSignature);
-                this.notifyCustomerDisplayAndKitchenPrinter(existingOrderId, serverOrderNumber);
+                this.notifyCustomerDisplay(existingOrderId, serverOrderNumber);
                 resolve();
               },
               error: reject
@@ -438,7 +436,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
               this.store.dispatch(new SetRestaurantOrderStatus('pending'));
               this.kitchenDisplayService.broadcastNewOrder({ ...payload, ...serverOrder, id: newId, table_name: this.orderState?.tableName });
               this.afterSent(newId, sentSignature);
-              this.notifyCustomerDisplayAndKitchenPrinter(newId, serverOrderNumber);
+              this.notifyCustomerDisplay(newId, serverOrderNumber);
               resolve();
             },
             error: reject
@@ -568,7 +566,7 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
    * Generates the live App Clip order-tracking QR, broadcasts full order details + QR
    * to the Customer Facing Display, and fires a non-blocking Kitchen Order Ticket (KOT).
    */
-  private notifyCustomerDisplayAndKitchenPrinter(
+  private notifyCustomerDisplay(
     orderId: ApiEntityId,
     orderNumber: string | null
   ): void {
@@ -609,31 +607,6 @@ export class RestaurantOrderPanelComponent implements OnInit, OnDestroy {
         console.warn('⚠️ Failed to generate App Clip QR for kitchen order:', err);
       });
 
-    // 2. Dispatch non-blocking Kitchen Order Ticket (KOT) to station/kitchen printer
-    const session = this.sessionService.getActiveSession();
-    const orgId = Number(storeData?.organization_id ?? storeData?.org_id);
-    void this.printerService.printKitchenTicket({
-      org_id: Number.isInteger(orgId) && orgId > 0 ? orgId : undefined,
-      printer: { mode: 'usb', printer_name: 'POS-Kitchen' },
-      receipt: {
-        is_kitchen_ticket: true,
-        receipt_number: orderSnapshot.orderNumber || `KOT-${orderId}`,
-        order_id: orderSnapshot.orderId,
-        order_type: orderSnapshot.orderType,
-        table_name: orderSnapshot.tableName || 'Takeaway',
-        store_id: storeId,
-        cashier: session?.cashier_name || localStorage.getItem('cashier_name') || '',
-        customer: orderSnapshot.customer?.name || 'Walk-in Guest',
-        notes: orderSnapshot.notes || '',
-        items: orderSnapshot.items.map((i) => ({
-          name: i.name,
-          qty: i.quantity,
-          price: i.unitPrice,
-          modifiers: (i.selectedModifiers || []).map((m) => m.name),
-          notes: i.notes || ''
-        }))
-      }
-    });
   }
 
   formatAmount(amount: number | string | null | undefined): string {

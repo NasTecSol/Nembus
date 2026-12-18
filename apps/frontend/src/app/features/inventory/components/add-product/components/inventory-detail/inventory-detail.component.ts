@@ -6,7 +6,7 @@ import { HttpClient } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { AddProductService } from "../../../../../../core/services/add-product.service";
 import { ToastyService } from "../../../../../../core/services/toasty.service";
-import { forkJoin, Subscription } from "rxjs";
+import { forkJoin, Subscription, tap } from "rxjs";
 
 interface VariantStockRow {
   stockId?: number;
@@ -46,6 +46,9 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   variantStockRows: VariantStockRow[] = [];
   selectedVariantCards: ProductVariantOption[] = [];
   private inventoryStockId: number | null = null;
+  private originalInventorySignature: string | null = null;
+  private originalSharedInventorySignature: string | null = null;
+  private originalVariantStockSignatures = new Map<number, string>();
   private variantsSub?: Subscription;
   inventoryPayload: {
     max_stock_level: string;
@@ -168,6 +171,21 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     return variant.id;
   }
 
+  get hasInventoryChanges(): boolean {
+    if (!this.isEditMode) return true;
+    if (!this.hasVariants) {
+      return !this.inventoryStockId ||
+        this.originalInventorySignature === null ||
+        this.getSingleInventorySignature() !== this.originalInventorySignature;
+    }
+
+    return this.hasSharedInventoryChanges() ||
+      this.variantStockRows.some(row =>
+        !row.stockId ||
+        this.getVariantStockSignature(row) !== this.originalVariantStockSignatures.get(row.variantId)
+      );
+  }
+
   onSubmit(): void {
     this.errorMessage = "";
     this.successMessage = "";
@@ -187,6 +205,11 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.isEditMode && !this.hasInventoryChanges) {
+      this.toasty.success("No inventory changes");
+      return;
+    }
+
     if (this.hasVariants) {
       if (this.variantStockRows.length === 0) {
         this.errorMessage = "Please save product variants first.";
@@ -195,7 +218,13 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
 
       this.isSubmitting = true;
       const allocated = Number(this.inventoryPayload.quantity_allocated || 0);
-      const requests = this.variantStockRows.map(row => {
+      const sharedFieldsChanged = this.hasSharedInventoryChanges();
+      const rowsToSave = this.variantStockRows.filter(row =>
+        !row.stockId ||
+        sharedFieldsChanged ||
+        this.getVariantStockSignature(row) !== this.originalVariantStockSignatures.get(row.variantId)
+      );
+      const requests = rowsToSave.map(row => {
         const onHand = Number(row.onHand || 0);
         const available = Math.max(0, onHand - allocated);
         const payload = {
@@ -213,13 +242,20 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
           reorder_level: String(row.reorderLevel || this.inventoryPayload.reorder_level || "0"),
           reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
         };
-        return row.stockId
+        const request = row.stockId
           ? this.addProductService.updateInventoryStock(row.stockId, payload)
           : this.addProductService.postInventory(payload);
+        return request.pipe(tap((response: any) => {
+          if (!row.stockId) {
+            row.stockId = Number(response?.data?.stock_id ?? response?.data?.id ?? response?.stock_id ?? response?.id) || undefined;
+          }
+          this.originalVariantStockSignatures.set(row.variantId, this.getVariantStockSignature(row));
+        }));
       });
 
       forkJoin(requests).subscribe({
         next: () => {
+          this.originalSharedInventorySignature = this.getSharedInventorySignature();
           this.isSubmitting = false;
           this.successMessage = "Inventory details saved successfully.";
           this.toasty.success("Inventory details saved successfully.");
@@ -258,7 +294,11 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       ? this.addProductService.updateInventoryStock(this.inventoryStockId, payload)
       : this.addProductService.postInventory(payload);
     saveRequest.subscribe({
-      next: (res) => {
+      next: (res: any) => {
+        if (!this.inventoryStockId) {
+          this.inventoryStockId = Number(res?.data?.stock_id ?? res?.data?.id ?? res?.stock_id ?? res?.id) || null;
+        }
+        this.originalInventorySignature = this.getSingleInventorySignature();
         console.log("Inventory posted successfully:", res);
         this.successMessage = "Inventory details saved successfully.";
         this.stepComplete.emit();
@@ -362,10 +402,62 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         reorderLevel: String(row?.reorder_level ?? 0),
       };
     });
+    this.originalInventorySignature = this.getSingleInventorySignature();
+    this.originalSharedInventorySignature = this.getSharedInventorySignature();
+    this.originalVariantStockSignatures.clear();
+    this.variantStockRows.forEach(row => {
+      if (row.stockId) {
+        this.originalVariantStockSignatures.set(row.variantId, this.getVariantStockSignature(row));
+      }
+    });
 
     if (this.inventoryPayload.store_id) {
       this.loadExistingStorageLocations(this.inventoryPayload.store_id, this.inventoryPayload.storage_location_id);
     }
+  }
+
+  private hasSharedInventoryChanges(): boolean {
+    return this.originalSharedInventorySignature === null ||
+      this.getSharedInventorySignature() !== this.originalSharedInventorySignature;
+  }
+
+  private getSingleInventorySignature(): string {
+    return this.inventorySignature([
+      this.inventoryPayload.store_id,
+      this.inventoryPayload.storage_location_id,
+      this.inventoryPayload.quantity_on_hand,
+      this.inventoryPayload.quantity_available,
+      this.inventoryPayload.quantity_allocated,
+      this.inventoryPayload.quantity_on_order,
+      this.inventoryPayload.quantity_in_transit,
+      this.inventoryPayload.reorder_level,
+      this.inventoryPayload.reorder_quantity,
+      this.inventoryPayload.max_stock_level,
+    ]);
+  }
+
+  private getSharedInventorySignature(): string {
+    return this.inventorySignature([
+      this.inventoryPayload.store_id,
+      this.inventoryPayload.storage_location_id,
+      this.inventoryPayload.quantity_allocated,
+      this.inventoryPayload.quantity_on_order,
+      this.inventoryPayload.quantity_in_transit,
+      this.inventoryPayload.reorder_quantity,
+      this.inventoryPayload.max_stock_level,
+    ]);
+  }
+
+  private getVariantStockSignature(row: VariantStockRow): string {
+    return this.inventorySignature([row.onHand, row.reorderLevel]);
+  }
+
+  private inventorySignature(values: unknown[]): string {
+    return JSON.stringify(values.map(value => {
+      if (value === null || value === undefined || value === "") return "";
+      const numericValue = Number(value);
+      return Number.isNaN(numericValue) ? String(value) : String(numericValue);
+    }));
   }
 
   private loadExistingStorageLocations(storeId: number, locationId: number | null): void {

@@ -90,8 +90,8 @@ export class ReceiptPrinterService {
   }
 
   /**
-   * Dispatches a non-blocking Kitchen Order Ticket (KOT) to the configured kitchen/station printer.
-   * Never opens a blocking error modal so kitchen order flow stays uninterrupted if a physical printer is offline.
+   * Dispatches a non-blocking Kitchen Order Ticket (KOT) to the POS-configured printer.
+   * Station routing selects the queue device; this local configuration selects USB/LAN transport.
    */
   async printKitchenTicket(payload: PrintPayload): Promise<'success' | 'skipped'> {
     if (this.capabilities.isMobile) {
@@ -105,23 +105,7 @@ export class ReceiptPrinterService {
     }
 
     const url = 'http://localhost:8080/api/print/receipt';
-    let savedKitchen: Record<string, any> = {};
-    try {
-      savedKitchen = JSON.parse(localStorage.getItem('kitchen_printer_settings') ?? '{}') || {};
-    } catch {
-      savedKitchen = {};
-    }
-
-    const kitchenPayload = this.enrichDesktopPayload({
-      ...payload,
-      printer: {
-        mode: String(savedKitchen['mode'] ?? payload.printer?.mode ?? 'usb'),
-        printer_name: String(savedKitchen['printer_name'] ?? payload.printer?.printer_name ?? 'POS-Kitchen'),
-        network_ip: String(savedKitchen['network_ip'] ?? payload.printer?.network_ip ?? ''),
-        network_port: String(savedKitchen['network_port'] ?? payload.printer?.network_port ?? '9100'),
-        serial_port: String(savedKitchen['serial_port'] ?? payload.printer?.serial_port ?? 'COM1'),
-      },
-    });
+    const kitchenPayload = this.enrichDesktopPayload(payload);
 
     try {
       await firstValueFrom(this.http.post<any>(url, kitchenPayload));
@@ -261,8 +245,14 @@ export class ReceiptPrinterService {
         : rawMode === 'serial'
           ? 'serial'
           : 'usb';
+    const activeLang = localStorage.getItem('app_language') === 'ar' ? 'ar' : 'en';
+    const receipt = {
+      ...payload.receipt,
+      language: payload.receipt?.language || activeLang,
+    };
     return {
       ...payload,
+      receipt,
       printer: {
         ...payload.printer,
         mode,

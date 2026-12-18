@@ -21,6 +21,13 @@ export const PRODUCTS_ROUTES: Routes = [
       ),
   },
   {
+    path: "edit",
+    loadComponent: () =>
+      import("../inventory/components/add-product/add-product.component").then(
+        (m) => m.AddProductComponent
+      ),
+  },
+  {
     path: "edit/:id",
     loadComponent: () =>
       import("../inventory/components/add-product/add-product.component").then(

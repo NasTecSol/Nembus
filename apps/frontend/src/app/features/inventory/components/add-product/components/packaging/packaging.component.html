@@ -171,11 +171,6 @@
   </div>
 
   <div class="mt-6 flex min-h-10 flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
-    <button *ngIf="isEditMode" type="button" (click)="saveAxesOnly()" [disabled]="isSaving || hasIncompleteAxes"
-      class="wizard-edit-action wizard-edit-action-secondary">
-      <i class="fa fa-sliders-h" aria-hidden="true"></i>
-      {{ isSaving ? 'Saving…' : 'Save axes' }}
-    </button>
     <button type="button" (click)="saveVariantsOnly()" [disabled]="isSaving || !canSaveVariants" class="wizard-edit-action wizard-edit-action-primary">
       <i class="fa fa-check" aria-hidden="true"></i>
       {{ isSaving ? (isEditMode ? 'Saving variants...' : 'Creating variants...') : (isEditMode ? 'Save variants' : 'Create variants') }}
