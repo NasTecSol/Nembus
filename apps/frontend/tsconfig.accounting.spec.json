@@ -3,6 +3,7 @@
   "include": [
     "src/app/core/services/accounting-v1.service.spec.ts",
     "src/app/core/services/org-policies.service.spec.ts",
+    "src/app/core/services/rfq.service.spec.ts",
     "src/**/*.d.ts"
   ]
 }
