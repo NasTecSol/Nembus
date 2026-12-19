@@ -304,7 +304,9 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 	return &lt, nil
 }
 
-// SliceModulesFromRelease returns only the non-master-only modules enabled by the template + integration flags.
+// SliceModulesFromRelease returns only the non-master-only modules enabled by
+// the template + integration flags, with profile ExcludeMenus / ExcludeSubmenus
+// applied so the provisioned tenant navigation matches the published profile.
 func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool) []tenantcatalog.GoldenModule {
 	allowed := make(map[string]struct{}, len(lt.ModuleCodes)+1)
 	for _, c := range lt.ModuleCodes {
@@ -312,6 +314,10 @@ func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool) []tenantcatal
 	}
 	if enableZATCA {
 		allowed["zatca"] = struct{}{}
+	}
+	prof, ok := lt.Snapshot.Profiles[lt.TemplateCode]
+	if !ok {
+		prof = tenantcatalog.Profiles[lt.TemplateCode]
 	}
 	var out []tenantcatalog.GoldenModule
 	for _, m := range lt.Snapshot.Modules {
@@ -321,7 +327,7 @@ func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool) []tenantcatal
 		if _, ok := allowed[m.Code]; !ok {
 			continue
 		}
-		out = append(out, m)
+		out = append(out, tenantcatalog.FilterModuleForProfile(m, prof))
 	}
 	return out
 }

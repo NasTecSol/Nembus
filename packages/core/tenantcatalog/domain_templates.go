@@ -13,6 +13,7 @@ func DomainPermissions() []PermissionTemplate {
 		{Code: "uom:manage", Name: "Manage UOMs", Description: "Create and edit units of measure and packaging templates"},
 		{Code: "policies:manage", Name: "Manage Policies", Description: "Configure organization policies and policy rules"},
 		{Code: "approvals:review", Name: "Review Approvals", Description: "Approve or reject review policy requests"},
+		{Code: "accounting:write", Name: "Manage Accounting", Description: "Create and post journal entries, cost centers, and accounting mutations"},
 		{Code: "notifications:manage", Name: "Manage Notifications", Description: "Configure notification channels, rules, and templates"},
 		{Code: "tax:manage", Name: "Manage Tax Categories", Description: "Configure VAT and tax rules"},
 		{Code: "payments:manage", Name: "Manage Payment Terms", Description: "Configure payment terms and methods"},
@@ -132,8 +133,8 @@ func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
 		},
 		{
 			Key: "approval.purchase_order", Domain: "purchase_order", Action: "submit",
-			IsEnabled: profile == ProfileWholesale || profile == ProfileEnterprise,
-			RequiresApproval: profile == ProfileWholesale || profile == ProfileEnterprise,
+			IsEnabled:          profile == ProfileWholesale || profile == ProfileEnterprise,
+			RequiresApproval:   profile == ProfileWholesale || profile == ProfileEnterprise,
 			RequiredPermission: "approvals:review", ApproverRoleCode: "approver",
 			Rules: map[string]any{"threshold_amount": 5000},
 		},
@@ -251,7 +252,7 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 		{Key: "role.tenant_admin", Code: "tenant_admin", Name: "Tenant Administrator", Description: "Full tenant access", IsSystemRole: true, Permissions: adminPerms},
 		{Key: "role.manager", Code: "manager", Name: "Store Manager", Description: "Store operations, pricing, and approvals", IsSystemRole: true, Permissions: append(modPerms("dashboard", "stores", "pos", "products", "inventory", "customers", "reports"), "approvals:review", "policies:manage", "notifications:manage", "uom:manage")},
 		{Key: "role.cashier", Code: "cashier", Name: "Cashier", Description: "POS checkout and customer lookup", IsSystemRole: true, Permissions: modPerms("dashboard", "pos", "cashiers", "customers")},
-		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", "zatca"), "tax:manage", "payments:manage", "approvals:review")},
+		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", "zatca"), "accounting:write", "tax:manage", "payments:manage", "approvals:review")},
 		{Key: "role.approver", Code: "approver", Name: "Approver", Description: "Review and approve threshold requests", IsSystemRole: true, Permissions: append(modPerms("dashboard", "purchasing", "reports"), "approvals:review")},
 		{Key: "role.warehouse", Code: "warehouse", Name: "Warehouse Operator", Description: "Inventory, UOM, and supplier receiving", IsSystemRole: true, Permissions: append(modPerms("dashboard", "inventory", "products", "suppliers", "purchasing"), "uom:manage")},
 	}

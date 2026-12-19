@@ -33,8 +33,21 @@ type updateOrgPolicyRequest struct {
 	Value json.RawMessage `json:"value" binding:"required"`
 }
 
-func (h *OrgPoliciesHandler) ListOrgPolicies(c *gin.Context) {
+// orgPolicyTargetOrg resolves :id and rejects cross-organization access (IDOR).
+func orgPolicyTargetOrg(c *gin.Context) (int32, bool) {
 	orgID, ok := parseOrgIDParam(c)
+	if !ok {
+		return 0, false
+	}
+	if caller, hasOrg := middleware.GetOrganizationIDFromContext(c); hasOrg && caller > 0 && caller != orgID {
+		c.JSON(http.StatusForbidden, utils.NewResponse(utils.CodeForbidden, "organization does not match authenticated organization", nil))
+		return 0, false
+	}
+	return orgID, true
+}
+
+func (h *OrgPoliciesHandler) ListOrgPolicies(c *gin.Context) {
+	orgID, ok := orgPolicyTargetOrg(c)
 	if !ok {
 		return
 	}
@@ -51,7 +64,7 @@ func (h *OrgPoliciesHandler) ListOrgPolicies(c *gin.Context) {
 }
 
 func (h *OrgPoliciesHandler) UpdateOrgPolicy(c *gin.Context) {
-	orgID, ok := parseOrgIDParam(c)
+	orgID, ok := orgPolicyTargetOrg(c)
 	if !ok {
 		return
 	}

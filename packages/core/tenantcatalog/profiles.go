@@ -10,10 +10,11 @@ var Profiles = map[ProfileCode]Profile{
 		Description: "Single or multi-store retail POS with inventory and customers.",
 		ModuleCodes: []string{
 			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
-			"customers", "promotions", "accounting", "reports", "notifications", "settings",
+			"customers", "accounting", "reports", "notifications", "settings",
 		},
 		StoreTypes:          []string{"retail"},
-		ExcludeSubmenus:     []string{"add_membership_offer"},
+		ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
+		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
 		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
 		PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "customers"},
 		LabelOverrides:      map[string]string{"inventory_products": "Items"},
@@ -26,7 +27,8 @@ var Profiles = map[ProfileCode]Profile{
 				ThemePreset:         "slate-light",
 				PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "customers"},
 				LabelOverrides:      map[string]string{"inventory_products": "Items"},
-				ExcludeSubmenus:     []string{"add_membership_offer"},
+				ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
+				ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
 				AllowTenantToggle:   true,
 				AllowTenantReorder:  true,
 				AllowTenantRename:   true,
@@ -194,6 +196,35 @@ func stringSet(list []string) map[string]struct{} {
 		out[s] = struct{}{}
 	}
 	return out
+}
+
+// FilterModuleForProfile returns a copy of m with menus/submenus removed when
+// they match the profile's ExcludeMenus / ExcludeSubmenus. Surface tags are
+// preserved (no surface filtering) so provisioning can seed one navigation
+// tree that both the back-office and POS UIs read.
+func FilterModuleForProfile(m GoldenModule, p Profile) GoldenModule {
+	exMenus := stringSet(p.ExcludeMenus)
+	exSubs := stringSet(p.ExcludeSubmenus)
+	if len(exMenus) == 0 && len(exSubs) == 0 {
+		return m
+	}
+	fm := m
+	fm.Menus = nil
+	for _, mu := range m.Menus {
+		if excluded(mu.Code, m.Code, exMenus) {
+			continue
+		}
+		menuCopy := mu
+		menuCopy.Submenus = nil
+		for _, sm := range mu.Submenus {
+			if excluded(sm.Code, m.Code, exSubs) {
+				continue
+			}
+			menuCopy.Submenus = append(menuCopy.Submenus, sm)
+		}
+		fm.Menus = append(fm.Menus, menuCopy)
+	}
+	return fm
 }
 
 // FilterGolden returns modules (and nested menus/submenus) enabled for the

@@ -7,9 +7,28 @@ func TestFilterGoldenRetailSubset(t *testing.T) {
 	if len(mods) == 0 {
 		t.Fatal("expected retail modules")
 	}
+	live := liveRouteSet(t)
+	excludedMenus := map[string]bool{"admin_dashboard": true, "report_suppliers": true}
+	excludedSubmenus := map[string]bool{"add_membership_offer": true, "pos_zatca_documents": true}
 	for _, m := range mods {
-		if m.Code == "restaurant" || m.Code == "zatca" || m.Code == "tenants" {
+		if m.Code == "promotions" || m.Code == "restaurant" || m.Code == "zatca" || m.Code == "tenants" {
 			t.Fatalf("retail profile should not include %s", m.Code)
+		}
+		for _, mu := range m.Menus {
+			if excludedMenus[mu.Code] {
+				t.Fatalf("retail profile must exclude menu %s.%s", m.Code, mu.Code)
+			}
+			if _, ok := live[mu.RoutePath]; !ok {
+				t.Errorf("retail menu route not live: %s %s", mu.Code, mu.RoutePath)
+			}
+			for _, sm := range mu.Submenus {
+				if excludedSubmenus[sm.Code] {
+					t.Fatalf("retail profile must exclude submenu %s.%s.%s", m.Code, mu.Code, sm.Code)
+				}
+				if _, ok := live[sm.RoutePath]; !ok {
+					t.Errorf("retail submenu route not live: %s %s", sm.Code, sm.RoutePath)
+				}
+			}
 		}
 	}
 }
@@ -97,6 +116,41 @@ func TestReleaseSnapshotHashDeterministicAndCrossDomainIntegrity(t *testing.T) {
 			if !roles[ap.ApproverRoleCode] {
 				t.Fatalf("profile %s approval policy %s references missing role %s", code, ap.Key, ap.ApproverRoleCode)
 			}
+		}
+	}
+}
+
+func TestAccountingWritePermissionSeededForWriteRoles(t *testing.T) {
+	var defined bool
+	for _, p := range DomainPermissions() {
+		if p.Code == "accounting:write" {
+			defined = true
+			if p.MasterOnly {
+				t.Fatal("accounting:write must not be master-only")
+			}
+		}
+	}
+	if !defined {
+		t.Fatal("expected accounting:write in DomainPermissions")
+	}
+	snap := BuildReleaseSnapshot()
+	for _, code := range []ProfileCode{ProfileRetail, ProfileEnterprise} {
+		roles := map[string]map[string]bool{}
+		for _, r := range snap.Domains[code].RoleTemplates {
+			set := map[string]bool{}
+			for _, perm := range r.Permissions {
+				set[perm] = true
+			}
+			roles[r.Code] = set
+		}
+		if !roles["tenant_admin"]["accounting:write"] {
+			t.Fatalf("profile %s tenant_admin missing accounting:write", code)
+		}
+		if !roles["accountant"]["accounting:write"] {
+			t.Fatalf("profile %s accountant missing accounting:write", code)
+		}
+		if roles["cashier"]["accounting:write"] {
+			t.Fatalf("profile %s cashier must not hold accounting:write", code)
 		}
 	}
 }

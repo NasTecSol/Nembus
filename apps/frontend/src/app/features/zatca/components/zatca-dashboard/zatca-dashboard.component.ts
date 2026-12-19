@@ -4,7 +4,6 @@ import {
   computed,
   ElementRef,
   inject,
-  isDevMode,
   NgZone,
   OnDestroy,
   OnInit,
@@ -63,7 +62,6 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
   private storeSub?: Subscription;
   @ViewChild('invoiceDialog') invoiceDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('worklist') worklist?: ElementRef<HTMLElement>;
-  readonly development = isDevMode();
   readonly stores = signal<StoreItem[]>([]);
   readonly isLoadingStores = signal<boolean>(false);
   readonly selectedStoreId = signal<number | null>(null);
@@ -74,7 +72,6 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
   readonly loading = signal(true);
   readonly error = signal('');
   readonly loadProgress = signal<DocumentsLoadProgress | null>(null);
-  readonly preview = signal(false);
   readonly now = signal(Date.now());
   readonly snapshot = signal<ComplianceSnapshot | null>(null);
   readonly refreshedAt = signal<number | null>(null);
@@ -96,7 +93,7 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
       ? aggregateDashboard(this.snapshot()!, this.filters(), this.now())
       : null,
   );
-  readonly documentMode = computed(() => !this.preview());
+  readonly documentMode = computed(() => true);
   readonly recentRows = computed(() =>
     this.documentMode()
       ? this.summary()?.recentNotReported || []
@@ -308,11 +305,7 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
         branchVal && branchVal !== 'all' && Number(branchVal) > 0
           ? Number(branchVal)
           : undefined;
-      const snapshot = this.preview()
-        ? (
-            await import('../../dashboard/zatca-dashboard.mock')
-          ).createDashboardPreview(Date.now())
-        : await this.service.load(
+      const snapshot = await this.service.load(
             this.filters(),
             (progress) => {
               if (request === this.requestId && !this.destroyed)
@@ -407,12 +400,6 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
     this.filters.update((f) => ({ ...f, invoiceType }));
     this.worklistPage.set(1);
     this.closeDetails();
-  }
-  async setPreview(enabled: boolean): Promise<void> {
-    if (!this.development) return;
-    this.preview.set(enabled);
-    this.filters.update((f) => ({ ...f, branchId: '', invoiceType: 'ALL' }));
-    await this.refresh();
   }
   openWorklist(filter: WorklistFilter): void {
     this.selectedFilter.set(filter);
