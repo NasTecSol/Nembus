@@ -408,19 +408,9 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     const customerId = this.selectedCustomer.id;
     this.isLoadingTransactions = true;
 
-    const dateNow = new Date().toISOString().slice(0, 10);
     this.returns = [];
-    this.loyaltyEntries = [
-      {
-        id: '501',
-        date: dateNow,
-        type: 'EARNED',
-        description: 'Loyalty balance updated',
-        points: this.selectedCustomer.loyalty_points || 0,
-        balance: this.selectedCustomer.loyalty_points || 0,
-        reference: this.selectedCustomer.customer_code || '',
-      },
-    ];
+    this.loyaltyEntries = [];
+    this.loadLoyaltyBalance(customerId);
 
     return this.getCustomerTransactions(customerId, 1, this.transactionLimit)
       .then(async (txns: PosTransaction[]) => {
@@ -439,6 +429,34 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
           this.isLoadingTransactions = false;
         }
       });
+  }
+
+  private loadLoyaltyBalance(customerId: string): void {
+    this.http.get<any>(`${this.apiUrl}/api/customers/${customerId}/loyalty-balance`).subscribe({
+      next: (res) => {
+        if (this.selectedCustomer?.id !== customerId) return;
+        const data = res?.data ?? res;
+        const points = Number(data?.loyalty_points ?? 0);
+        const tier = data?.loyalty_tier ? String(data.loyalty_tier) : '';
+        this.loyaltyEntries = [
+          {
+            id: `${customerId}-balance`,
+            date: new Date().toISOString().slice(0, 10),
+            type: tier ? `BALANCE · ${tier}` : 'BALANCE',
+            description: 'Current loyalty balance',
+            reference: this.selectedCustomer?.customer_code || '',
+            points,
+            balance: points,
+          },
+        ];
+      },
+      error: (err) => {
+        console.warn('Loyalty balance unavailable:', err);
+        if (this.selectedCustomer?.id === customerId) {
+          this.loyaltyEntries = [];
+        }
+      },
+    });
   }
 
   onTransactionLimitChange(): void {
@@ -889,6 +907,34 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   }
 
   exportTransactions(): void {
-    this.toasty.success(this.translate.instant('CUSTOMER_HISTORY.MSG_EXPORTING', { count: this.filteredTransactions.length }));
+    const rows = this.filteredTransactions;
+    if (rows.length === 0) {
+      this.toasty.error(this.translate.instant('CUSTOMER_HISTORY.MSG_NO_TRANSACTIONS'));
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['Transaction #', 'Date', 'Store', 'Cashier', 'Terminal', 'Subtotal', 'Discount', 'Tax', 'Total', 'Amount Paid', 'Status'];
+    const lines = rows.map((t) => [
+      t.transaction_number,
+      t.transaction_date,
+      t.store_name ?? `Store #${t.store_id}`,
+      t.cashier_name ?? `Cashier #${t.cashier_id}`,
+      t.pos_terminal_name ?? `Terminal #${t.pos_terminal_id}`,
+      t.subtotal,
+      t.discount_amount,
+      t.tax_amount,
+      t.total_amount,
+      t.amount_paid,
+      t.status,
+    ].map(esc).join(','));
+    const csv = [header.map(esc).join(','), ...lines].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `customer-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    this.toasty.success(this.translate.instant('CUSTOMER_HISTORY.MSG_EXPORTING', { count: rows.length }));
   }
 }

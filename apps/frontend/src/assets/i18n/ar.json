@@ -1253,6 +1253,7 @@
     "MSG_THERMAL_SENT": "تم إرسال الإيصال إلى الطابعة الحرارية.",
     "MSG_THERMAL_OFFLINE": "الطابعة الحرارية غير متصلة.",
     "MSG_EXPORTING": "جاري تصدير {{count}} سجل عملية إلى ملف CSV...",
+    "MSG_NO_TRANSACTIONS": "لا توجد عمليات للتصدير.",
     "MSG_CUSTOMERS_LOAD_FAILED": "فشل في تحميل العملاء.",
     "ITEMS_SUMMARY": "{{count}} صنف"
   },

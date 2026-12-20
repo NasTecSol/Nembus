@@ -17,6 +17,7 @@ import { environment } from '../../../../../environments/environment';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
 import { ZatcaService, ZatcaDeviceItem } from '../../../../core/services/zatca.service';
 import { ComplianceChartComponent } from '../../dashboard/compliance-chart.component';
+import { ComplianceKpiComponent } from '../../dashboard/compliance-kpi.component';
 import { ZatcaDashboardService } from '../../dashboard/zatca-dashboard.service';
 import { DocumentsLoadProgress } from '../../dashboard/zatca-dashboard.documents';
 import {
@@ -49,6 +50,7 @@ export interface StoreItem {
     CommonModule,
     FormsModule,
     ComplianceChartComponent,
+    ComplianceKpiComponent,
   ],
   templateUrl: './zatca-dashboard.component.html',
   styleUrl: './zatca-dashboard.component.scss',

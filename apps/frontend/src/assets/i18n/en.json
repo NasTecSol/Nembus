@@ -1378,6 +1378,7 @@
     "MSG_THERMAL_SENT": "Receipt sent to thermal printer.",
     "MSG_THERMAL_OFFLINE": "Thermal printer offline.",
     "MSG_EXPORTING": "Exporting {{count}} transaction records to CSV...",
+    "MSG_NO_TRANSACTIONS": "No transactions to export.",
     "MSG_CUSTOMERS_LOAD_FAILED": "Failed to load customers.",
     "ITEMS_SUMMARY": "{{count}} item(s)"
   },
