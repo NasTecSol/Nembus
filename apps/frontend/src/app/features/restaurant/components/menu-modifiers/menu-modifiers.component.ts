@@ -211,8 +211,8 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
         this.filterModifiers();
       },
       error: (err) => {
-        console.error("Error loading modifiers", err);
-        this.modifiers = this.getMockModifiers();
+        console.error("Error loading modifiers:", err);
+        this.modifiers = [];
         this.filterModifiers();
       }
     });
@@ -808,12 +808,7 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
       return this.restaurantService.createModifier(payload).pipe(
         catchError((err) => {
           console.error(`Error creating option ${opt.name}`, err);
-          const newId = Math.floor(Math.random() * 10000);
-          return of({
-            id: newId,
-            ...payload,
-            menu_item_name: this.getMenuItemName(Number(this.groupMenuItemId))
-          });
+          return of(null);
         })
       );
     });

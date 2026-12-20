@@ -79,14 +79,7 @@ export class MenuCategoriesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error("Error loading categories", err);
-        // Fallback mock items
-        this.categories = [
-          { id: 1, name: "Mains", icon: "restaurant", itemsCount: 15, order: 1, isActive: true },
-          { id: 2, name: "Appetizers", icon: "flatware", itemsCount: 8, order: 2, isActive: true },
-          { id: 3, name: "Drinks", icon: "local_bar", itemsCount: 12, order: 3, isActive: true },
-          { id: 4, name: "Desserts", icon: "cake", itemsCount: 6, order: 4, isActive: true },
-          { id: 5, name: "Specials", icon: "stars", itemsCount: 4, order: 5, isActive: false },
-        ];
+        this.categories = [];
         this.filterCategories();
       }
     });
@@ -169,19 +162,7 @@ export class MenuCategoriesComponent implements OnInit, OnDestroy {
         this.closeAddCategory();
       },
       error: (err) => {
-        console.error("Error creating category via API, pushing locally as fallback", err);
-        const newId = this.categories.length ? Math.max(...this.categories.map(c => c.id)) + 1 : 1;
-        const newCat: MenuCategory = {
-          id: newId,
-          name: this.formName,
-          icon: this.formIcon,
-          itemsCount: 0,
-          order: Number(this.formDisplayOrder),
-          isActive: this.formIsActive
-        };
-        this.categories.push(newCat);
-        this.filterCategories();
-        this.closeAddCategory();
+        console.error("Error creating category via API:", err);
       }
     });
   }

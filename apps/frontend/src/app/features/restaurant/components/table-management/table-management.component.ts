@@ -124,41 +124,6 @@ export class TableManagementComponent implements OnInit, OnDestroy {
             statusVal = "INACTIVE";
           }
 
-          let orderVal: TableOrder | undefined = undefined;
-          let waiter: string | undefined = undefined;
-          let minutes: number | undefined = undefined;
-
-          if (statusVal === "OCCUPIED") {
-            waiter = "Sarah K.";
-            minutes = 14;
-            orderVal = {
-              orderId: "ORD-9021",
-              waiter: "Sarah K.",
-              orderTime: "12:45 PM",
-              total: 53.50,
-              items: [
-                { name: "Spicy Truffle Pasta", quantity: 1, specialInstructions: "Extra parmesan cheese" },
-                { name: "Classic Caesar Salad", quantity: 1 },
-                { name: "Iced Matcha Latte", quantity: 2, specialInstructions: "Oat milk, less ice" }
-              ]
-            };
-          } else if (statusVal === "WAITING_PAYMENT") {
-            waiter = "Alex M.";
-            minutes = 42;
-            orderVal = {
-              orderId: "ORD-9015",
-              waiter: "Alex M.",
-              orderTime: "11:58 AM",
-              total: 18.50,
-              items: [
-                { name: "Crispy Calamari Rings", quantity: 1 },
-                { name: "Lemon Mint Mocktail", quantity: 1 }
-              ]
-            };
-          } else if (statusVal === "RESERVED") {
-            waiter = "Alex M.";
-          }
-
           return {
             id: t.id,
             storeId: t.store_id,
@@ -168,16 +133,13 @@ export class TableManagementComponent implements OnInit, OnDestroy {
             capacity: t.capacity || 4,
             isActive: t.is_active,
             status: statusVal,
-            waiterName: waiter,
-            minutesSinceOrdered: minutes,
-            order: orderVal
           };
         });
         this.refreshTables();
       },
       error: (err) => {
-        console.error("Error loading tables from API, falling back to mock details", err);
-        this.tables = this.getMockTables();
+        console.error("Error loading tables from API:", err);
+        this.tables = [];
         this.refreshTables();
       }
     });
@@ -395,20 +357,7 @@ export class TableManagementComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err) => {
-          console.warn("Error updating table on server, applying locally:", err);
-          const table = this.tables.find(t => t.id === this.selectedTable!.id);
-          if (table) {
-            table.tableNumber = this.formTableNumber;
-            table.tableName = this.formTableName;
-            table.section = this.formSection;
-            table.capacity = this.formCapacity;
-            table.isActive = this.formIsActive;
-            table.status = this.formIsActive 
-              ? (table.status === "INACTIVE" ? "AVAILABLE" : table.status) 
-              : "INACTIVE";
-          }
-          this.refreshTables();
-          this.closeForm();
+          console.error("Error updating table on server:", err);
         }
       });
     } else {
@@ -419,23 +368,7 @@ export class TableManagementComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err) => {
-          console.error("Error creating table via API, pushing locally as fallback", err);
-          
-          // Local fallback creation
-          const newId = this.tables.length ? Math.max(...this.tables.map(t => t.id)) + 1 : 1;
-          const newTable: DiningTable = {
-            id: newId,
-            storeId: this.storeId,
-            tableNumber: this.formTableNumber,
-            tableName: this.formTableName,
-            section: this.formSection,
-            capacity: this.formCapacity,
-            isActive: this.formIsActive,
-            status: this.formIsActive ? "AVAILABLE" : "INACTIVE"
-          };
-          this.tables.push(newTable);
-          this.refreshTables();
-          this.closeForm();
+          console.error("Error creating table via API:", err);
         }
       });
     }

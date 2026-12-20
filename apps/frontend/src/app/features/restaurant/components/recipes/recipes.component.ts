@@ -277,13 +277,13 @@ export class RecipesComponent implements OnInit, OnDestroy {
     // 3. Load Recipes
     this.restaurantService.getRecipes(this.storeId).subscribe({
       next: (data) => {
-        const items = data && data.length > 0 ? data : this.getMockRecipes();
+        const items = Array.isArray(data) ? data : [];
         this.recipes = items.map((r: any) => this.mapApiRecipeToLocal(r));
         this.refreshRecipes();
       },
       error: (err) => {
         console.error("Error loading recipes", err);
-        this.recipes = this.getMockRecipes().map((r: any) => this.mapApiRecipeToLocal(r));
+        this.recipes = [];
         this.refreshRecipes();
       }
     });
@@ -1488,11 +1488,9 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err) => {
-          console.warn("API update failed, updating recipe locally as fallback", err);
-          this.toasty.success("Recipe updated successfully");
-          this.applyLocalRecipeUpdate(recipeId, payload, validSteps, ingredientsData);
+          console.error("API update failed:", err);
+          this.toasty.error("Failed to update recipe. Please try again.");
           this.isSaving = false;
-          this.closeForm();
         }
       });
     } else {
@@ -1525,32 +1523,9 @@ export class RecipesComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err) => {
-          console.warn("API create failed, saving recipe locally as fallback", err);
-          this.toasty.success("Recipe created successfully");
-          const newId = this.recipes.length ? Math.max(...this.recipes.map(r => r.id)) + 1 : 1;
-          this.recipes.unshift({
-            id: newId,
-            name: this.formRecipeName,
-            code: this.formRecipeCode,
-            category: this.formCategory,
-            yieldQuantity: `${this.formYieldQuantity} ${this.formYieldUom}`,
-            yieldQuantityValue: Number(this.formYieldQuantity) || 1,
-            yieldUom: this.formYieldUom,
-            cookingTimeMin: Number(this.formCookingTimeMin),
-            prepTimeMin: Number(this.formPrepTimeMin),
-            cost: this.totalIngredientCost || 10.90,
-            price: Number(this.formTargetPrice),
-            isActive: this.formIsActive,
-            finishedProductId: Number(this.formFinishedProductId),
-            finishedProductVariantId: this.formFinishedProductVariantId,
-            description: this.formDescription,
-            ingredients: this.formIngredients,
-            preparationSteps: validSteps.length > 0 ? validSteps : ["Follow standard culinary procedures."],
-            metadata: JSON.parse(payload.metadata)
-          });
-          this.refreshRecipes();
+          console.error("API create failed:", err);
+          this.toasty.error("Failed to create recipe. Please try again.");
           this.isSaving = false;
-          this.closeForm();
         }
       });
     }
@@ -1627,11 +1602,9 @@ export class RecipesComponent implements OnInit, OnDestroy {
         this.cancelDelete();
       },
       error: (err) => {
-        console.warn("API delete failed, removing locally as fallback", err);
-        this.recipes = this.recipes.filter(r => r.id !== recipe.id);
-        this.refreshRecipes();
-        this.toasty.success(`Recipe "${recipe.name}" deleted successfully.`);
-        this.cancelDelete();
+        console.error("API delete failed:", err);
+        this.toasty.error(`Failed to delete recipe "${recipe.name}".`);
+        this.isDeleting = false;
       }
     });
   }
@@ -1639,40 +1612,12 @@ export class RecipesComponent implements OnInit, OnDestroy {
   // Details Modal
   openIngredients(recipe: LocalRecipe): void {
     this.selectedRecipe = recipe;
-
-    // If ingredients list is empty or unpopulated, generate meaningful ingredients from fallback
-    if (!this.selectedRecipe.ingredients || this.selectedRecipe.ingredients.length === 0) {
-      if (recipe.code === "RSC-MN-012") {
-        this.selectedRecipe.ingredients = [
-          { productId: 101, productName: "Fresh Atlantic Salmon Fillet", variant: "Standard Cut", qty: 0.8, uom: "kg", unitCost: 22.00 },
-          { productId: 102, productName: "Black Truffle Infused Oil", variant: "", qty: 30, uom: "ml", unitCost: 0.15 },
-          { productId: 103, productName: "Organic Fine Sea Salt", variant: "", qty: 15, uom: "g", unitCost: 0.02 },
-          { productId: 104, productName: "Fresh Thyme & Herb Mix", variant: "", qty: 20, uom: "g", unitCost: 0.105 }
-        ];
-      } else if (recipe.code === "RSC-AP-015") {
-        this.selectedRecipe.ingredients = [
-          { productId: 201, productName: "Crisp Romaine Lettuce Hearts", variant: "", qty: 1.5, uom: "kg", unitCost: 3.00 },
-          { productId: 202, productName: "House Creamy Caesar Dressing", variant: "", qty: 350, uom: "ml", unitCost: 0.005 },
-          { productId: 203, productName: "Toasted Garlic Herb Croutons", variant: "", qty: 250, uom: "g", unitCost: 0.003 },
-          { productId: 204, productName: "Aged Parmigiano Reggiano", variant: "", qty: 120, uom: "g", unitCost: 0.01 }
-        ];
-      } else {
-        this.selectedRecipe.ingredients = [
-          { productId: 1, productName: "Primary Ingredient Formulation", variant: "Standard", qty: 1.0, uom: "kg", unitCost: 8.50 },
-          { productId: 2, productName: "Seasoning & Aromatic Blend", variant: "", qty: 50, uom: "g", unitCost: 0.03 },
-          { productId: 3, productName: "Chef Signature Finish Sauce", variant: "", qty: 100, uom: "ml", unitCost: 0.024 }
-        ];
-      }
+    if (!this.selectedRecipe.ingredients) {
+      this.selectedRecipe.ingredients = [];
     }
-
-    if (!this.selectedRecipe.preparationSteps || this.selectedRecipe.preparationSteps.length === 0) {
-      this.selectedRecipe.preparationSteps = [
-        "Prepare, clean, and measure all raw ingredients according to specification.",
-        "Execute precision cooking and temperature regulation.",
-        "Plate according to presentation guidelines and garnish before serving."
-      ];
+    if (!this.selectedRecipe.preparationSteps) {
+      this.selectedRecipe.preparationSteps = [];
     }
-
     this.showIngredientsModal = true;
   }
 
