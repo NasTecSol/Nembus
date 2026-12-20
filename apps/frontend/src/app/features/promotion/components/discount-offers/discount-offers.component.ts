@@ -6,6 +6,7 @@ import { ToastrService } from "ngx-toastr";
 import { environment } from "../../../../../environments/environment";
 import { AuthService } from "../../../../core/services/auth.service";
 import { AddModalComponent } from "../add-modal/add-modal.component";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 export interface DiscountOfferRow {
   number: number;
@@ -22,7 +23,7 @@ const DISCOUNT_OFFER_TYPES = [
 
 @Component({
   selector: "app-discount-offers",
-  imports: [CommonModule, TranslateModule, AddModalComponent],
+  imports: [CommonModule, TranslateModule, AddModalComponent, ...ERP_UI_KIT],
   templateUrl: "./discount-offers.component.html",
 })
 export class DiscountOffersComponent implements OnInit {

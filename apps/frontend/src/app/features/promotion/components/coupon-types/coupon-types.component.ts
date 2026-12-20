@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 export interface CouponTypeRow {
   number: number;
@@ -13,7 +14,7 @@ export interface CouponTypeRow {
 
 @Component({
   selector: 'app-coupon-types',
-  imports: [CommonModule, TranslateModule],
+  imports: [CommonModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './coupon-types.component.html',
 })
 export class CouponTypesComponent implements OnInit {
