@@ -3054,6 +3054,21 @@ type StoreReceiptSetting struct {
 	UpdatedAt         time.Time   `json:"updated_at"`
 }
 
+type StorefrontApp struct {
+	ID             int32            `json:"id"`
+	TenantID       uuid.UUID        `json:"tenant_id"`
+	OrganizationID int32            `json:"organization_id"`
+	Name           string           `json:"name"`
+	ApiKeyHash     string           `json:"api_key_hash"`
+	ApiKeyPrefix   string           `json:"api_key_prefix"`
+	Scopes         []string         `json:"scopes"`
+	AllowedOrigins []string         `json:"allowed_origins"`
+	IsActive       bool             `json:"is_active"`
+	LastUsedAt     pgtype.Timestamp `json:"last_used_at"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
 type Submenu struct {
 	ID              int32            `json:"id"`
 	MenuID          int32            `json:"menu_id"`

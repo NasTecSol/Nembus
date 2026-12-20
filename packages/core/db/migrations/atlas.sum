@@ -1,4 +1,4 @@
-h1:flVGNDEF27J//csqBte2p1M0tSEpY+1H6QiP/UXR6jo=
+h1:ggLP04J9mt3HOqUTP1q1sU4seHXho3qYf7MCrja4lYc=
 20260918111505_initial_schema.sql h1:XFwjjG0EWWa57CG+0nvsydavYuW6U/NS0idjdT7899M=
 20261208165500_pricing_guardrails_and_zatca_order_jobs.sql h1:jFYuCoPIxrnc2cHrOwx7ckAo/skV7TnKANDMgcpW81w=
 20261208185500_pos_selling_price_views.sql h1:dODYum+tofb6FNzipd4JvbdbJlAPDl7Kt5a0eENOVt4=
@@ -7,3 +7,4 @@ h1:flVGNDEF27J//csqBte2p1M0tSEpY+1H6QiP/UXR6jo=
 20261216120000_multi_station_kitchen.sql h1:7oeYPXkZGDkd8eUnW0IkKcqKc39wGUByPsVAUbs6kLs=
 20261216124500_store_price_lists.sql h1:WxgNQJOihqRv8L6F7g9BKOtTitxrB6g+zazdrIN8bXA=
 20261218000100_onboarding_catalog_and_policies.sql h1:bo9TJZszOhS1U6+jP/WqXu/G2aCJxMif0nr75QzxYXA=
+20261221020000_storefront_apps.sql h1:t51wtCfDs5S3EM+d8lW4tFYWO6N8s/9LCr6y9s96okI=

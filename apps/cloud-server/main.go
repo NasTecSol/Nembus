@@ -426,6 +426,9 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	publicRFQRoutes := r.Group("/api/public")
 	router.RegisterPublicRFQRoutes(publicRFQRoutes, publicRFQHandler)
 
+	storefrontHandler := handler.NewStorefrontCatalogHandler()
+	router.RegisterStorefrontRoutes(r, masterRepo, tenantManager, storefrontHandler)
+
 	return r
 }
 
