@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/NasTecSol/nembus-core/tenantcatalog"
@@ -85,7 +86,7 @@ func (s *Service) PublishRelease(ctx context.Context, publishedBy string) (*Rele
 	if err == nil && existingHash == hash {
 		var tplCount int
 		_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM tenant_templates WHERE release_id = $1 AND is_active = true`, existingID).Scan(&tplCount)
-		if tplCount >= 4 {
+		if tplCount >= len(tenantcatalog.OrderedProfileCodes()) {
 			if err := tx.Commit(ctx); err != nil {
 				return nil, err
 			}
@@ -126,12 +127,7 @@ func (s *Service) PublishRelease(ctx context.Context, publishedBy string) (*Rele
 		return nil, fmt.Errorf("insert catalog_releases: %w", err)
 	}
 
-	order := []tenantcatalog.ProfileCode{
-		tenantcatalog.ProfileRetail,
-		tenantcatalog.ProfileCoffee,
-		tenantcatalog.ProfileWholesale,
-		tenantcatalog.ProfileEnterprise,
-	}
+	order := tenantcatalog.OrderedProfileCodes()
 	for _, code := range order {
 		prof, ok := snap.Profiles[code]
 		if !ok {
@@ -241,12 +237,7 @@ func (s *Service) ListTemplatesFromMaster(ctx context.Context) ([]TemplateSummar
 			SELECT id FROM catalog_releases WHERE status = 'published' ORDER BY version DESC LIMIT 1
 		)
 		AND t.is_active = true
-		ORDER BY CASE t.code
-			WHEN 'retail' THEN 1
-			WHEN 'coffee_shop' THEN 2
-			WHEN 'wholesale' THEN 3
-			WHEN 'enterprise' THEN 4
-			ELSE 5 END`)
+		ORDER BY t.code`)
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +255,27 @@ func (s *Service) ListTemplatesFromMaster(ctx context.Context) ([]TemplateSummar
 		_ = json.Unmarshal(intRaw, &item.DefaultIntegrations)
 		out = append(out, item)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Present templates in the canonical v6 profile order regardless of DB collation.
+	rank := make(map[tenantcatalog.ProfileCode]int, len(tenantcatalog.OrderedProfileCodes()))
+	for i, code := range tenantcatalog.OrderedProfileCodes() {
+		rank[code] = i
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, iOK := rank[out[i].Code]
+		rj, jOK := rank[out[j].Code]
+		switch {
+		case iOK && jOK:
+			return ri < rj
+		case iOK != jOK:
+			return iOK
+		default:
+			return out[i].Code < out[j].Code
+		}
+	})
+	return out, nil
 }
 
 // LoadPublishedTemplate loads the latest published catalog release and the requested template from master DB.

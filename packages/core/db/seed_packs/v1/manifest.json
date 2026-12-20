@@ -1,10 +1,14 @@
 {
-  "content_hash": "bcdcab7572cfac1f585aa396b1edad3dd0760bf29c7915ee44c1104261307160",
+  "content_hash": "144f3ae7fe96116075fa4252f83c58c41fb2007d527a4383a602e07dc21290df",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "retail",
-    "coffee_shop",
     "wholesale",
+    "retail_wholesale",
+    "coffee_shop",
+    "restaurant",
+    "pharmacy",
+    "clothing_garment",
     "enterprise"
   ],
   "schema_version": 1

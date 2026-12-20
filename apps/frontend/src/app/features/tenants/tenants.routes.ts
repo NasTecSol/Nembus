@@ -17,6 +17,13 @@ export const TENANTS_ROUTES: Routes = [
     path: "new",
     component: AddTenantComponent,
   },
+  {
+    path: "catalog",
+    loadComponent: () =>
+      import("./components/catalog-control-panel/catalog-control-panel.component").then(
+        (m) => m.CatalogControlPanelComponent
+      ),
+  },
     {
     path: "config",
     component: TenantConfigComponent,

@@ -18,6 +18,11 @@ var Profiles = map[ProfileCode]Profile{
 		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
 		PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "customers"},
 		LabelOverrides:      map[string]string{"inventory_products": "Items"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true,
+		},
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
@@ -48,6 +53,11 @@ var Profiles = map[ProfileCode]Profile{
 		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
 		PinnedShortcuts:     []string{"pos_dashboard", "restaurant_catalog", "restaurant_dining"},
 		LabelOverrides:      map[string]string{"restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
@@ -78,6 +88,11 @@ var Profiles = map[ProfileCode]Profile{
 		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
 		PinnedShortcuts:     []string{"purchase_orders", "customers", "inventory_overview"},
 		LabelOverrides:      map[string]string{"customers": "Trade customers"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL", "WHOLESALE"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true,
+		},
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": true, "zatca": false},
 			"ui_customization": ProfileUICustomization{
@@ -108,6 +123,11 @@ var Profiles = map[ProfileCode]Profile{
 		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard"},
 		PinnedShortcuts:     []string{"admin_dashboard", "tenant_list", "zatca"},
 		LabelOverrides:      map[string]string{},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL", "WHOLESALE"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": true, "zatca": true},
 			"ui_customization": ProfileUICustomization{
@@ -123,11 +143,174 @@ var Profiles = map[ProfileCode]Profile{
 			},
 		},
 	},
+	ProfileRetailWholesale: {
+		Code:        ProfileRetailWholesale,
+		Label:       "Retail + wholesale hybrid",
+		Description: "Retail counter plus wholesale/trade pricing, purchasing and suppliers.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "suppliers", "purchasing", "wholesale", "promotions", "sales",
+			"accounting", "reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"retail", "wholesale", "warehouse"},
+		ExcludeMenus:        []string{"admin_dashboard"},
+		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		PinnedShortcuts:     []string{"pos_dashboard", "purchase_orders", "inventory_overview", "customers"},
+		LabelOverrides:      map[string]string{"inventory_products": "Items", "customers": "Trade customers"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL", "WHOLESALE"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": true, "zatca": false},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "slate-light",
+				PinnedShortcuts:     []string{"pos_dashboard", "purchase_orders", "inventory_overview", "customers"},
+				LabelOverrides:      map[string]string{"inventory_products": "Items", "customers": "Trade customers"},
+				ExcludeMenus:        []string{"admin_dashboard"},
+				ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
+	ProfileRestaurant: {
+		Code:        ProfileRestaurant,
+		Label:       "Restaurant (full service)",
+		Description: "Dine-in restaurant with kitchen, menu catalog, tables and POS.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "restaurant", "promotions", "sales", "accounting",
+			"reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"restaurant"},
+		ExcludeMenus:        []string{"report_suppliers"},
+		ExcludeSubmenus:     []string{"pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+		PinnedShortcuts:     []string{"restaurant_catalog", "restaurant_dining", "restaurant_pos", "pos_dashboard"},
+		LabelOverrides:      map[string]string{"restaurant": "Kitchen", "restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": false},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "slate-light",
+				PinnedShortcuts:     []string{"restaurant_catalog", "restaurant_dining", "restaurant_pos", "pos_dashboard"},
+				LabelOverrides:      map[string]string{"restaurant": "Kitchen", "restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
+				ExcludeMenus:        []string{"report_suppliers"},
+				ExcludeSubmenus:     []string{"pos_zatca_documents"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
+	ProfilePharmacy: {
+		Code:        ProfilePharmacy,
+		Label:       "Pharmacy",
+		Description: "Pharmacy with medicines catalog, batch expiry, suppliers and prescription-aware storefront.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "suppliers", "purchasing", "promotions", "sales",
+			"accounting", "reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"pharmacy", "retail"},
+		ExcludeMenus:        []string{"admin_dashboard"},
+		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "inventory_overview", "customers"},
+		LabelOverrides:      map[string]string{"inventory_products": "Medicines", "products": "Drug catalog", "product_categories": "Drug classes", "suppliers": "Distributors"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, RxRequired: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": false},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "slate-light",
+				PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "inventory_overview", "customers"},
+				LabelOverrides:      map[string]string{"inventory_products": "Medicines", "products": "Drug catalog", "product_categories": "Drug classes", "suppliers": "Distributors"},
+				ExcludeMenus:        []string{"admin_dashboard"},
+				ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
+	ProfileClothingGarment: {
+		Code:        ProfileClothingGarment,
+		Label:       "Clothing & garment",
+		Description: "Apparel retail with size/colour variants, collections, brands and supplier purchasing.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "suppliers", "purchasing", "promotions", "sales",
+			"accounting", "reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"clothing", "retail"},
+		ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
+		ExcludeSubmenus:     []string{"pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "product_categories", "promotions_list"},
+		LabelOverrides:      map[string]string{"inventory_products": "Garments", "product_brands": "Labels", "product_categories": "Collections", "products_uom": "Size & fit"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": false},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "slate-light",
+				PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "product_categories", "promotions_list"},
+				LabelOverrides:      map[string]string{"inventory_products": "Garments", "product_brands": "Labels", "product_categories": "Collections", "products_uom": "Size & fit"},
+				ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
+				ExcludeSubmenus:     []string{"pos_zatca_documents"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
 }
 
 func ProfileByCode(code ProfileCode) (Profile, bool) {
 	p, ok := Profiles[code]
 	return p, ok
+}
+
+// OrderedProfileCodes returns the canonical order of the 8 v6 vertical
+// profiles used by publish, seed packs and the master control panel.
+func OrderedProfileCodes() []ProfileCode {
+	return []ProfileCode{
+		ProfileRetail,
+		ProfileWholesale,
+		ProfileRetailWholesale,
+		ProfileCoffee,
+		ProfileRestaurant,
+		ProfilePharmacy,
+		ProfileClothingGarment,
+		ProfileEnterprise,
+	}
 }
 
 func ModuleCodeSet(profile ProfileCode) map[string]struct{} {
@@ -140,6 +323,14 @@ func ModuleCodeSet(profile ProfileCode) map[string]struct{} {
 		out[c] = struct{}{}
 	}
 	return out
+}
+
+// hasModule reports whether the profile enables the given golden module code.
+// Domain defaults derive vertical behaviour from this instead of hardcoded
+// profile lists so new v6 profiles inherit correct defaults automatically.
+func hasModule(profile ProfileCode, moduleCode string) bool {
+	_, ok := ModuleCodeSet(profile)[moduleCode]
+	return ok
 }
 
 // UICustomization returns the typed profile UI customisation envelope, falling

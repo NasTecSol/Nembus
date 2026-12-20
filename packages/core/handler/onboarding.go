@@ -243,9 +243,15 @@ func (h *OnboardingHandler) CheckSlug(c *gin.Context) {
 	}))
 }
 
-// PublishCatalog publishes the Go catalog into master DB catalog_releases + tenant_templates (disabled in prod).
+// allowMasterCatalogPublish reports whether production catalog publishing was
+// explicitly enabled via ALLOW_MASTER_CATALOG_PUBLISH=true.
+func allowMasterCatalogPublish() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_MASTER_CATALOG_PUBLISH")), "true")
+}
+
+// PublishCatalog publishes the Go catalog into master DB catalog_releases + tenant_templates (disabled in prod unless ALLOW_MASTER_CATALOG_PUBLISH=true).
 func (h *OnboardingHandler) PublishCatalog(c *gin.Context) {
-	if isProductionEnv() {
+	if isProductionEnv() && !allowMasterCatalogPublish() {
 		writeOnboardingError(c, tenantprovision.ErrProductionBlocked)
 		return
 	}

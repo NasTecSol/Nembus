@@ -9,6 +9,7 @@ func modTenants() GoldenModule {
 				Submenus: []GoldenSubmenu{
 					{Code: "add_tenant", Name: "Onboard tenant", RoutePath: "/admin/tenants/new", Icon: "plus", Order: 1, Surface: "both"},
 					{Code: "tenant_config", Name: "Tenant configuration", RoutePath: "/admin/tenants/config", Icon: "sliders", Order: 2, Surface: "both"},
+					{Code: "catalog_control", Name: "Master catalog control", RoutePath: "/admin/tenants/catalog", Icon: "layers", Order: 3, Surface: "back_office"},
 				},
 			},
 		},

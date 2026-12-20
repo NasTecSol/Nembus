@@ -117,12 +117,8 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     void this.onboarding.listProfiles().then((p) => {
       this.profiles = p;
     }).catch(() => {
-      this.profiles = [
-        { code: 'retail', label: 'Retail store', description: 'Single or multi-store retail POS with inventory and customers.', module_codes: ['dashboard', 'stores', 'pos', 'products', 'inventory', 'customers', 'reports'], store_types: ['retail'], default_integrations: { sap: false, zatca: false } },
-        { code: 'coffee_shop', label: 'Coffee / restaurant', description: 'Cafe or restaurant with kitchen, menus, and POS.', module_codes: ['dashboard', 'stores', 'pos', 'products', 'inventory', 'restaurant', 'reports'], store_types: ['coffee_shop', 'restaurant'], default_integrations: { sap: false, zatca: false } },
-        { code: 'wholesale', label: 'Wholesale & distribution', description: 'Wholesale, purchasing, suppliers, and warehouse stores.', module_codes: ['dashboard', 'organizations', 'stores', 'products', 'inventory', 'suppliers', 'purchasing', 'wholesale'], store_types: ['wholesale', 'warehouse'], default_integrations: { sap: true, zatca: false } },
-        { code: 'enterprise', label: 'Enterprise (full cloud)', description: 'Full module set including ZATCA, SAP, and multi-org.', module_codes: ['dashboard', 'organizations', 'users', 'stores', 'pos', 'products', 'inventory', 'purchasing', 'wholesale', 'restaurant', 'zatca', 'reports'], store_types: ['retail', 'wholesale', 'warehouse'], default_integrations: { sap: true, zatca: true } },
-      ];
+      this.profiles = [];
+      this.toasty.error('Failed to load catalog profiles from the master server');
     });
   }
 

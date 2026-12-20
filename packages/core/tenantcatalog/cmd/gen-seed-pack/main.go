@@ -40,12 +40,7 @@ func main() {
 		sqlQuote(hash), sqlQuote(string(payloadBytes)),
 	))
 
-	order := []tenantcatalog.ProfileCode{
-		tenantcatalog.ProfileRetail,
-		tenantcatalog.ProfileCoffee,
-		tenantcatalog.ProfileWholesale,
-		tenantcatalog.ProfileEnterprise,
-	}
+	order := tenantcatalog.OrderedProfileCodes()
 	for _, code := range order {
 		prof := snap.Profiles[code]
 		dom := snap.Domains[code]

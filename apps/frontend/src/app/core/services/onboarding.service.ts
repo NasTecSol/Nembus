@@ -97,6 +97,60 @@ export interface SlugCheckResult {
   reason?: string;
 }
 
+export interface CatalogReleaseInfo {
+  id: number;
+  version: number;
+  content_hash: string;
+  status: string;
+  published_by: string;
+  published_at: string;
+  already_published?: boolean;
+  templates_count: number;
+}
+
+export interface CatalogProfileDetail {
+  code: string;
+  label: string;
+  description: string;
+  module_codes: string[];
+  store_types: string[];
+  default_integrations: Record<string, boolean>;
+  domain_defaults: Record<string, unknown>;
+  release_version: number;
+  content_hash: string;
+}
+
+export interface CatalogProfilePatch {
+  label?: string;
+  description?: string;
+  store_types?: string[];
+  default_integrations?: Record<string, boolean>;
+}
+
+export interface UpgradeDryRunReport {
+  slug: string;
+  current_version: number;
+  target_version: number;
+  up_to_date: boolean;
+  seeded_unchanged_policies: number;
+  customized_skipped_policies: number;
+  planned_actions: string[];
+}
+
+export interface CatalogRolloutReport {
+  slug: string;
+  profile: string;
+  previous_version: number;
+  applied_version: number;
+  content_hash: string;
+  up_to_date: boolean;
+  additive_only: boolean;
+  modules_synced: number;
+  permissions_synced: number;
+  customized_policies_preserved: number;
+  applied_by: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
   private readonly base =
@@ -151,5 +205,57 @@ export class OnboardingService {
     await firstValueFrom(
       this.http.post(`${this.base}/api/onboarding/jobs/${jobId}/reset`, {})
     );
+  }
+
+  async publishCatalog(): Promise<CatalogReleaseInfo> {
+    const res = await firstValueFrom(
+      this.http.post<{ data: CatalogReleaseInfo }>(`${this.base}/api/onboarding/publish`, {})
+    );
+    return res.data;
+  }
+
+  async listCatalogReleases(): Promise<CatalogReleaseInfo[]> {
+    const res = await firstValueFrom(
+      this.http.get<{ data: CatalogReleaseInfo[] }>(`${this.base}/api/onboarding/catalog/releases`)
+    );
+    return res?.data ?? [];
+  }
+
+  async getCatalogProfile(code: string): Promise<CatalogProfileDetail> {
+    const res = await firstValueFrom(
+      this.http.get<{ data: CatalogProfileDetail }>(
+        `${this.base}/api/onboarding/catalog/profiles/${encodeURIComponent(code)}`
+      )
+    );
+    return res.data;
+  }
+
+  async updateCatalogProfile(code: string, patch: CatalogProfilePatch): Promise<CatalogProfileDetail> {
+    const res = await firstValueFrom(
+      this.http.put<{ data: CatalogProfileDetail }>(
+        `${this.base}/api/onboarding/catalog/profiles/${encodeURIComponent(code)}`,
+        patch
+      )
+    );
+    return res.data;
+  }
+
+  async upgradeDryRun(slug: string): Promise<UpgradeDryRunReport> {
+    const res = await firstValueFrom(
+      this.http.get<{ data: UpgradeDryRunReport }>(
+        `${this.base}/api/onboarding/upgrade-dry-run/${encodeURIComponent(slug)}`
+      )
+    );
+    return res.data;
+  }
+
+  async rolloutCatalog(slug: string): Promise<CatalogRolloutReport> {
+    const res = await firstValueFrom(
+      this.http.post<{ data: CatalogRolloutReport }>(
+        `${this.base}/api/onboarding/catalog/rollout/${encodeURIComponent(slug)}`,
+        {}
+      )
+    );
+    return res.data;
   }
 }

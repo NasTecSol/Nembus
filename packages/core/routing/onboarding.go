@@ -19,5 +19,9 @@ func RegisterOnboardingRoutes(r *gin.RouterGroup, h *handler.OnboardingHandler) 
 		g.POST("/seed-master", h.SeedMasterCatalog)
 		g.GET("/verify/:slug", h.VerifyTenant)
 		g.GET("/upgrade-dry-run/:slug", h.UpgradeDryRun)
+		g.GET("/catalog/releases", h.ListCatalogReleases)
+		g.GET("/catalog/profiles/:code", h.GetCatalogProfile)
+		g.PUT("/catalog/profiles/:code", h.UpdateCatalogProfile)
+		g.POST("/catalog/rollout/:slug", h.RolloutCatalog)
 	}
 }

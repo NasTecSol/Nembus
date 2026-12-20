@@ -33,13 +33,17 @@ func baseUOMs(profile ProfileCode) []UOMTemplate {
 		{Key: "uom.l", Code: "L", Name: "Liter", UOMType: "volume", DecimalPlaces: 3},
 		{Key: "uom.ml", Code: "ML", Name: "Milliliter", UOMType: "volume", DecimalPlaces: 2},
 	}
-	switch profile {
-	case ProfileRetail:
-		return []UOMTemplate{all[0], all[1], all[3], all[4], all[5]}
-	case ProfileCoffee:
-		return []UOMTemplate{all[0], all[1], all[3], all[5], all[6], all[7], all[8]}
-	default:
+	switch {
+	case hasModule(profile, "wholesale"), profile == ProfilePharmacy:
+		// Wholesale/hybrid/pharmacy need the full EA→BOX→CTN→DZN range.
 		return all
+	case hasModule(profile, "restaurant"):
+		// Restaurant/coffee menus weigh and pour ingredients.
+		return []UOMTemplate{all[0], all[1], all[3], all[5], all[6], all[7], all[8]}
+	case profile == ProfileClothingGarment:
+		return []UOMTemplate{all[0], all[1], all[3], all[4]}
+	default:
+		return []UOMTemplate{all[0], all[1], all[3], all[4], all[5]}
 	}
 }
 
@@ -61,7 +65,7 @@ func basePackagingTemplates(profile ProfileCode) []PackagingTemplate {
 			},
 		},
 	}
-	if profile == ProfileWholesale || profile == ProfileEnterprise {
+	if hasModule(profile, "wholesale") {
 		templates = append(templates, PackagingTemplate{
 			Key: "pkg.wholesale_carton", Code: "EA-BOX12-CTN144", Name: "Each -> Box 12 -> Carton 144", UOMCode: "EA",
 			Levels: []PackagingLevelTemplate{
@@ -103,7 +107,7 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 			RequiredPermission: "inventory:access", TargetRoleCode: "cashier", IsEnabled: true,
 		},
 	}
-	if profile == ProfileWholesale || profile == ProfileEnterprise {
+	if hasModule(profile, "purchasing") {
 		rules = append(rules, PolicyRuleTemplate{
 			Key: "rule.po_threshold", Domain: "purchasing", Resource: "purchase_order",
 			Condition: map[string]any{"min_amount": 5000}, Action: "require_approval",
@@ -114,7 +118,8 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 }
 
 func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
-	sapEnabled := profile == ProfileWholesale || profile == ProfileEnterprise
+	sapEnabled := hasModule(profile, "wholesale")
+	poApproval := hasModule(profile, "purchasing")
 	return []ApprovalPolicyTemplate{
 		{
 			Key: "approval.price_override", Domain: "price_override", Action: "submit",
@@ -133,8 +138,8 @@ func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
 		},
 		{
 			Key: "approval.purchase_order", Domain: "purchase_order", Action: "submit",
-			IsEnabled:          profile == ProfileWholesale || profile == ProfileEnterprise,
-			RequiresApproval:   profile == ProfileWholesale || profile == ProfileEnterprise,
+			IsEnabled:          poApproval,
+			RequiresApproval:   poApproval,
 			RequiredPermission: "approvals:review", ApproverRoleCode: "approver",
 			Rules: map[string]any{"threshold_amount": 5000},
 		},
@@ -189,12 +194,12 @@ func baseNotificationRules(profile ProfileCode) []NotificationRuleTemplate {
 		{Key: "nrule.shift_closed", EventTypeID: "shift.closed", AudienceType: "role", TargetRoleCode: "manager", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 		{Key: "nrule.pos_receipt", EventTypeID: "pos.receipt", AudienceType: "role", TargetRoleCode: "tenant_admin", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 	}
-	if profile == ProfileWholesale || profile == ProfileEnterprise {
+	if hasModule(profile, "wholesale") {
 		rules = append(rules, NotificationRuleTemplate{
 			Key: "nrule.sap_quarantine", EventTypeID: "sap.quarantine", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
 		})
 	}
-	if profile == ProfileEnterprise {
+	if hasModule(profile, "zatca") {
 		rules = append(rules, NotificationRuleTemplate{
 			Key: "nrule.zatca_failure", EventTypeID: "zatca.failure", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
 		})
@@ -280,6 +285,42 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 				Variants: []SampleVariantTemplate{
 					{SKU: "SEED-VARIANT-SM", Name: "Small (8oz)", Attributes: map[string]any{"size": "Small"}, Retail: 16.00, Wholesale: 13.00},
 					{SKU: "SEED-VARIANT-LG", Name: "Large (12oz)", Attributes: map[string]any{"size": "Large"}, Retail: 20.00, Wholesale: 17.00},
+				},
+			},
+		}
+	}
+	if profile == ProfileRestaurant {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Grilled Chicken Plate (350g)", Description: "Seed plain menu item for restaurant profile",
+				BaseUOMCode: "EA", AltUOMCode: "KG", AltUOMFactor: 0.35, TaxCode: "VAT15",
+				CostPrice: 11.00, RetailPrice: 32.00, WholesalePrice: 26.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SEED-VARIANT", Name: "Signature Burger", Description: "Seed variant menu item with sizes for restaurant profile",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 7.00, RetailPrice: 24.00, WholesalePrice: 19.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SEED-VARIANT-REG", Name: "Regular", Attributes: map[string]any{"size": "Regular"}, Retail: 24.00, Wholesale: 19.00},
+					{SKU: "SEED-VARIANT-DBL", Name: "Double", Attributes: map[string]any{"size": "Double"}, Retail: 31.00, Wholesale: 25.00},
+				},
+			},
+		}
+	}
+	if profile == ProfilePharmacy {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Paracetamol 500mg Tablets (Box of 20)", Description: "Seed medicine for pharmacy profile",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 20, TaxCode: "VAT15",
+				CostPrice: 3.50, RetailPrice: 7.50, WholesalePrice: 5.25,
+			},
+			{
+				Key: "prod.variant", SKU: "SEED-VARIANT", Name: "Amoxicillin Capsules", Description: "Seed variant medicine with strengths for pharmacy profile",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 9.00, RetailPrice: 18.00, WholesalePrice: 14.50,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SEED-VARIANT-250", Name: "250mg", Attributes: map[string]any{"strength": "250mg"}, Retail: 18.00, Wholesale: 14.50},
+					{SKU: "SEED-VARIANT-500", Name: "500mg", Attributes: map[string]any{"strength": "500mg"}, Retail: 26.00, Wholesale: 21.00},
 				},
 			},
 		}

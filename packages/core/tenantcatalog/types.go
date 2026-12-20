@@ -4,10 +4,14 @@ package tenantcatalog
 type ProfileCode string
 
 const (
-	ProfileRetail     ProfileCode = "retail"
-	ProfileCoffee     ProfileCode = "coffee_shop"
-	ProfileWholesale  ProfileCode = "wholesale"
-	ProfileEnterprise ProfileCode = "enterprise"
+	ProfileRetail          ProfileCode = "retail"
+	ProfileWholesale       ProfileCode = "wholesale"
+	ProfileRetailWholesale ProfileCode = "retail_wholesale"
+	ProfileCoffee          ProfileCode = "coffee_shop"
+	ProfileRestaurant      ProfileCode = "restaurant"
+	ProfilePharmacy        ProfileCode = "pharmacy"
+	ProfileClothingGarment ProfileCode = "clothing_garment"
+	ProfileEnterprise      ProfileCode = "enterprise"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:
@@ -70,6 +74,19 @@ type ProfileUICustomization struct {
 	AllowTenantRename   bool               `json:"allow_tenant_rename"`
 }
 
+// StorefrontCapabilities describes the profile defaults for headless storefront
+// apps attached to Nembus APIs (GET /api/storefront/v1/catalog/products).
+type StorefrontCapabilities struct {
+	Enabled          bool     `json:"enabled"`
+	CatalogRead      bool     `json:"catalog_read"`
+	PriceLists       []string `json:"price_lists,omitempty"`
+	OrderModes       []string `json:"order_modes,omitempty"`
+	SupportsPickup   bool     `json:"supports_pickup"`
+	SupportsDelivery bool     `json:"supports_delivery"`
+	SupportsDineIn   bool     `json:"supports_dine_in,omitempty"`
+	RxRequired       bool     `json:"rx_required,omitempty"`
+}
+
 // Profile returns enabled module codes, store types, integration defaults, §2A
 // domain templates and shape profile-level UI customisation (v4).
 type Profile struct {
@@ -80,12 +97,13 @@ type Profile struct {
 	StoreTypes  []string    `json:"store_types"`
 	// Profile-level UI customisation (v4): optional menu/submenu filtering,
 	// per-surface landing routes, pinned shortcuts and label overrides.
-	ExcludeMenus        []string           `json:"exclude_menus,omitempty"`
-	ExcludeSubmenus     []string           `json:"exclude_submenus,omitempty"`
-	DefaultLandingRoute map[Surface]string `json:"default_landing_route,omitempty"`
-	PinnedShortcuts     []string           `json:"pinned_shortcuts,omitempty"`
-	LabelOverrides      map[string]string  `json:"label_overrides,omitempty"`
-	Metadata            map[string]any     `json:"metadata"`
+	ExcludeMenus           []string               `json:"exclude_menus,omitempty"`
+	ExcludeSubmenus        []string               `json:"exclude_submenus,omitempty"`
+	DefaultLandingRoute    map[Surface]string     `json:"default_landing_route,omitempty"`
+	PinnedShortcuts        []string               `json:"pinned_shortcuts,omitempty"`
+	LabelOverrides         map[string]string      `json:"label_overrides,omitempty"`
+	StorefrontCapabilities StorefrontCapabilities `json:"storefront_capabilities"`
+	Metadata               map[string]any         `json:"metadata"`
 }
 
 // --- §2A Domain Template Types ---

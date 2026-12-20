@@ -105,8 +105,8 @@ func TestIntegrationLifecycleResumeResetConflictAndFunctionalSmoke(t *testing.T)
 	}
 
 	templates, err := svc.ListTemplatesFromMaster(ctx)
-	if err != nil || len(templates) != 4 {
-		t.Fatalf("expected 4 templates from master DB, got len=%d err=%v", len(templates), err)
+	if err != nil || len(templates) != len(tenantcatalog.OrderedProfileCodes()) {
+		t.Fatalf("expected %d templates from master DB, got len=%d err=%v", len(tenantcatalog.OrderedProfileCodes()), len(templates), err)
 	}
 
 	// 2. Reserved slug nastecsol must be rejected
