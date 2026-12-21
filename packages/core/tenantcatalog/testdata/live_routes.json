@@ -39,6 +39,7 @@
   "/admin/settings",
   "/admin/settings/general",
   "/admin/settings/tax",
+  "/admin/storefront-apps",
   "/admin/tax",
   "/admin/tenants",
   "/admin/tenants/catalog",

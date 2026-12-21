@@ -35,6 +35,13 @@ export const ADMIN_ROUTES: Routes = [
          path: "menus",
          component: MenueManageComponent,
        },
+       {
+         path: "storefront-apps",
+         loadComponent: () =>
+           import("./components/storefront-apps/storefront-apps.component").then(
+             (m) => m.StorefrontAppsComponent
+           ),
+       },
         {
          path: "permissions",
          redirectTo: "menus",

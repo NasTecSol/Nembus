@@ -109,6 +109,36 @@ func (q *Queries) DeleteStorefrontApp(ctx context.Context, id int32) error {
 	return err
 }
 
+const getStorefrontAppByID = `-- name: GetStorefrontAppByID :one
+SELECT id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at FROM storefront_apps
+WHERE id = $1 AND tenant_id = $2
+`
+
+type GetStorefrontAppByIDParams struct {
+	ID       int32     `json:"id"`
+	TenantID uuid.UUID `json:"tenant_id"`
+}
+
+func (q *Queries) GetStorefrontAppByID(ctx context.Context, arg GetStorefrontAppByIDParams) (StorefrontApp, error) {
+	row := q.db.QueryRow(ctx, getStorefrontAppByID, arg.ID, arg.TenantID)
+	var i StorefrontApp
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.OrganizationID,
+		&i.Name,
+		&i.ApiKeyHash,
+		&i.ApiKeyPrefix,
+		&i.Scopes,
+		&i.AllowedOrigins,
+		&i.IsActive,
+		&i.LastUsedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getStorefrontAppByKeyHash = `-- name: GetStorefrontAppByKeyHash :one
 SELECT
     sa.id, sa.tenant_id, sa.organization_id, sa.name, sa.api_key_hash, sa.api_key_prefix, sa.scopes, sa.allowed_origins, sa.is_active, sa.last_used_at, sa.created_at, sa.updated_at,

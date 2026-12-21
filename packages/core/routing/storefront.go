@@ -25,5 +25,7 @@ func RegisterStorefrontRoutes(
 	})
 	{
 		v1.GET("/catalog/products", h.ListProducts)
+		v1.GET("/catalog/products/:id", h.GetProduct)
+		v1.GET("/catalog/categories", h.ListCategories)
 	}
 }

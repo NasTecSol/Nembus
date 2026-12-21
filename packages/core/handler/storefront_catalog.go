@@ -29,6 +29,15 @@ type StorefrontProductDTO struct {
 	QuantityAvailable float64 `json:"quantity_available"`
 }
 
+// StorefrontCategoryDTO is a public catalog category with its sellable product count.
+type StorefrontCategoryDTO struct {
+	CategoryID       int32  `json:"category_id"`
+	Name             string `json:"name"`
+	Code             string `json:"code"`
+	ParentCategoryID *int32 `json:"parent_category_id,omitempty"`
+	ProductCount     int64  `json:"product_count"`
+}
+
 // StorefrontCatalogHandler serves read-only public storefront endpoints.
 type StorefrontCatalogHandler struct{}
 
@@ -37,18 +46,28 @@ func NewStorefrontCatalogHandler() *StorefrontCatalogHandler {
 	return &StorefrontCatalogHandler{}
 }
 
-// ListProducts handles GET /api/storefront/v1/catalog/products using the tenant
-// repository and organization ID injected by StorefrontAPIKeyAuth.
-func (h *StorefrontCatalogHandler) ListProducts(c *gin.Context) {
+// storefrontRequestContext resolves the tenant repository and organization ID
+// injected by StorefrontAPIKeyAuth. It writes the error response itself.
+func storefrontRequestContext(c *gin.Context) (*repository.Queries, int32, bool) {
 	repo, ok := c.Request.Context().Value(middleware.RepoKey).(*repository.Queries)
 	if !ok || repo == nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: tenant context missing"})
-		return
+		return nil, 0, false
 	}
 
 	orgID, ok := middleware.GetOrganizationIDFromContext(c)
 	if !ok || orgID <= 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: organization context missing"})
+		return nil, 0, false
+	}
+	return repo, orgID, true
+}
+
+// ListProducts handles GET /api/storefront/v1/catalog/products using the tenant
+// repository and organization ID injected by StorefrontAPIKeyAuth.
+func (h *StorefrontCatalogHandler) ListProducts(c *gin.Context) {
+	repo, orgID, ok := storefrontRequestContext(c)
+	if !ok {
 		return
 	}
 
@@ -84,6 +103,80 @@ func (h *StorefrontCatalogHandler) ListProducts(c *gin.Context) {
 	})
 }
 
+// ListCategories handles GET /api/storefront/v1/catalog/categories.
+func (h *StorefrontCatalogHandler) ListCategories(c *gin.Context) {
+	repo, orgID, ok := storefrontRequestContext(c)
+	if !ok {
+		return
+	}
+
+	rows, err := repo.ListStorefrontCatalogCategories(c.Request.Context(), orgID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load storefront catalog categories"})
+		return
+	}
+
+	items := make([]StorefrontCategoryDTO, 0, len(rows))
+	for _, r := range rows {
+		dto := StorefrontCategoryDTO{
+			CategoryID:   r.CategoryID,
+			Name:         r.Name,
+			Code:         r.Code,
+			ProductCount: r.ProductCount,
+		}
+		if r.ParentCategoryID.Valid {
+			parent := r.ParentCategoryID.Int32
+			dto.ParentCategoryID = &parent
+		}
+		items = append(items, dto)
+	}
+
+	c.JSON(http.StatusOK, gin.H{"categories": items, "total": len(items)})
+}
+
+// GetProduct handles GET /api/storefront/v1/catalog/products/:id. The product
+// is returned with every active variant; unknown or non-public ids yield 404.
+func (h *StorefrontCatalogHandler) GetProduct(c *gin.Context) {
+	repo, orgID, ok := storefrontRequestContext(c)
+	if !ok {
+		return
+	}
+
+	id, err := strconv.ParseInt(c.Param("id"), 10, 32)
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	rows, err := repo.GetStorefrontCatalogProduct(c.Request.Context(), repository.GetStorefrontCatalogProductParams{
+		OrganizationID: orgID,
+		ID:             int32(id),
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load storefront catalog product"})
+		return
+	}
+	if len(rows) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		return
+	}
+
+	variants := make([]StorefrontProductDTO, 0, len(rows))
+	for _, r := range rows {
+		variants = append(variants, buildStorefrontProductDTO(
+			r.ProductID, r.Sku, r.Name,
+			r.Description, r.CategoryName, r.BrandName,
+			r.VariantID, r.VariantSku, r.VariantName,
+			r.Price, r.QuantityAvailable,
+		))
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"product":  variants[0],
+		"variants": variants,
+	})
+}
+
 func parseStorefrontPagination(c *gin.Context) (limit int32, offset int32) {
 	limit = 50
 	if raw := c.Query("limit"); raw != "" {
@@ -112,36 +205,52 @@ func parseStorefrontPagination(c *gin.Context) (limit int32, offset int32) {
 	return limit, offset
 }
 
-func mapStorefrontProductRow(_ context.Context, r repository.ListStorefrontCatalogProductsRow) StorefrontProductDTO {
+func buildStorefrontProductDTO(
+	productID int32,
+	sku, name string,
+	description, categoryName, brandName pgtype.Text,
+	variantID pgtype.Int4,
+	variantSKU, variantName pgtype.Text,
+	price, quantityAvailable pgtype.Numeric,
+) StorefrontProductDTO {
 	dto := StorefrontProductDTO{
-		ProductID:         r.ProductID,
-		SKU:               r.Sku,
-		Name:              r.Name,
-		Price:             numericToFloat64(r.Price),
-		QuantityAvailable: numericToFloat64(r.QuantityAvailable),
+		ProductID:         productID,
+		SKU:               sku,
+		Name:              name,
+		Price:             numericToFloat64(price),
+		QuantityAvailable: numericToFloat64(quantityAvailable),
 	}
-	if r.Description.Valid {
-		dto.Description = r.Description.String
+	if description.Valid {
+		dto.Description = description.String
 	}
-	if r.CategoryName.Valid {
-		dto.CategoryName = r.CategoryName.String
+	if categoryName.Valid {
+		dto.CategoryName = categoryName.String
 	}
-	if r.BrandName.Valid {
-		dto.BrandName = r.BrandName.String
+	if brandName.Valid {
+		dto.BrandName = brandName.String
 	}
-	if r.VariantID.Valid {
-		vid := r.VariantID.Int32
+	if variantID.Valid {
+		vid := variantID.Int32
 		dto.VariantID = &vid
 	}
-	if r.VariantSku.Valid {
-		vsku := r.VariantSku.String
+	if variantSKU.Valid {
+		vsku := variantSKU.String
 		dto.VariantSKU = &vsku
 	}
-	if r.VariantName.Valid {
-		vname := r.VariantName.String
+	if variantName.Valid {
+		vname := variantName.String
 		dto.VariantName = &vname
 	}
 	return dto
+}
+
+func mapStorefrontProductRow(_ context.Context, r repository.ListStorefrontCatalogProductsRow) StorefrontProductDTO {
+	return buildStorefrontProductDTO(
+		r.ProductID, r.Sku, r.Name,
+		r.Description, r.CategoryName, r.BrandName,
+		r.VariantID, r.VariantSku, r.VariantName,
+		r.Price, r.QuantityAvailable,
+	)
 }
 
 func numericToFloat64(n pgtype.Numeric) float64 {

@@ -25,6 +25,147 @@ func (q *Queries) CountStorefrontCatalogProducts(ctx context.Context, organizati
 	return count, err
 }
 
+const getStorefrontCatalogProduct = `-- name: GetStorefrontCatalogProduct :many
+SELECT
+    p.id                AS product_id,
+    p.sku               AS sku,
+    p.name              AS name,
+    p.description       AS description,
+    pc.name             AS category_name,
+    b.name              AS brand_name,
+    v.id                AS variant_id,
+    v.variant_sku       AS variant_sku,
+    v.variant_name      AS variant_name,
+    COALESCE((
+        SELECT MIN(pp.price)
+        FROM product_prices pp
+        WHERE pp.product_id = p.id
+          AND pp.is_active = true
+          AND (pp.product_variant_id IS NULL OR pp.product_variant_id = v.id)
+          AND (pp.valid_from IS NULL OR pp.valid_from <= CURRENT_DATE)
+          AND (pp.valid_to IS NULL OR pp.valid_to >= CURRENT_DATE)
+    ), 0)::numeric      AS price,
+    COALESCE((
+        SELECT SUM(s.quantity_available)
+        FROM inventory_stock s
+        WHERE s.product_id = p.id
+          AND (s.product_variant_id IS NULL OR s.product_variant_id = v.id)
+    ), 0)::numeric      AS quantity_available
+FROM products p
+LEFT JOIN product_categories pc ON pc.id = p.category_id
+LEFT JOIN brands b ON b.id = p.brand_id
+LEFT JOIN product_variants v ON v.product_id = p.id AND v.is_active = true
+WHERE p.organization_id = $1
+  AND p.id = $2
+  AND p.is_active = true
+  AND p.is_sellable = true
+ORDER BY v.variant_name
+`
+
+type GetStorefrontCatalogProductParams struct {
+	OrganizationID int32 `json:"organization_id"`
+	ID             int32 `json:"id"`
+}
+
+type GetStorefrontCatalogProductRow struct {
+	ProductID         int32          `json:"product_id"`
+	Sku               string         `json:"sku"`
+	Name              string         `json:"name"`
+	Description       pgtype.Text    `json:"description"`
+	CategoryName      pgtype.Text    `json:"category_name"`
+	BrandName         pgtype.Text    `json:"brand_name"`
+	VariantID         pgtype.Int4    `json:"variant_id"`
+	VariantSku        pgtype.Text    `json:"variant_sku"`
+	VariantName       pgtype.Text    `json:"variant_name"`
+	Price             pgtype.Numeric `json:"price"`
+	QuantityAvailable pgtype.Numeric `json:"quantity_available"`
+}
+
+// One row per active variant for a single sellable product of an organization.
+func (q *Queries) GetStorefrontCatalogProduct(ctx context.Context, arg GetStorefrontCatalogProductParams) ([]GetStorefrontCatalogProductRow, error) {
+	rows, err := q.db.Query(ctx, getStorefrontCatalogProduct, arg.OrganizationID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetStorefrontCatalogProductRow
+	for rows.Next() {
+		var i GetStorefrontCatalogProductRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Sku,
+			&i.Name,
+			&i.Description,
+			&i.CategoryName,
+			&i.BrandName,
+			&i.VariantID,
+			&i.VariantSku,
+			&i.VariantName,
+			&i.Price,
+			&i.QuantityAvailable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStorefrontCatalogCategories = `-- name: ListStorefrontCatalogCategories :many
+SELECT
+    pc.id                   AS category_id,
+    pc.name                 AS name,
+    pc.code                 AS code,
+    pc.parent_category_id   AS parent_category_id,
+    COUNT(DISTINCT p.id)    AS product_count
+FROM product_categories pc
+LEFT JOIN products p ON p.category_id = pc.id
+    AND p.organization_id = $1
+    AND p.is_active = true
+    AND p.is_sellable = true
+WHERE pc.is_active = true
+GROUP BY pc.id, pc.name, pc.code, pc.parent_category_id
+ORDER BY pc.name
+`
+
+type ListStorefrontCatalogCategoriesRow struct {
+	CategoryID       int32       `json:"category_id"`
+	Name             string      `json:"name"`
+	Code             string      `json:"code"`
+	ParentCategoryID pgtype.Int4 `json:"parent_category_id"`
+	ProductCount     int64       `json:"product_count"`
+}
+
+// Active categories with the number of sellable products for one organization.
+func (q *Queries) ListStorefrontCatalogCategories(ctx context.Context, organizationID int32) ([]ListStorefrontCatalogCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, listStorefrontCatalogCategories, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStorefrontCatalogCategoriesRow
+	for rows.Next() {
+		var i ListStorefrontCatalogCategoriesRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Name,
+			&i.Code,
+			&i.ParentCategoryID,
+			&i.ProductCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStorefrontCatalogProducts = `-- name: ListStorefrontCatalogProducts :many
 
 SELECT

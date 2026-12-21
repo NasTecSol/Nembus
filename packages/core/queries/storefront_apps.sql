@@ -28,6 +28,10 @@ FROM storefront_apps sa
 JOIN tenants t ON t.id = sa.tenant_id
 WHERE sa.api_key_hash = $1;
 
+-- name: GetStorefrontAppByID :one
+SELECT * FROM storefront_apps
+WHERE id = $1 AND tenant_id = $2;
+
 -- name: ListStorefrontAppsByTenant :many
 SELECT * FROM storefront_apps
 WHERE tenant_id = $1
