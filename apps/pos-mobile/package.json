@@ -8,7 +8,9 @@
     "build:web:dev": "npm --prefix ../frontend run build:mobile:dev",
     "cap:sync": "cap sync",
     "cap:ios": "cap sync ios && cap open ios",
-    "cap:android": "cap sync android && cap open android"
+    "cap:android": "cap sync android && cap open android",
+    "android:release:aab": "JAVA_HOME=\"${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}\" ./android/gradlew -p android bundleRelease",
+    "android:release:apk": "JAVA_HOME=\"${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}\" ./android/gradlew -p android assembleRelease"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^6.1.0",

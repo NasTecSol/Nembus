@@ -29,9 +29,10 @@ class NembusViewController: CAPBridgeViewController, UIScrollViewDelegate {
     }
 
     override open func capacitorDidLoad() {
-        NSLog("[Nembus] capacitorDidLoad registering NembusEnginePlugin & NembusHardwarePlugin")
+        NSLog("[Nembus] capacitorDidLoad registering NembusEnginePlugin, NembusHardwarePlugin & NembusBarcodeScannerPlugin")
         bridge?.registerPluginInstance(NembusEnginePlugin())
         bridge?.registerPluginInstance(NembusHardwarePlugin())
+        bridge?.registerPluginInstance(NembusBarcodeScannerPlugin())
         disableWebViewZoom()
     }
 
