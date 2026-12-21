@@ -15,13 +15,14 @@ const (
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:
-// Back-Office (cloud web), POS, or both. It lets each surface render its own
-// tailored navigation without duplicating catalog definitions.
+// Back-Office (cloud web), POS, Mobile, or a combination. It lets each surface
+// render its own tailored navigation without duplicating catalog definitions.
 type Surface string
 
 const (
 	SurfaceBackOffice Surface = "back_office"
 	SurfacePOS        Surface = "pos"
+	SurfaceMobile     Surface = "mobile"
 	SurfaceBoth       Surface = "both"
 )
 
@@ -34,26 +35,29 @@ type GoldenModule struct {
 	Order       int          `json:"order"`
 	Surface     Surface      `json:"surface,omitempty"`
 	MasterOnly  bool         `json:"master_only,omitempty"`
+	HiddenInNav bool         `json:"hidden_in_nav,omitempty"`
 	Menus       []GoldenMenu `json:"menus"`
 }
 
 type GoldenMenu struct {
-	Code      string          `json:"code"`
-	Name      string          `json:"name"`
-	RoutePath string          `json:"route_path"`
-	Icon      string          `json:"icon,omitempty"`
-	Order     int             `json:"order"`
-	Surface   Surface         `json:"surface,omitempty"`
-	Submenus  []GoldenSubmenu `json:"submenus,omitempty"`
+	Code        string          `json:"code"`
+	Name        string          `json:"name"`
+	RoutePath   string          `json:"route_path"`
+	Icon        string          `json:"icon,omitempty"`
+	Order       int             `json:"order"`
+	Surface     Surface         `json:"surface,omitempty"`
+	HiddenInNav bool            `json:"hidden_in_nav,omitempty"`
+	Submenus    []GoldenSubmenu `json:"submenus,omitempty"`
 }
 
 type GoldenSubmenu struct {
-	Code      string  `json:"code"`
-	Name      string  `json:"name"`
-	RoutePath string  `json:"route_path"`
-	Icon      string  `json:"icon,omitempty"`
-	Order     int     `json:"order"`
-	Surface   Surface `json:"surface,omitempty"`
+	Code        string  `json:"code"`
+	Name        string  `json:"name"`
+	RoutePath   string  `json:"route_path"`
+	Icon        string  `json:"icon,omitempty"`
+	Order       int     `json:"order"`
+	Surface     Surface `json:"surface,omitempty"`
+	HiddenInNav bool    `json:"hidden_in_nav,omitempty"`
 }
 
 // ProfileUICustomization is the tenant-ready UI customisation envelope attached
@@ -61,17 +65,20 @@ type GoldenSubmenu struct {
 // /admin/ui-modules so tenants can further toggle, reorder or rename menus per
 // role without code changes.
 type ProfileUICustomization struct {
-	EnabledSurfaces     []Surface          `json:"enabled_surfaces"`
-	DefaultLandingRoute map[Surface]string `json:"default_landing_route"`
-	SidebarDensity      string             `json:"sidebar_density"`
-	ThemePreset         string             `json:"theme_preset"`
-	PinnedShortcuts     []string           `json:"pinned_shortcuts,omitempty"`
-	LabelOverrides      map[string]string  `json:"label_overrides,omitempty"`
-	ExcludeMenus        []string           `json:"exclude_menus,omitempty"`
-	ExcludeSubmenus     []string           `json:"exclude_submenus,omitempty"`
-	AllowTenantToggle   bool               `json:"allow_tenant_toggle"`
-	AllowTenantReorder  bool               `json:"allow_tenant_reorder"`
-	AllowTenantRename   bool               `json:"allow_tenant_rename"`
+	EnabledSurfaces     []Surface           `json:"enabled_surfaces"`
+	DefaultLandingRoute map[Surface]string  `json:"default_landing_route"`
+	SidebarDensity      string              `json:"sidebar_density"`
+	ThemePreset         string              `json:"theme_preset"`
+	ThemeTokens         map[string]string   `json:"theme_tokens,omitempty"`
+	FeatureFlags        map[string]bool     `json:"feature_flags,omitempty"`
+	RolePermissions     map[string][]string `json:"role_permissions,omitempty"`
+	PinnedShortcuts     []string            `json:"pinned_shortcuts,omitempty"`
+	LabelOverrides      map[string]string   `json:"label_overrides,omitempty"`
+	ExcludeMenus        []string            `json:"exclude_menus,omitempty"`
+	ExcludeSubmenus     []string            `json:"exclude_submenus,omitempty"`
+	AllowTenantToggle   bool                `json:"allow_tenant_toggle"`
+	AllowTenantReorder  bool                `json:"allow_tenant_reorder"`
+	AllowTenantRename   bool                `json:"allow_tenant_rename"`
 }
 
 // StorefrontCapabilities describes the profile defaults for headless storefront

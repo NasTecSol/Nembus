@@ -261,6 +261,16 @@ func (s *Service) applyCatalogFromRelease(
 
 	permIDByCode := map[string]int32{}
 
+	// Permission codes reserved for the master control plane. They are never
+	// seeded into tenant DBs, never granted through role templates, and any
+	// drifted rows are purged at the end of this transaction.
+	blockedPerms := map[string]struct{}{}
+	if !includeMasterOnly {
+		for _, code := range tenantcatalog.MasterOnlyPermissionCodes() {
+			blockedPerms[code] = struct{}{}
+		}
+	}
+
 	for _, mod := range modules {
 		if mod.MasterOnly && !includeMasterOnly {
 			continue
@@ -367,7 +377,7 @@ func (s *Service) applyCatalogFromRelease(
 				return fmt.Errorf("role %s: %w", rt.Code, err)
 			}
 			for _, pCode := range rt.Permissions {
-				if pCode == "onboarding.provision" && !includeMasterOnly {
+				if _, blocked := blockedPerms[pCode]; blocked {
 					continue
 				}
 				pid, ok := permIDByCode[pCode]
@@ -378,6 +388,25 @@ func (s *Service) applyCatalogFromRelease(
 					_, _ = tx.Exec(ctx, `INSERT INTO role_permissions (role_id, permission_id, metadata)
 						VALUES ($1,$2,'{}'::jsonb) ON CONFLICT DO NOTHING`, roleID, pid)
 				}
+			}
+		}
+	}
+
+	// Strict master-only isolation: purge drifted master control-plane rows
+	// from tenant DBs so a re-run of provision/rollout heals earlier leaks.
+	if !includeMasterOnly {
+		if codes := tenantcatalog.MasterOnlyModuleCodes(); len(codes) > 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM modules WHERE code = ANY($1)`, codes); err != nil {
+				return fmt.Errorf("purge master-only modules: %w", err)
+			}
+		}
+		if len(blockedPerms) > 0 {
+			codes := make([]string, 0, len(blockedPerms))
+			for code := range blockedPerms {
+				codes = append(codes, code)
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM permissions WHERE code = ANY($1)`, codes); err != nil {
+				return fmt.Errorf("purge master-only permissions: %w", err)
 			}
 		}
 	}
@@ -396,12 +425,24 @@ func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, re
 	}
 	meta := map[string]any{
 		"profile":         req.Profile,
+		"profile_code":    string(lt.TemplateCode),
 		"catalog_version": lt.ReleaseVersion,
 		"catalog_hash":    lt.ReleaseHash,
 		"zatca":           map[string]any{"enabled": req.EnableZATCA, "mode": zatcaMode},
 		"sap":             map[string]any{"enabled": req.EnableSAP},
 		"zk":              map[string]any{"enabled": req.EnableZK},
 		"policy_preset":   req.PolicyPreset,
+	}
+	// Server-driven UI bootstrap: the navigation API merges this envelope into
+	// ui_config so Cloud BO, POS and Mobile all render the same profile. The
+	// Master Catalog Studio edits (tenant_templates.ui_customization) win over
+	// the compiled Go defaults when present.
+	uiMeta := ProfileUIMetadata(lt.TemplateCode)
+	if lt.UICustomization.ThemePreset != "" {
+		uiMeta["ui_customization"] = lt.UICustomization
+	}
+	for k, v := range uiMeta {
+		meta[k] = v
 	}
 	metaBytes, _ := json.Marshal(meta)
 	code := req.OrganizationCode

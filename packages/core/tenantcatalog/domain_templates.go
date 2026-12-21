@@ -6,19 +6,47 @@ import (
 	"encoding/json"
 )
 
-// DomainPermissions defines cross-domain RBAC permissions required by §2A domains and onboarding.
+// DomainPermissions defines cross-domain RBAC permissions required by §2A
+// domains, onboarding, and the canonical colon-format CRUD surface
+// (<module>:view|create|update|delete) that legacy tenant RBAC already checks.
 func DomainPermissions() []PermissionTemplate {
-	return []PermissionTemplate{
+	perms := []PermissionTemplate{
 		{Code: "onboarding.provision", Name: "Provision Tenants", Description: "Master-admin only permission to provision tenants", MasterOnly: true},
 		{Code: "uom:manage", Name: "Manage UOMs", Description: "Create and edit units of measure and packaging templates"},
 		{Code: "policies:manage", Name: "Manage Policies", Description: "Configure organization policies and policy rules"},
 		{Code: "approvals:review", Name: "Review Approvals", Description: "Approve or reject review policy requests"},
+		{Code: "accounting:read", Name: "Read Accounting", Description: "Read journal entries, trial balance, and accounting reports"},
 		{Code: "accounting:write", Name: "Manage Accounting", Description: "Create and post journal entries, cost centers, and accounting mutations"},
 		{Code: "notifications:manage", Name: "Manage Notifications", Description: "Configure notification channels, rules, and templates"},
 		{Code: "tax:manage", Name: "Manage Tax Categories", Description: "Configure VAT and tax rules"},
 		{Code: "payments:manage", Name: "Manage Payment Terms", Description: "Configure payment terms and methods"},
 		{Code: "users:enroll", Name: "Enroll Biometrics", Description: "Enroll biometric templates for users"},
 	}
+	return append(perms, moduleCRUDPermissions()...)
+}
+
+// moduleCRUDPermissions derives canonical colon-format CRUD permissions for
+// every Golden Catalog module. Master-only modules yield master-only CRUD
+// permissions so tenant provisioning can never leak them.
+func moduleCRUDPermissions() []PermissionTemplate {
+	actions := []struct{ code, label string }{
+		{"view", "View"},
+		{"create", "Create"},
+		{"update", "Update"},
+		{"delete", "Delete"},
+	}
+	var out []PermissionTemplate
+	for _, m := range GoldenCatalog() {
+		for _, a := range actions {
+			out = append(out, PermissionTemplate{
+				Code:        m.Code + ":" + a.code,
+				Name:        m.Name + " " + a.label,
+				Description: a.label + " " + m.Name,
+				MasterOnly:  m.MasterOnly,
+			})
+		}
+	}
+	return out
 }
 
 func baseUOMs(profile ProfileCode) []UOMTemplate {

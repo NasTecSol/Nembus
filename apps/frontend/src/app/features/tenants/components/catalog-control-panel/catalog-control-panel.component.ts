@@ -15,6 +15,25 @@ import {
 import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 type CatalogTab = 'releases' | 'profiles' | 'rollout';
+type EditorSection = 'identity' | 'theme' | 'navigation' | 'rbac' | 'labels' | 'flags' | 'landing';
+
+interface OverrideRow {
+  code: string;
+  name: string;
+  kind: 'module' | 'menu' | 'submenu';
+  depth: number;
+}
+
+interface PermissionGroup {
+  group: string;
+  permissions: string[];
+}
+
+interface BrandToken {
+  key: string;
+  label: string;
+  fallback: string;
+}
 
 @Component({
   selector: 'app-catalog-control-panel',
@@ -22,8 +41,8 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
   imports: [CommonModule, FormsModule, RouterModule, ...ERP_UI_KIT],
   template: `
     <app-erp-page-shell
-      title="Master Catalog Control Panel"
-      subtitle="Manage catalog releases, edit profile configurations, preview dry-runs and apply additive-only tenant rollouts"
+      title="Master Catalog Studio"
+      subtitle="Golden Catalog v7 control plane: publish releases, design all 8 profile envelopes (theme, navigation, RBAC, labels, flags, landing) and roll out additively to tenants"
     >
       <div actions class="flex flex-wrap items-center gap-2">
         <a
@@ -43,40 +62,43 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
 
       <div filters class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-1.5" role="tablist">
-          <button
-            *ngFor="let tab of tabs"
-            type="button"
-            role="tab"
-            [attr.aria-selected]="activeTab === tab.id"
-            [attr.data-testid]="'catalog-tab-' + tab.id"
-            (click)="selectTab(tab.id)"
-            [ngClass]="
-              activeTab === tab.id
-                ? 'bg-primary text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            "
-            class="rounded-full px-3.5 py-1.5 text-xs font-semibold"
-          >
-            {{ tab.label }}
-          </button>
+          @for (tab of tabs; track tab.id) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="activeTab === tab.id"
+              [attr.data-testid]="'catalog-tab-' + tab.id"
+              (click)="selectTab(tab.id)"
+              [ngClass]="
+                activeTab === tab.id
+                  ? 'bg-primary text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              "
+              class="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+            >
+              {{ tab.label }}
+            </button>
+          }
         </div>
-        <span *ngIf="latestRelease" class="text-xs text-slate-500" data-testid="catalog-latest-release">
-          Latest release:
-          <span class="font-mono font-semibold text-slate-700">v{{ latestRelease.version }}</span>
-          · {{ shortHash(latestRelease.content_hash) }}
-          · {{ latestRelease.templates_count }} profiles
-        </span>
+        @if (latestRelease; as latest) {
+          <span class="text-xs text-slate-500" data-testid="catalog-latest-release">
+            Latest release:
+            <span class="font-mono font-semibold text-slate-700">v{{ latest.version }}</span>
+            · {{ shortHash(latest.content_hash) }}
+            · {{ latest.templates_count }} profiles
+          </span>
+        }
       </div>
 
-      <!-- Releases -->
-      <ng-container *ngIf="activeTab === 'releases'">
+      <!-- Releases & Publish -->
+      @if (activeTab === 'releases') {
         <app-erp-table-card
           [loading]="releasesLoading"
           [empty]="!releasesLoading && releases.length === 0"
           [error]="releasesError"
           loadingText="Loading catalog releases..."
           emptyTitle="No catalog releases yet"
-          emptyDescription="Publish the current v6 catalog snapshot to seed the master catalog."
+          emptyDescription="Publish the current Golden Catalog snapshot to seed the master catalog."
           (retry)="loadReleases()"
         >
           <table class="min-w-full divide-y divide-slate-200 text-sm">
@@ -85,30 +107,62 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
                 <th class="px-4 py-3">Version</th>
                 <th class="px-4 py-3">Status</th>
                 <th class="px-4 py-3">Content hash</th>
+                <th class="px-4 py-3">Hash diff</th>
                 <th class="px-4 py-3">Profiles</th>
                 <th class="px-4 py-3">Published by</th>
                 <th class="px-4 py-3">Published at</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-              <tr *ngFor="let rel of releases" [attr.data-testid]="'catalog-release-row-' + rel.version">
-                <td class="px-4 py-3 font-mono font-semibold text-slate-900">v{{ rel.version }}</td>
-                <td class="px-4 py-3">
-                  <app-erp-status-pill [status]="rel.status"></app-erp-status-pill>
-                </td>
-                <td class="px-4 py-3 font-mono text-xs text-slate-500" [title]="rel.content_hash">
-                  {{ shortHash(rel.content_hash) }}
-                </td>
-                <td class="px-4 py-3 text-slate-700">{{ rel.templates_count }}</td>
-                <td class="px-4 py-3 text-slate-700">{{ rel.published_by || '—' }}</td>
-                <td class="px-4 py-3 text-xs text-slate-500">{{ rel.published_at | date: 'medium' }}</td>
-              </tr>
+              @for (rel of releases; track rel.version; let i = $index) {
+                <tr [attr.data-testid]="'catalog-release-row-' + rel.version">
+                  <td class="px-4 py-3 font-mono font-semibold text-slate-900">v{{ rel.version }}</td>
+                  <td class="px-4 py-3">
+                    <app-erp-status-pill [status]="rel.status"></app-erp-status-pill>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-xs text-slate-500" [title]="rel.content_hash">
+                    {{ shortHash(rel.content_hash) }}
+                  </td>
+                  <td class="px-4 py-3">
+                    @switch (hashDelta(i)) {
+                      @case ('changed') {
+                        <app-erp-status-pill status="changed" tone="warning"></app-erp-status-pill>
+                      }
+                      @case ('same') {
+                        <app-erp-status-pill status="unchanged" tone="neutral"></app-erp-status-pill>
+                      }
+                      @default {
+                        <app-erp-status-pill status="baseline" tone="info"></app-erp-status-pill>
+                      }
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-slate-700">{{ rel.templates_count }}</td>
+                  <td class="px-4 py-3 text-slate-700">{{ rel.published_by || '—' }}</td>
+                  <td class="px-4 py-3 text-xs text-slate-500">{{ rel.published_at | date: 'medium' }}</td>
+                </tr>
+              }
             </tbody>
           </table>
         </app-erp-table-card>
+
+        @if (previousRelease; as prev) {
+          <p class="text-xs text-slate-500" data-testid="catalog-hash-diff-summary">
+            Hash diff vs previous release:
+            <span class="font-mono">{{ shortHash(prev.content_hash) }}</span>
+            →
+            <span class="font-mono font-semibold text-slate-700">{{ shortHash(latestRelease?.content_hash) }}</span>
+            @if (latestRelease && latestRelease.content_hash === prev.content_hash) {
+              <span class="ml-1 font-semibold text-slate-600">(no content change)</span>
+            } @else {
+              <span class="ml-1 font-semibold text-amber-700">(catalog content changed)</span>
+            }
+          </p>
+        }
+
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p class="text-xs text-slate-500">
-            Publishing snapshots the current Go catalog (8 profiles) into the master database. Existing releases stay untouched.
+            Publishing snapshots the current Go catalog (8 profiles, 4 surfaces) into the master database. Existing releases stay
+            untouched.
           </p>
           <button
             type="button"
@@ -117,13 +171,13 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
             (click)="publishRelease()"
             class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
           >
-            {{ publishing ? 'Publishing...' : 'Publish Catalog Release' }}
+            {{ publishing ? 'Publishing...' : 'Publish New Release' }}
           </button>
         </div>
-      </ng-container>
+      }
 
-      <!-- Profiles -->
-      <ng-container *ngIf="activeTab === 'profiles'">
+      <!-- 8-Profile Studio -->
+      @if (activeTab === 'profiles') {
         <app-erp-table-card
           [loading]="profilesLoading"
           [empty]="!profilesLoading && profiles.length === 0"
@@ -133,64 +187,71 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
           emptyDescription="Publish a catalog release first to populate profile templates."
           (retry)="loadProfiles()"
         >
-          <div class="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
-            <article
-              *ngFor="let prof of profiles"
-              [attr.data-testid]="'catalog-profile-card-' + prof.code"
-              class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div class="space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 class="text-base font-bold text-slate-900">{{ prof.label }}</h2>
-                    <div class="font-mono text-xs text-slate-500">{{ prof.code }}</div>
+          <div class="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
+            @for (prof of profiles; track prof.code) {
+              <article
+                [attr.data-testid]="'catalog-profile-card-' + prof.code"
+                class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div class="space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 class="text-base font-bold text-slate-900">{{ prof.label }}</h2>
+                      <div class="font-mono text-xs text-slate-500">{{ prof.code }}</div>
+                    </div>
+                    @if (prof.release_version) {
+                      <app-erp-status-pill
+                        [status]="'published'"
+                        [label]="'v' + prof.release_version"
+                        tone="info"
+                      ></app-erp-status-pill>
+                    }
                   </div>
-                  <app-erp-status-pill
-                    *ngIf="prof.release_version"
-                    [status]="'published'"
-                    [label]="'v' + prof.release_version"
-                    tone="info"
-                  ></app-erp-status-pill>
+                  <p class="text-xs text-slate-600">{{ prof.description }}</p>
+                  <div class="flex flex-wrap gap-1">
+                    @for (st of prof.store_types; track st) {
+                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ st }}</span>
+                    }
+                  </div>
+                  <p class="text-[11px] text-slate-500">
+                    {{ prof.module_codes.length }} modules ·
+                    @if (prof.default_integrations?.['sap']) {
+                      <span>SAP</span>
+                    }
+                    @if (prof.default_integrations?.['sap'] && prof.default_integrations?.['zatca']) {
+                      <span> · </span>
+                    }
+                    @if (prof.default_integrations?.['zatca']) {
+                      <span>ZATCA</span>
+                    }
+                    @if (!prof.default_integrations?.['sap'] && !prof.default_integrations?.['zatca']) {
+                      <span>no default integrations</span>
+                    }
+                  </p>
                 </div>
-                <p class="text-xs text-slate-600">{{ prof.description }}</p>
-                <div class="flex flex-wrap gap-1">
-                  <span
-                    *ngFor="let st of prof.store_types"
-                    class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                  <span class="font-mono text-[11px] text-slate-400">{{ shortHash(prof.content_hash) }}</span>
+                  <button
+                    type="button"
+                    [attr.data-testid]="'catalog-profile-edit-' + prof.code"
+                    (click)="openEditor(prof.code)"
+                    class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
                   >
-                    {{ st }}
-                  </span>
+                    Open studio
+                  </button>
                 </div>
-                <p class="text-[11px] text-slate-500">
-                  {{ prof.module_codes.length }} modules ·
-                  <span *ngIf="prof.default_integrations?.['sap']">SAP</span>
-                  <span *ngIf="prof.default_integrations?.['sap'] && prof.default_integrations?.['zatca']"> · </span>
-                  <span *ngIf="prof.default_integrations?.['zatca']">ZATCA</span>
-                  <span *ngIf="!prof.default_integrations?.['sap'] && !prof.default_integrations?.['zatca']">no default integrations</span>
-                </p>
-              </div>
-              <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span class="font-mono text-[11px] text-slate-400">{{ shortHash(prof.content_hash) }}</span>
-                <button
-                  type="button"
-                  [attr.data-testid]="'catalog-profile-edit-' + prof.code"
-                  (click)="openEditor(prof.code)"
-                  class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-                >
-                  Edit profile
-                </button>
-              </div>
-            </article>
+              </article>
+            }
           </div>
         </app-erp-table-card>
-      </ng-container>
+      }
 
       <!-- Tenant Rollout -->
-      <ng-container *ngIf="activeTab === 'rollout'">
+      @if (activeTab === 'rollout') {
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 class="text-base font-semibold text-slate-900">Additive Tenant Rollout</h2>
           <p class="mt-1 text-xs text-slate-500">
-            A dry-run preview is mandatory before applying. Rollouts only add missing modules, menus, submenus and permissions;
+            A dry-run diff preview is mandatory before applying. Rollouts only add missing modules, menus, submenus and permissions;
             customized policies and role grants are preserved. Reserved tenants (nastecsol / master) are blocked with 403.
           </p>
           <div class="mt-4 flex flex-wrap items-end gap-3">
@@ -201,6 +262,7 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
                 data-testid="catalog-rollout-slug"
                 [ngModel]="rolloutSlug"
                 (ngModelChange)="onSlugChange($event)"
+                name="rolloutSlug"
                 placeholder="demo-retail"
                 class="w-56 rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
               />
@@ -212,7 +274,7 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
               (click)="runDryRun()"
               class="rounded-lg border border-slate-300 bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-40"
             >
-              {{ rolloutBusy === 'dry-run' ? 'Running dry-run...' : 'Dry-run Preview' }}
+              {{ rolloutBusy === 'dry-run' ? 'Running dry-run...' : 'Dry-run Diff Preview' }}
             </button>
             <button
               type="button"
@@ -221,201 +283,608 @@ type CatalogTab = 'releases' | 'profiles' | 'rollout';
               (click)="applyRollout()"
               class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
             >
-              {{ rolloutBusy === 'apply' ? 'Applying...' : 'Apply Rollout' }}
+              {{ rolloutBusy === 'apply' ? 'Applying...' : 'Apply Additive Rollout' }}
             </button>
           </div>
-          <p *ngIf="isReservedSlug" class="mt-2 text-xs font-semibold text-rose-600" data-testid="catalog-rollout-reserved">
-            {{ rolloutSlug.trim().toLowerCase() }} is a reserved tenant — rollouts are blocked (403).
-          </p>
-          <div
-            *ngIf="rolloutError"
-            class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            role="alert"
-            data-testid="catalog-rollout-error"
-          >
-            {{ rolloutError }}
-          </div>
+          @if (isReservedSlug) {
+            <p class="mt-2 text-xs font-semibold text-rose-600" data-testid="catalog-rollout-reserved">
+              {{ rolloutSlug.trim().toLowerCase() }} is a reserved tenant — rollouts are blocked (403).
+            </p>
+          }
+          @if (rolloutError) {
+            <div
+              class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              role="alert"
+              data-testid="catalog-rollout-error"
+            >
+              {{ rolloutError }}
+            </div>
+          }
         </div>
 
-        <div
-          *ngIf="dryRunReport"
-          class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-          data-testid="catalog-rollout-dryrun-report"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-slate-900">Dry-run preview — {{ dryRunReport.slug }}</h3>
-            <app-erp-status-pill
-              [status]="dryRunReport.up_to_date ? 'up_to_date' : 'upgrade_available'"
-              [label]="dryRunReport.up_to_date ? 'Up to date' : 'Upgrade available'"
-              [tone]="dryRunReport.up_to_date ? 'success' : 'warning'"
-            ></app-erp-status-pill>
+        @if (dryRunReport; as preview) {
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="catalog-rollout-dryrun-report">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-slate-900">Dry-run diff preview — {{ preview.slug }}</h3>
+              <app-erp-status-pill
+                [status]="preview.up_to_date ? 'up_to_date' : 'upgrade_available'"
+                [label]="preview.up_to_date ? 'Up to date' : 'Upgrade available'"
+                [tone]="preview.up_to_date ? 'success' : 'warning'"
+              ></app-erp-status-pill>
+            </div>
+            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div class="rounded-lg bg-slate-50 p-3">
+                <dt class="text-[11px] uppercase tracking-wide text-slate-500">Current version</dt>
+                <dd class="font-mono font-semibold text-slate-900">{{ preview.current_version }}</dd>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-3">
+                <dt class="text-[11px] uppercase tracking-wide text-slate-500">Target version</dt>
+                <dd class="font-mono font-semibold text-slate-900">{{ preview.target_version }}</dd>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-3">
+                <dt class="text-[11px] uppercase tracking-wide text-slate-500">Unchanged policies</dt>
+                <dd class="font-mono font-semibold text-slate-900">{{ preview.seeded_unchanged_policies }}</dd>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-3">
+                <dt class="text-[11px] uppercase tracking-wide text-slate-500">Customized preserved</dt>
+                <dd class="font-mono font-semibold text-slate-900">{{ preview.customized_skipped_policies }}</dd>
+              </div>
+            </dl>
+            @if (preview.planned_actions?.length) {
+              <div class="mt-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Planned actions</p>
+                <ul class="mt-1 list-inside list-disc space-y-1 text-xs text-slate-700">
+                  @for (action of preview.planned_actions; track action) {
+                    <li>{{ action }}</li>
+                  }
+                </ul>
+              </div>
+            }
           </div>
-          <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <div class="rounded-lg bg-slate-50 p-3">
-              <dt class="text-[11px] uppercase tracking-wide text-slate-500">Current version</dt>
-              <dd class="font-mono font-semibold text-slate-900">{{ dryRunReport.current_version }}</dd>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <dt class="text-[11px] uppercase tracking-wide text-slate-500">Target version</dt>
-              <dd class="font-mono font-semibold text-slate-900">{{ dryRunReport.target_version }}</dd>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <dt class="text-[11px] uppercase tracking-wide text-slate-500">Unchanged policies</dt>
-              <dd class="font-mono font-semibold text-slate-900">{{ dryRunReport.seeded_unchanged_policies }}</dd>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-3">
-              <dt class="text-[11px] uppercase tracking-wide text-slate-500">Customized preserved</dt>
-              <dd class="font-mono font-semibold text-slate-900">{{ dryRunReport.customized_skipped_policies }}</dd>
-            </div>
-          </dl>
-          <div *ngIf="dryRunReport.planned_actions?.length" class="mt-3">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Planned actions</p>
-            <ul class="mt-1 list-inside list-disc space-y-1 text-xs text-slate-700">
-              <li *ngFor="let action of dryRunReport.planned_actions">{{ action }}</li>
-            </ul>
+        }
+
+        @if (rolloutResult; as result) {
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-sm" data-testid="catalog-rollout-result">
+            <h3 class="text-sm font-semibold text-emerald-900">Rollout applied — {{ result.slug }}</h3>
+            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div>
+                <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Profile</dt>
+                <dd class="font-mono font-semibold text-emerald-950">{{ result.profile }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Version</dt>
+                <dd class="font-mono font-semibold text-emerald-950">
+                  {{ result.previous_version }} → {{ result.applied_version }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Modules / permissions synced</dt>
+                <dd class="font-mono font-semibold text-emerald-950">
+                  {{ result.modules_synced }} / {{ result.permissions_synced }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Customized policies preserved</dt>
+                <dd class="font-mono font-semibold text-emerald-950">{{ result.customized_policies_preserved }}</dd>
+              </div>
+            </dl>
+            <p class="mt-2 text-xs text-emerald-800">
+              Additive-only: {{ result.additive_only ? 'yes' : 'no' }} · Content hash
+              <span class="font-mono">{{ shortHash(result.content_hash) }}</span>
+              · Applied by {{ result.applied_by || '—' }}
+            </p>
           </div>
-        </div>
+        }
+      }
 
-        <div
-          *ngIf="rolloutResult"
-          class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-sm"
-          data-testid="catalog-rollout-result"
-        >
-          <h3 class="text-sm font-semibold text-emerald-900">Rollout applied — {{ rolloutResult.slug }}</h3>
-          <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <div>
-              <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Profile</dt>
-              <dd class="font-mono font-semibold text-emerald-950">{{ rolloutResult.profile }}</dd>
-            </div>
-            <div>
-              <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Version</dt>
-              <dd class="font-mono font-semibold text-emerald-950">
-                {{ rolloutResult.previous_version }} → {{ rolloutResult.applied_version }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Modules / permissions synced</dt>
-              <dd class="font-mono font-semibold text-emerald-950">
-                {{ rolloutResult.modules_synced }} / {{ rolloutResult.permissions_synced }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-[11px] uppercase tracking-wide text-emerald-700">Customized policies preserved</dt>
-              <dd class="font-mono font-semibold text-emerald-950">{{ rolloutResult.customized_policies_preserved }}</dd>
-            </div>
-          </dl>
-          <p class="mt-2 text-xs text-emerald-800">
-            Additive-only: {{ rolloutResult.additive_only ? 'yes' : 'no' }} · Content hash
-            <span class="font-mono">{{ shortHash(rolloutResult.content_hash) }}</span>
-            · Applied by {{ rolloutResult.applied_by || '—' }}
-          </p>
-        </div>
-      </ng-container>
-
-      <!-- Profile editor drawer -->
+      <!-- Profile Studio drawer -->
       <app-erp-drawer
         [open]="drawerOpen"
-        [title]="'Edit profile — ' + (editingDetail?.code || '')"
-        [subtitle]="editingDetail ? 'Published release v' + editingDetail.release_version : 'Loading published template...'"
-        widthClass="max-w-xl"
+        [title]="'Profile Studio — ' + (editingDetail?.label || editingCode)"
+        [subtitle]="
+          editingDetail
+            ? 'Published release v' + editingDetail.release_version + ' · ' + editingDetail.code
+            : 'Loading published template...'
+        "
+        widthClass="max-w-5xl"
         (closed)="closeEditor()"
       >
-        <div *ngIf="editorLoading" class="py-8 text-center text-sm text-slate-500">Loading profile template...</div>
-        <div
-          *ngIf="!editorLoading && editorError"
-          class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-          role="alert"
-        >
-          {{ editorError }}
-        </div>
-        <form *ngIf="!editorLoading && editingDetail" (ngSubmit)="saveProfile()" class="space-y-4">
-          <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-            Label
-            <input
-              type="text"
-              name="label"
-              data-testid="catalog-profile-label"
-              [(ngModel)]="editLabel"
-              maxlength="120"
-              required
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
-            />
-          </label>
-          <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-            Description
-            <textarea
-              name="description"
-              data-testid="catalog-profile-description"
-              [(ngModel)]="editDescription"
-              rows="3"
-              maxlength="1000"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
-            ></textarea>
-          </label>
-          <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-            Store types <span class="font-normal text-slate-400">(comma separated, lowercase snake_case)</span>
-            <input
-              type="text"
-              name="storeTypes"
-              data-testid="catalog-profile-store-types"
-              [(ngModel)]="editStoreTypes"
-              class="rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
-            />
-          </label>
-          <fieldset class="rounded-lg border border-slate-200 p-3">
-            <legend class="px-1 text-xs font-semibold text-slate-600">Default integrations</legend>
-            <div class="flex flex-wrap gap-4">
-              <label class="flex items-center gap-2 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  name="sap"
-                  data-testid="catalog-profile-sap"
-                  [(ngModel)]="editSap"
-                  class="h-4 w-4 rounded border-slate-300"
-                />
-                SAP
-              </label>
-              <label class="flex items-center gap-2 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  name="zatca"
-                  data-testid="catalog-profile-zatca"
-                  [(ngModel)]="editZatca"
-                  class="h-4 w-4 rounded border-slate-300"
-                />
-                ZATCA
-              </label>
+        @if (editorLoading) {
+          <div class="py-8 text-center text-sm text-slate-500">Loading profile template...</div>
+        } @else if (editorError) {
+          <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+            {{ editorError }}
+          </div>
+        } @else if (editingDetail) {
+          <form (ngSubmit)="saveProfile()" class="space-y-5">
+            <div class="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+              @for (section of editorSections; track section.id) {
+                <button
+                  type="button"
+                  [attr.data-testid]="'catalog-studio-section-' + section.id"
+                  (click)="editorSection = section.id"
+                  [ngClass]="
+                    editorSection === section.id
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  "
+                  class="rounded-lg px-3 py-1.5 text-xs font-semibold"
+                >
+                  {{ section.label }}
+                </button>
+              }
             </div>
-          </fieldset>
-          <div>
-            <p class="text-xs font-semibold text-slate-600">Modules (governed by the published snapshot)</p>
-            <div class="mt-1 flex flex-wrap gap-1">
-              <span
-                *ngFor="let mod of editingDetail.module_codes"
-                class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+
+            <!-- Identity -->
+            @if (editorSection === 'identity') {
+              <div class="space-y-4">
+                <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                  Label
+                  <input
+                    type="text"
+                    name="label"
+                    data-testid="catalog-profile-label"
+                    [ngModel]="editLabel"
+                    (ngModelChange)="editLabel = $event"
+                    maxlength="120"
+                    required
+                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                  />
+                </label>
+                <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                  Description
+                  <textarea
+                    name="description"
+                    data-testid="catalog-profile-description"
+                    [ngModel]="editDescription"
+                    (ngModelChange)="editDescription = $event"
+                    rows="3"
+                    maxlength="1000"
+                    class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                  ></textarea>
+                </label>
+                <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                  Store types <span class="font-normal text-slate-400">(comma separated, lowercase snake_case)</span>
+                  <input
+                    type="text"
+                    name="storeTypes"
+                    data-testid="catalog-profile-store-types"
+                    [ngModel]="editStoreTypes"
+                    (ngModelChange)="editStoreTypes = $event"
+                    class="rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
+                  />
+                </label>
+                <fieldset class="rounded-lg border border-slate-200 p-3">
+                  <legend class="px-1 text-xs font-semibold text-slate-600">Default integrations</legend>
+                  <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 text-sm text-slate-800">
+                      <input
+                        type="checkbox"
+                        name="sap"
+                        data-testid="catalog-profile-sap"
+                        [ngModel]="editSap"
+                        (ngModelChange)="editSap = $event"
+                        class="h-4 w-4 rounded border-slate-300"
+                      />
+                      SAP
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-slate-800">
+                      <input
+                        type="checkbox"
+                        name="zatca"
+                        data-testid="catalog-profile-zatca"
+                        [ngModel]="editZatca"
+                        (ngModelChange)="editZatca = $event"
+                        class="h-4 w-4 rounded border-slate-300"
+                      />
+                      ZATCA
+                    </label>
+                  </div>
+                </fieldset>
+                <div>
+                  <p class="text-xs font-semibold text-slate-600">Modules governed by the published snapshot</p>
+                  <div class="mt-1 flex flex-wrap gap-1">
+                    @for (mod of editingDetail.module_codes; track mod) {
+                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ mod }}</span>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- Theme -->
+            @if (editorSection === 'theme') {
+              <div class="space-y-4">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Theme preset
+                    <input
+                      type="text"
+                      name="themePreset"
+                      data-testid="catalog-theme-preset"
+                      [ngModel]="editThemePreset"
+                      (ngModelChange)="editThemePreset = $event"
+                      placeholder="emerald-light"
+                      class="rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
+                    />
+                  </label>
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Sidebar density
+                    <select
+                      name="sidebarDensity"
+                      [ngModel]="editSidebarDensity"
+                      (ngModelChange)="editSidebarDensity = $event"
+                      class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                    >
+                      @for (density of densities; track density) {
+                        <option [value]="density">{{ density }}</option>
+                      }
+                    </select>
+                  </label>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-3">
+                  @for (token of brandTokens; track token.key) {
+                    <div class="rounded-lg border border-slate-200 p-3">
+                      <p class="text-xs font-semibold text-slate-700">{{ token.label }}</p>
+                      <code class="text-[10px] text-slate-400">{{ token.key }}</code>
+                      <div class="mt-2 flex items-center gap-2">
+                        <input
+                          type="color"
+                          [value]="tokenValue(token.key) || token.fallback"
+                          (input)="setToken(token.key, $any($event.target).value)"
+                          class="h-8 w-10 cursor-pointer rounded border border-slate-200"
+                        />
+                        <input
+                          type="text"
+                          [value]="tokenValue(token.key)"
+                          (input)="setToken(token.key, $any($event.target).value)"
+                          [placeholder]="token.fallback"
+                          class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-900 outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <div class="rounded-lg border border-slate-200 p-3">
+                  <p class="text-xs font-semibold text-slate-700">Additional tokens</p>
+                  @for (entry of customTokenEntries; track entry.key) {
+                    <div class="mt-2 flex items-center gap-2">
+                      <code class="w-48 shrink-0 truncate text-[11px] text-slate-600">{{ entry.key }}</code>
+                      <input
+                        type="text"
+                        [value]="entry.value"
+                        (input)="setToken(entry.key, $any($event.target).value)"
+                        class="w-full rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-900 outline-none focus:border-primary"
+                      />
+                      <button
+                        type="button"
+                        (click)="removeToken(entry.key)"
+                        class="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  }
+                  @if (customTokenEntries.length === 0) {
+                    <p class="mt-1 text-[11px] text-slate-400">No additional tokens.</p>
+                  }
+                  <div class="mt-3 flex items-center gap-2">
+                    <input
+                      type="text"
+                      name="newTokenKey"
+                      [ngModel]="newTokenKey"
+                      (ngModelChange)="newTokenKey = $event"
+                      placeholder="--custom-token"
+                      class="w-56 rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-900 outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      [disabled]="!newTokenKey.trim().startsWith('--')"
+                      (click)="addToken()"
+                      class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-40"
+                    >
+                      Add token
+                    </button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4" data-testid="catalog-theme-preview">
+                  <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Live preview</p>
+                  <div class="flex gap-3">
+                    <aside class="w-44 rounded-lg p-3 text-white" [style.background]="previewSidebar">
+                      <p class="text-xs font-bold">{{ editLabel || 'Profile' }}</p>
+                      <p class="mt-2 rounded px-2 py-1 text-[11px] opacity-90" [style.background]="previewPrimary">
+                        Dashboard
+                      </p>
+                      <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Point of Sale</p>
+                      <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Inventory</p>
+                    </aside>
+                    <div class="flex-1 rounded-lg border border-slate-200 bg-white p-3">
+                      <div class="flex items-center justify-between">
+                        <p class="text-sm font-semibold text-slate-900">Catalog preview</p>
+                        <span
+                          class="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                          [style.background]="previewAccent"
+                        >
+                          {{ editThemePreset || 'preset' }}
+                        </span>
+                      </div>
+                      <p class="mt-1 text-[11px] text-slate-500">
+                        Density: <span class="font-mono">{{ editSidebarDensity }}</span> · Surfaces:
+                        {{ enabledSurfacesLabel }}
+                      </p>
+                      <button
+                        type="button"
+                        class="mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                        [style.background]="previewPrimary"
+                      >
+                        Primary action
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- Navigation tree -->
+            @if (editorSection === 'navigation') {
+              <div class="space-y-3">
+                <p class="text-xs text-slate-500">
+                  Modules, menus and submenus shipped by this profile's published snapshot, with Cloud / POS / Mobile surface
+                  badges. Hidden-in-nav detail routes are validated by route parity but never rendered in sidebars.
+                </p>
+                @for (mod of editingDetail.tree; track mod.code) {
+                  <details open class="rounded-xl border border-slate-200">
+                    <summary class="flex cursor-pointer flex-wrap items-center gap-2 px-4 py-3">
+                      <span class="text-sm font-semibold text-slate-900">{{ mod.name }}</span>
+                      <code class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">{{ mod.code }}</code>
+                      @for (badge of surfaceBadges(mod.surface); track badge) {
+                        <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">{{ badge }}</span>
+                      }
+                      @if (mod.hidden_in_nav) {
+                        <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">hidden</span>
+                      }
+                      <span class="ml-auto text-[11px] text-slate-400">{{ mod.menus.length }} menus</span>
+                    </summary>
+                    <div class="border-t border-slate-100 px-4 py-2">
+                      @for (menu of mod.menus; track menu.code) {
+                        <div class="border-l border-slate-200 py-1 pl-3">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-medium text-slate-800">{{ menu.name }}</span>
+                            <code class="text-[10px] text-slate-400">{{ menu.route_path }}</code>
+                            @for (badge of surfaceBadges(menu.surface); track badge) {
+                              <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">{{ badge }}</span>
+                            }
+                            @if (menu.hidden_in_nav) {
+                              <span class="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">hidden</span>
+                            }
+                          </div>
+                          @for (sub of menu.submenus; track sub.code) {
+                            <div class="ml-4 flex flex-wrap items-center gap-2 py-0.5">
+                              <span class="text-[11px] text-slate-600">{{ sub.name }}</span>
+                              <code class="text-[10px] text-slate-400">{{ sub.route_path }}</code>
+                              @for (badge of surfaceBadges(sub.surface); track badge) {
+                                <span class="rounded-full bg-slate-50 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">{{ badge }}</span>
+                              }
+                              @if (sub.hidden_in_nav) {
+                                <span class="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700">hidden</span>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </details>
+                }
+              </div>
+            }
+
+            <!-- Role permissions matrix -->
+            @if (editorSection === 'rbac') {
+              <div class="space-y-4">
+                <p class="text-xs text-slate-500">
+                  Permission matrix per role. Module access permissions and fine-grained domain permissions come from the
+                  published snapshot; unchecking a grant removes it from the persisted role overlay.
+                </p>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (role of editingDetail.roles; track role.code) {
+                    <button
+                      type="button"
+                      (click)="selectedRole = role.code"
+                      [ngClass]="
+                        selectedRole === role.code
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      "
+                      class="rounded-full border px-3 py-1.5 text-xs font-semibold"
+                    >
+                      {{ role.name }}
+                      <span class="ml-1 font-mono text-[10px] text-slate-500">
+                        {{ grantedCount(role.code) }}/{{ editingDetail.permissions.length }}
+                      </span>
+                    </button>
+                  }
+                </div>
+
+                @if (selectedRoleDetail; as role) {
+                  <div class="max-h-[26rem] overflow-y-auto rounded-xl border border-slate-200">
+                    @for (group of permissionGroups; track group.group) {
+                      <details class="border-b border-slate-100 last:border-b-0">
+                        <summary class="flex cursor-pointer flex-wrap items-center gap-2 bg-slate-50 px-3 py-2">
+                          <span class="text-xs font-semibold text-slate-800">{{ group.group }}</span>
+                          <span class="text-[10px] text-slate-500">
+                            {{ grantedInGroup(role.code, group) }}/{{ group.permissions.length }}
+                          </span>
+                          <label class="ml-auto flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                            <input
+                              type="checkbox"
+                              [checked]="isGroupFullyGranted(role.code, group)"
+                              (change)="toggleGroup(role.code, group, $any($event.target).checked)"
+                            />
+                            All
+                          </label>
+                        </summary>
+                        <div class="grid gap-1 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                          @for (perm of group.permissions; track perm) {
+                            <label class="flex items-center gap-2 text-[11px] text-slate-700">
+                              <input
+                                type="checkbox"
+                                [checked]="isPermGranted(role.code, perm)"
+                                (change)="togglePerm(role.code, perm, $any($event.target).checked)"
+                              />
+                              <span class="font-mono">{{ perm }}</span>
+                            </label>
+                          }
+                        </div>
+                      </details>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Label overrides -->
+            @if (editorSection === 'labels') {
+              <div class="space-y-3">
+                <p class="text-xs text-slate-500">
+                  Domain label overrides ({{ overrideCount }} active). Empty value clears the override; keys are module, menu and
+                  submenu codes from the navigation tree.
+                </p>
+                <div class="max-h-[26rem] space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-3">
+                  @for (row of overrideRows; track row.code) {
+                    <div class="flex items-center gap-2" [style.paddingLeft.px]="row.depth * 12">
+                      <span class="w-16 shrink-0 text-[9px] uppercase tracking-wide text-slate-400">{{ row.kind }}</span>
+                      <code class="w-52 shrink-0 truncate text-[10px] text-slate-500">{{ row.code }}</code>
+                      <span class="flex-1 truncate text-xs text-slate-600">{{ row.name }}</span>
+                      <input
+                        type="text"
+                        [value]="editLabelOverrides[row.code] || ''"
+                        [placeholder]="row.name"
+                        (input)="setOverride(row.code, $any($event.target).value)"
+                        class="w-44 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-primary"
+                      />
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Feature flags -->
+            @if (editorSection === 'flags') {
+              <div class="space-y-4">
+                <p class="text-xs text-slate-500">
+                  Feature flags gate modules, menus and mobile tabs at runtime (fail-open for unknown flags).
+                </p>
+                <div class="space-y-1 rounded-xl border border-slate-200 p-3">
+                  @for (flag of flagEntries; track flag.key) {
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        [checked]="flag.value"
+                        (change)="toggleFlag(flag.key, $any($event.target).checked)"
+                        class="h-4 w-4 rounded border-slate-300"
+                      />
+                      <code class="text-xs text-slate-700">{{ flag.key }}</code>
+                      <button
+                        type="button"
+                        (click)="removeFlag(flag.key)"
+                        class="ml-auto rounded-lg border border-slate-200 px-2 py-0.5 text-[10px] text-slate-500 hover:bg-slate-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  }
+                  @if (flagEntries.length === 0) {
+                    <p class="text-[11px] text-slate-400">No feature flags set.</p>
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    name="newFlagKey"
+                    [ngModel]="newFlagKey"
+                    (ngModelChange)="newFlagKey = $event"
+                    placeholder="new_feature_flag"
+                    class="w-56 rounded-lg border border-slate-200 px-2 py-1.5 font-mono text-xs text-slate-900 outline-none focus:border-primary"
+                  />
+                  <button
+                    type="button"
+                    [disabled]="!newFlagKey.trim()"
+                    (click)="addFlag()"
+                    class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-40"
+                  >
+                    Add flag
+                  </button>
+                </div>
+                @if (suggestedFlags.length) {
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-semibold text-slate-500">Suggestions:</span>
+                    @for (flag of suggestedFlags; track flag) {
+                      <button
+                        type="button"
+                        (click)="addSuggestedFlag(flag)"
+                        class="rounded-full border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-50"
+                      >
+                        + {{ flag }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Landing routes -->
+            @if (editorSection === 'landing') {
+              <div class="space-y-4">
+                <p class="text-xs text-slate-500">
+                  Default post-login landing route per surface. Routes must be absolute paths served by this profile's surfaces.
+                </p>
+                @for (surface of landingSurfaces; track surface.key) {
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    {{ surface.label }}
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="text"
+                        [value]="editLandingRoutes[surface.key] || ''"
+                        (input)="setLanding(surface.key, $any($event.target).value)"
+                        placeholder="/dashboard"
+                        class="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
+                      />
+                      @if (surfaceEnabled(surface.key)) {
+                        <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">enabled</span>
+                      } @else {
+                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">not in profile</span>
+                      }
+                    </div>
+                  </label>
+                }
+              </div>
+            }
+
+            <div class="flex items-center justify-between border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                (click)="closeEditor()"
+                class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                {{ mod }}
-              </span>
+                Cancel
+              </button>
+              <div class="flex items-center gap-3">
+                <span class="font-mono text-[11px] text-slate-400">hash {{ shortHash(editingDetail.content_hash) }}</span>
+                <button
+                  type="submit"
+                  data-testid="catalog-profile-save"
+                  [disabled]="savingProfile || !editLabel.trim()"
+                  class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                >
+                  {{ savingProfile ? 'Saving...' : 'Save profile' }}
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="flex items-center justify-between border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              (click)="closeEditor()"
-              class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              data-testid="catalog-profile-save"
-              [disabled]="savingProfile || !editLabel.trim()"
-              class="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
-            >
-              {{ savingProfile ? 'Saving...' : 'Save profile' }}
-            </button>
-          </div>
-        </form>
+          </form>
+        }
       </app-erp-drawer>
     </app-erp-page-shell>
   `,
@@ -425,9 +894,44 @@ export class CatalogControlPanelComponent implements OnInit {
   private readonly toasty = inject(ToastrService);
 
   readonly tabs: { id: CatalogTab; label: string }[] = [
-    { id: 'releases', label: 'Releases' },
-    { id: 'profiles', label: 'Profiles (8)' },
+    { id: 'releases', label: 'Releases & Publish' },
+    { id: 'profiles', label: 'Profile Studio (8)' },
     { id: 'rollout', label: 'Tenant Rollout' },
+  ];
+
+  readonly editorSections: { id: EditorSection; label: string }[] = [
+    { id: 'identity', label: 'Identity' },
+    { id: 'theme', label: 'Theme' },
+    { id: 'navigation', label: 'Modules & Menus' },
+    { id: 'rbac', label: 'Roles & Permissions' },
+    { id: 'labels', label: 'Label Overrides' },
+    { id: 'flags', label: 'Feature Flags' },
+    { id: 'landing', label: 'Landing Routes' },
+  ];
+
+  readonly brandTokens: BrandToken[] = [
+    { key: '--brand-primary', label: 'Brand primary', fallback: '#2563eb' },
+    { key: '--brand-accent', label: 'Brand accent', fallback: '#0ea5e9' },
+    { key: '--sidebar-bg', label: 'Sidebar background', fallback: '#0f172a' },
+  ];
+
+  readonly densities = ['compact', 'comfortable', 'spacious'];
+
+  readonly landingSurfaces = [
+    { key: 'back_office', label: 'Cloud Backoffice' },
+    { key: 'pos', label: 'POS' },
+    { key: 'mobile', label: 'Mobile' },
+  ];
+
+  private readonly suggestedFlagPool = [
+    'mobile_kds',
+    'table_service',
+    'pos_offline',
+    'advanced_reports',
+    'loyalty',
+    'wholesale_pricing',
+    'zatca_phase2',
+    'multi_store',
   ];
 
   activeTab: CatalogTab = 'releases';
@@ -441,17 +945,37 @@ export class CatalogControlPanelComponent implements OnInit {
   profilesLoading = false;
   profilesError = '';
 
+  // Studio editor state
   drawerOpen = false;
   editorLoading = false;
   editorError = '';
+  editingCode = '';
   editingDetail: CatalogProfileDetail | null = null;
+  editorSection: EditorSection = 'identity';
+
   editLabel = '';
   editDescription = '';
   editStoreTypes = '';
   editSap = false;
   editZatca = false;
+
+  editThemePreset = '';
+  editSidebarDensity = 'comfortable';
+  editThemeTokens: Record<string, string> = {};
+  editLabelOverrides: Record<string, string> = {};
+  editFeatureFlags: Record<string, boolean> = {};
+  editLandingRoutes: Record<string, string> = {};
+  editRolePermissions: Record<string, string[]> = {};
+  selectedRole = '';
+
+  permissionGroups: PermissionGroup[] = [];
+  overrideRows: OverrideRow[] = [];
+
+  newTokenKey = '';
+  newFlagKey = '';
   savingProfile = false;
 
+  // Rollout state
   rolloutSlug = 'demo-retail';
   rolloutBusy: 'dry-run' | 'apply' | null = null;
   dryRunReport: UpgradeDryRunReport | null = null;
@@ -468,6 +992,10 @@ export class CatalogControlPanelComponent implements OnInit {
     return this.releases.length > 0 ? this.releases[0] : undefined;
   }
 
+  get previousRelease(): CatalogReleaseInfo | undefined {
+    return this.releases.length > 1 ? this.releases[1] : undefined;
+  }
+
   get isReservedSlug(): boolean {
     const slug = this.rolloutSlug.trim().toLowerCase();
     return slug === 'nastecsol' || slug === 'master';
@@ -482,6 +1010,46 @@ export class CatalogControlPanelComponent implements OnInit {
       this.dryRunSlug === slug &&
       this.rolloutBusy !== 'dry-run'
     );
+  }
+
+  get previewPrimary(): string {
+    return this.editThemeTokens['--brand-primary'] || '#2563eb';
+  }
+
+  get previewAccent(): string {
+    return this.editThemeTokens['--brand-accent'] || '#0ea5e9';
+  }
+
+  get previewSidebar(): string {
+    return this.editThemeTokens['--sidebar-bg'] || '#0f172a';
+  }
+
+  get enabledSurfacesLabel(): string {
+    const surfaces = this.editingDetail?.ui_config?.enabled_surfaces ?? [];
+    return surfaces.length ? surfaces.map((s) => this.surfaceLabel(s)).join(', ') : 'all';
+  }
+
+  get customTokenEntries(): { key: string; value: string }[] {
+    const brand = new Set(this.brandTokens.map((t) => t.key));
+    return Object.entries(this.editThemeTokens)
+      .filter(([key]) => !brand.has(key))
+      .map(([key, value]) => ({ key, value }));
+  }
+
+  get flagEntries(): { key: string; value: boolean }[] {
+    return Object.entries(this.editFeatureFlags).map(([key, value]) => ({ key, value }));
+  }
+
+  get suggestedFlags(): string[] {
+    return this.suggestedFlagPool.filter((flag) => !(flag in this.editFeatureFlags));
+  }
+
+  get overrideCount(): number {
+    return Object.values(this.editLabelOverrides).filter((v) => v.trim().length > 0).length;
+  }
+
+  get selectedRoleDetail() {
+    return this.editingDetail?.roles.find((role) => role.code === this.selectedRole);
   }
 
   selectTab(tab: CatalogTab): void {
@@ -506,6 +1074,48 @@ export class CatalogControlPanelComponent implements OnInit {
   shortHash(hash?: string): string {
     if (!hash) return '—';
     return hash.length > 12 ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : hash;
+  }
+
+  hashDelta(index: number): 'baseline' | 'same' | 'changed' {
+    const current = this.releases[index];
+    const older = this.releases[index + 1];
+    if (!current || !older) return 'baseline';
+    return current.content_hash === older.content_hash ? 'same' : 'changed';
+  }
+
+  surfaceLabel(surface: string): string {
+    switch (surface) {
+      case 'back_office':
+        return 'Cloud';
+      case 'pos':
+        return 'POS';
+      case 'mobile':
+        return 'Mobile';
+      case 'both':
+        return 'Cloud + POS';
+      default:
+        return surface || 'Cloud';
+    }
+  }
+
+  surfaceBadges(surface: string): string[] {
+    switch (surface) {
+      case 'back_office':
+        return ['Cloud'];
+      case 'pos':
+        return ['POS'];
+      case 'mobile':
+        return ['Mobile'];
+      case 'both':
+        return ['Cloud', 'POS'];
+      default:
+        return [this.surfaceLabel(surface)];
+    }
+  }
+
+  surfaceEnabled(surface: string): boolean {
+    const surfaces = this.editingDetail?.ui_config?.enabled_surfaces ?? [];
+    return surfaces.length === 0 || surfaces.includes(surface) || surfaces.includes('both');
   }
 
   async loadReleases(): Promise<void> {
@@ -557,14 +1167,12 @@ export class CatalogControlPanelComponent implements OnInit {
     this.editorLoading = true;
     this.editorError = '';
     this.editingDetail = null;
+    this.editingCode = code;
+    this.editorSection = 'identity';
     try {
       const detail = await this.onboarding.getCatalogProfile(code);
       this.editingDetail = detail;
-      this.editLabel = detail.label;
-      this.editDescription = detail.description;
-      this.editStoreTypes = (detail.store_types ?? []).join(', ');
-      this.editSap = Boolean(detail.default_integrations?.['sap']);
-      this.editZatca = Boolean(detail.default_integrations?.['zatca']);
+      this.initEditorState(detail);
     } catch (err) {
       this.editorError = this.errorMessage(err, 'Failed to load profile template');
     } finally {
@@ -578,25 +1186,184 @@ export class CatalogControlPanelComponent implements OnInit {
     this.editorError = '';
   }
 
+  private initEditorState(detail: CatalogProfileDetail): void {
+    this.editLabel = detail.label;
+    this.editDescription = detail.description;
+    this.editStoreTypes = (detail.store_types ?? []).join(', ');
+    this.editSap = Boolean(detail.default_integrations?.['sap']);
+    this.editZatca = Boolean(detail.default_integrations?.['zatca']);
+
+    const ui = detail.ui_config;
+    this.editThemePreset = ui?.theme_preset ?? '';
+    this.editThemeTokens = { ...(ui?.theme_tokens ?? {}) };
+    this.editSidebarDensity = ui?.sidebar_density || 'comfortable';
+    this.editLandingRoutes = { back_office: '', pos: '', mobile: '', ...(ui?.default_landing_route ?? {}) };
+    this.editLabelOverrides = { ...(ui?.label_overrides ?? {}) };
+    this.editFeatureFlags = { ...(ui?.feature_flags ?? {}) };
+    this.editRolePermissions = {};
+    for (const role of detail.roles ?? []) {
+      const fromUI = ui?.role_permissions?.[role.code];
+      this.editRolePermissions[role.code] = [...(fromUI ?? role.permissions ?? [])].sort();
+    }
+    this.selectedRole = detail.roles?.[0]?.code ?? '';
+
+    const groups = new Map<string, string[]>();
+    for (const perm of detail.permissions ?? []) {
+      const group = perm.includes(':') ? perm.split(':')[0] : 'general';
+      groups.set(group, [...(groups.get(group) ?? []), perm]);
+    }
+    this.permissionGroups = [...groups.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([group, permissions]) => ({ group, permissions: permissions.sort() }));
+
+    const rows: OverrideRow[] = [];
+    for (const mod of detail.tree ?? []) {
+      rows.push({ code: mod.code, name: mod.name, kind: 'module', depth: 0 });
+      for (const menu of mod.menus ?? []) {
+        rows.push({ code: menu.code, name: menu.name, kind: 'menu', depth: 1 });
+        for (const sub of menu.submenus ?? []) {
+          rows.push({ code: sub.code, name: sub.name, kind: 'submenu', depth: 2 });
+        }
+      }
+    }
+    this.overrideRows = rows;
+    this.newTokenKey = '';
+    this.newFlagKey = '';
+  }
+
+  tokenValue(key: string): string {
+    return this.editThemeTokens[key] ?? '';
+  }
+
+  setToken(key: string, value: string): void {
+    this.editThemeTokens = { ...this.editThemeTokens, [key]: value };
+  }
+
+  removeToken(key: string): void {
+    const { [key]: _removed, ...rest } = this.editThemeTokens;
+    this.editThemeTokens = rest;
+  }
+
+  addToken(): void {
+    const key = this.newTokenKey.trim();
+    if (!key.startsWith('--') || key in this.editThemeTokens) return;
+    this.editThemeTokens = { ...this.editThemeTokens, [key]: '#000000' };
+    this.newTokenKey = '';
+  }
+
+  toggleFlag(key: string, checked: boolean): void {
+    this.editFeatureFlags = { ...this.editFeatureFlags, [key]: checked };
+  }
+
+  removeFlag(key: string): void {
+    const { [key]: _removed, ...rest } = this.editFeatureFlags;
+    this.editFeatureFlags = rest;
+  }
+
+  addFlag(): void {
+    const key = this.newFlagKey.trim();
+    if (!key || key in this.editFeatureFlags) return;
+    this.editFeatureFlags = { ...this.editFeatureFlags, [key]: true };
+    this.newFlagKey = '';
+  }
+
+  addSuggestedFlag(flag: string): void {
+    this.editFeatureFlags = { ...this.editFeatureFlags, [flag]: true };
+  }
+
+  setOverride(code: string, value: string): void {
+    const trimmed = value.trim();
+    if (trimmed) {
+      this.editLabelOverrides = { ...this.editLabelOverrides, [code]: value };
+      return;
+    }
+    const { [code]: _removed, ...rest } = this.editLabelOverrides;
+    this.editLabelOverrides = rest;
+  }
+
+  setLanding(surface: string, route: string): void {
+    this.editLandingRoutes = { ...this.editLandingRoutes, [surface]: route };
+  }
+
+  isPermGranted(roleCode: string, perm: string): boolean {
+    return (this.editRolePermissions[roleCode] ?? []).includes(perm);
+  }
+
+  grantedCount(roleCode: string): number {
+    return this.editRolePermissions[roleCode]?.length ?? 0;
+  }
+
+  grantedInGroup(roleCode: string, group: PermissionGroup): number {
+    return group.permissions.filter((perm) => this.isPermGranted(roleCode, perm)).length;
+  }
+
+  isGroupFullyGranted(roleCode: string, group: PermissionGroup): boolean {
+    return group.permissions.length > 0 && group.permissions.every((perm) => this.isPermGranted(roleCode, perm));
+  }
+
+  togglePerm(roleCode: string, perm: string, checked: boolean): void {
+    const current = new Set(this.editRolePermissions[roleCode] ?? []);
+    if (checked) {
+      current.add(perm);
+    } else {
+      current.delete(perm);
+    }
+    this.editRolePermissions = { ...this.editRolePermissions, [roleCode]: [...current].sort() };
+  }
+
+  toggleGroup(roleCode: string, group: PermissionGroup, checked: boolean): void {
+    const current = new Set(this.editRolePermissions[roleCode] ?? []);
+    for (const perm of group.permissions) {
+      if (checked) {
+        current.add(perm);
+      } else {
+        current.delete(perm);
+      }
+    }
+    this.editRolePermissions = { ...this.editRolePermissions, [roleCode]: [...current].sort() };
+  }
+
   async saveProfile(): Promise<void> {
     if (!this.editingDetail) return;
     const code = this.editingDetail.code;
-    const patch: CatalogProfilePatch = {
-      label: this.editLabel.trim(),
-      description: this.editDescription.trim(),
-      store_types: this.editStoreTypes
-        .split(',')
-        .map((v) => v.trim().toLowerCase())
-        .filter((v) => v.length > 0),
-      default_integrations: { sap: this.editSap, zatca: this.editZatca },
-    };
-    if (patch.store_types && patch.store_types.length === 0) {
+    const storeTypes = this.editStoreTypes
+      .split(',')
+      .map((v) => v.trim().toLowerCase())
+      .filter((v) => v.length > 0);
+    if (storeTypes.length === 0) {
       this.toasty.error('At least one store type is required');
       return;
     }
+    const cleanTokens = Object.fromEntries(
+      Object.entries(this.editThemeTokens).filter(([key, value]) => key.trim() && value.trim())
+    );
+    const cleanLabels = Object.fromEntries(
+      Object.entries(this.editLabelOverrides).filter(([, value]) => value.trim())
+    );
+    const patch: CatalogProfilePatch = {
+      label: this.editLabel.trim(),
+      description: this.editDescription.trim(),
+      store_types: storeTypes,
+      default_integrations: { sap: this.editSap, zatca: this.editZatca },
+      theme_preset: this.editThemePreset.trim(),
+      theme_tokens: cleanTokens,
+      sidebar_density: this.editSidebarDensity,
+      default_landing_route: this.editLandingRoutes,
+      label_overrides: cleanLabels,
+      feature_flags: this.editFeatureFlags,
+      role_permissions: this.editRolePermissions,
+    };
     this.savingProfile = true;
     try {
       const updated = await this.onboarding.updateCatalogProfile(code, patch);
+      const section = this.editorSection;
+      const role = this.selectedRole;
+      this.editingDetail = updated;
+      this.initEditorState(updated);
+      this.editorSection = section;
+      if (updated.roles.some((r) => r.code === role)) {
+        this.selectedRole = role;
+      }
       this.profiles = this.profiles.map((p) =>
         p.code === updated.code
           ? {
@@ -610,8 +1377,7 @@ export class CatalogControlPanelComponent implements OnInit {
             }
           : p
       );
-      this.toasty.success(`Profile ${updated.code} updated`);
-      this.closeEditor();
+      this.toasty.success(`Profile ${updated.code} studio saved`);
     } catch (err) {
       this.toasty.error(this.errorMessage(err, `Failed to update profile ${code}`));
     } finally {

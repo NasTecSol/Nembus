@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -62,7 +63,7 @@ func TestCatalogRoutePathsExistInLiveRouteTree(t *testing.T) {
 }
 
 func TestCatalogSurfaceTagsValidAndOrdered(t *testing.T) {
-	valid := map[Surface]bool{SurfaceBackOffice: true, SurfacePOS: true, SurfaceBoth: true}
+	valid := map[Surface]bool{SurfaceBackOffice: true, SurfacePOS: true, SurfaceMobile: true, SurfaceBoth: true}
 	check := func(kind, code string, s Surface) {
 		if !valid[s] {
 			t.Errorf("%s %s has invalid surface %q", kind, code, s)
@@ -75,6 +76,76 @@ func TestCatalogSurfaceTagsValidAndOrdered(t *testing.T) {
 			for _, sm := range mu.Submenus {
 				check("submenu", m.Code+"."+mu.Code+"."+sm.Code, sm.Surface)
 			}
+		}
+	}
+}
+
+// TestParameterizedRoutesHiddenInNav enforces that every catalog entry whose
+// RoutePath contains a path parameter (:id / :token) is flagged HiddenInNav so
+// sidebars and the navigation API never render literal parameterized links,
+// while route parity still validates them against the live route tree.
+func TestParameterizedRoutesHiddenInNav(t *testing.T) {
+	hidden := 0
+	for _, m := range GoldenCatalog() {
+		for _, mu := range m.Menus {
+			if strings.Contains(mu.RoutePath, ":") {
+				hidden++
+				if !mu.HiddenInNav {
+					t.Errorf("menu %s.%s has parameterized route %s without HiddenInNav", m.Code, mu.Code, mu.RoutePath)
+				}
+			} else if mu.HiddenInNav {
+				t.Errorf("menu %s.%s hides non-parameterized route %s", m.Code, mu.Code, mu.RoutePath)
+			}
+			for _, sm := range mu.Submenus {
+				if strings.Contains(sm.RoutePath, ":") {
+					hidden++
+					if !sm.HiddenInNav {
+						t.Errorf("submenu %s.%s.%s has parameterized route %s without HiddenInNav", m.Code, mu.Code, sm.Code, sm.RoutePath)
+					}
+				} else if sm.HiddenInNav {
+					t.Errorf("submenu %s.%s.%s hides non-parameterized route %s", m.Code, mu.Code, sm.Code, sm.RoutePath)
+				}
+			}
+		}
+	}
+	if hidden == 0 {
+		t.Fatal("expected at least one parameterized catalog route")
+	}
+}
+
+// TestMobileSurfaceWorkspacesRegistered locks the 4-surface model: canonical
+// mobile workspaces are tagged SurfaceMobile and exist in the live route tree.
+func TestMobileSurfaceWorkspacesRegistered(t *testing.T) {
+	required := map[string]bool{
+		"/mobile/retail":       false,
+		"/mobile/restaurant":   false,
+		"/mobile/kds":          false,
+		"/mobile/sessions":     false,
+		"/mobile/stock-counts": false,
+	}
+	live := liveRouteSet(t)
+	for _, m := range GoldenCatalog() {
+		for _, mu := range m.Menus {
+			if mu.Surface == SurfaceMobile {
+				if _, ok := required[mu.RoutePath]; ok {
+					required[mu.RoutePath] = true
+				}
+			}
+			for _, sm := range mu.Submenus {
+				if sm.Surface == SurfaceMobile {
+					if _, ok := required[sm.RoutePath]; ok {
+						required[sm.RoutePath] = true
+					}
+				}
+			}
+		}
+	}
+	for route, found := range required {
+		if !found {
+			t.Errorf("mobile workspace %s is not registered with SurfaceMobile", route)
+		}
+		if _, ok := live[route]; !ok {
+			t.Errorf("mobile workspace %s is not a live route", route)
 		}
 	}
 }

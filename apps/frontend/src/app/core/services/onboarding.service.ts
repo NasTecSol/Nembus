@@ -108,6 +108,50 @@ export interface CatalogReleaseInfo {
   templates_count: number;
 }
 
+export interface CatalogStudioUIConfig {
+  theme_preset: string;
+  theme_tokens: Record<string, string>;
+  sidebar_density: string;
+  default_landing_route: Record<string, string>;
+  pinned_shortcuts?: string[];
+  label_overrides?: Record<string, string>;
+  feature_flags?: Record<string, boolean>;
+  role_permissions?: Record<string, string[]>;
+  enabled_surfaces?: string[];
+}
+
+export interface CatalogStudioSubmenu {
+  code: string;
+  name: string;
+  route_path: string;
+  surface: string;
+  hidden_in_nav?: boolean;
+}
+
+export interface CatalogStudioMenu {
+  code: string;
+  name: string;
+  route_path: string;
+  surface: string;
+  hidden_in_nav?: boolean;
+  submenus?: CatalogStudioSubmenu[];
+}
+
+export interface CatalogStudioModule {
+  code: string;
+  name: string;
+  surface: string;
+  master_only?: boolean;
+  hidden_in_nav?: boolean;
+  menus: CatalogStudioMenu[];
+}
+
+export interface CatalogStudioRole {
+  code: string;
+  name: string;
+  permissions: string[];
+}
+
 export interface CatalogProfileDetail {
   code: string;
   label: string;
@@ -116,6 +160,10 @@ export interface CatalogProfileDetail {
   store_types: string[];
   default_integrations: Record<string, boolean>;
   domain_defaults: Record<string, unknown>;
+  ui_config: CatalogStudioUIConfig;
+  tree: CatalogStudioModule[];
+  roles: CatalogStudioRole[];
+  permissions: string[];
   release_version: number;
   content_hash: string;
 }
@@ -125,6 +173,13 @@ export interface CatalogProfilePatch {
   description?: string;
   store_types?: string[];
   default_integrations?: Record<string, boolean>;
+  theme_preset?: string;
+  theme_tokens?: Record<string, string>;
+  sidebar_density?: string;
+  default_landing_route?: Record<string, string>;
+  label_overrides?: Record<string, string>;
+  feature_flags?: Record<string, boolean>;
+  role_permissions?: Record<string, string[]>;
 }
 
 export interface UpgradeDryRunReport {

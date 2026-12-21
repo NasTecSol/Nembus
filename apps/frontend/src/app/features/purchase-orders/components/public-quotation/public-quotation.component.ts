@@ -72,7 +72,8 @@ export class PublicQuotationComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.rfqId = this.route.snapshot.paramMap.get('id');
+    const idParam = this.route.snapshot.paramMap.get('id');
+    this.rfqId = idParam && idParam !== ':id' && idParam !== ':token' ? idParam : null;
     this.tenantSlug =
       this.route.snapshot.queryParamMap.get('tenant') ||
       localStorage.getItem('tenantId') ||

@@ -3142,6 +3142,7 @@ type TenantTemplate struct {
 	StoreTypes          json.RawMessage `json:"store_types"`
 	DefaultIntegrations json.RawMessage `json:"default_integrations"`
 	DomainDefaults      json.RawMessage `json:"domain_defaults"`
+	UiCustomization     json.RawMessage `json:"ui_customization"`
 	ContentHash         string          `json:"content_hash"`
 	IsActive            bool            `json:"is_active"`
 	CreatedAt           time.Time       `json:"created_at"`

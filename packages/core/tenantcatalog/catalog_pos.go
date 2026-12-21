@@ -46,11 +46,20 @@ func modPos() GoldenModule {
 			},
 			{Code: "cash_collection", Name: "Cash collection", RoutePath: "/cash-collection", Icon: "banknote", Order: 7, Surface: "both",
 				Submenus: []GoldenSubmenu{
-					{Code: "cash_detail", Name: "Cash detail", RoutePath: "/cash-collection/cash-detail/:id", Icon: "file-text", Order: 1, Surface: "both"},
+					{Code: "cash_detail", Name: "Cash detail", RoutePath: "/cash-collection/cash-detail/:id", Icon: "file-text", Order: 1, Surface: "both", HiddenInNav: true},
 				},
 			},
 			{Code: "order_receipt", Name: "Order receipt", RoutePath: "/order-receipt", Icon: "receipt", Order: 8, Surface: "pos"},
 			{Code: "customer_display", Name: "Customer display", RoutePath: "/customer-display", Icon: "monitor", Order: 9, Surface: "pos"},
+			{Code: "mobile_workspaces", Name: "Mobile workspaces", RoutePath: "/mobile", Icon: "smartphone", Order: 10, Surface: "mobile",
+				Submenus: []GoldenSubmenu{
+					{Code: "mobile_retail", Name: "Mobile retail", RoutePath: "/mobile/retail", Icon: "shopping-bag", Order: 1, Surface: "mobile"},
+					{Code: "mobile_restaurant", Name: "Mobile restaurant", RoutePath: "/mobile/restaurant", Icon: "utensils", Order: 2, Surface: "mobile"},
+					{Code: "mobile_kds", Name: "Mobile KDS", RoutePath: "/mobile/kds", Icon: "chef-hat", Order: 3, Surface: "mobile"},
+					{Code: "mobile_sessions", Name: "Mobile sessions", RoutePath: "/mobile/sessions", Icon: "clock", Order: 4, Surface: "mobile"},
+					{Code: "mobile_stock_counts", Name: "Mobile stock counts", RoutePath: "/mobile/stock-counts", Icon: "clipboard-list", Order: 5, Surface: "mobile"},
+				},
+			},
 		},
 	}
 }

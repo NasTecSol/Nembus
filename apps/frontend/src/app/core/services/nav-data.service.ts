@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppCapabilitiesService } from '../config/app-capabilities';
+import { isMasterOnlyRoute, isMasterTenant } from '../utils/tenant-context';
+import { UiProfileService } from './ui-profile.service';
 
 export interface NavSubmenuItem {
   id: string;
@@ -62,6 +64,7 @@ interface NavigationModule {
 @Injectable({ providedIn: 'root' })
 export class NavDataService {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly uiProfile = inject(UiProfileService);
   private modulesCache: NavModuleItem[] | null = null;
   private readonly iconMap: Record<string, string> = {
     dashboard: 'fas fa-tachometer-alt',
@@ -289,8 +292,13 @@ export class NavDataService {
   }
 
   private transformModules(modules: NavigationModule[]): NavModuleItem[] {
+    // Strict master-only isolation: never render tenant-management entries in
+    // a non-master tenant, even if the server payload drifted.
+    const master = isMasterTenant();
     return modules
       .filter(m => m.module_is_active)
+      .filter(m => master || m.module_code !== 'tenants')
+      .filter(m => this.uiProfile.isModuleEnabled(m.module_code))
       .sort((a, b) => a.module_order - b.module_order)
       .map(module => {
         const menus: NavMenuItem[] = [];
@@ -301,37 +309,47 @@ export class NavDataService {
           .sort((a, b) => a.menu_order - b.menu_order);
 
         for (const menu of activeMenus) {
+          const menuName = this.uiProfile.labelFor(menu.menu_code, menu.menu_name);
           const accessibleSubmenus = menu.submenus
             .filter(s => s.submenu_is_active && s.has_access)
+            .filter(s => master || !isMasterOnlyRoute(s.submenu_route))
+            // HiddenInNav defense: parameterized routes must never render in a sidebar.
+            .filter(s => !this.isHiddenInNavRoute(s.submenu_route))
             .sort((a, b) => a.submenu_order - b.submenu_order);
 
           const children: NavSubmenuItem[] = accessibleSubmenus.map(sub => ({
             id: sub.submenu_code,
-            name: sub.submenu_name,
+            name: this.uiProfile.labelFor(sub.submenu_code, sub.submenu_name),
             path: this.normalizePath(sub.submenu_route),
             icon: this.mapIcon(sub.submenu_icon),
-            parentMenu: menu.menu_name,
+            parentMenu: menuName,
           }));
 
           if (children.length > 0) {
             routes.push(...children);
             menus.push({
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               icon: this.mapIcon(menu.menu_icon),
               children,
             });
           } else if (menu.menu_route) {
+            if (!master && isMasterOnlyRoute(menu.menu_route)) {
+              continue;
+            }
+            if (this.isHiddenInNavRoute(menu.menu_route)) {
+              continue;
+            }
             const direct: NavSubmenuItem = {
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               path: this.normalizePath(menu.menu_route),
               icon: this.mapIcon(menu.menu_icon),
             };
             routes.push(direct);
             menus.push({
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               icon: this.mapIcon(menu.menu_icon),
               path: direct.path,
               children: [],
@@ -341,7 +359,7 @@ export class NavDataService {
 
         return {
           id: module.module_code,
-          name: module.module_name,
+          name: this.uiProfile.labelFor(module.module_code, module.module_name),
           description: module.module_description,
           icon: this.mapIcon(module.module_icon),
           menus,
@@ -349,6 +367,11 @@ export class NavDataService {
         };
       })
       .filter(m => m.routes.length > 0);
+  }
+
+  /** True for parameterized routes (`:id`, `:token`, ...) that must stay out of navigation. */
+  private isHiddenInNavRoute(path: string): boolean {
+    return /(^|\/):[A-Za-z_][A-Za-z0-9_]*/.test(path ?? '');
   }
 
   private normalizePath(path: string): string {

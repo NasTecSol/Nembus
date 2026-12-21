@@ -37,16 +37,17 @@ type TemplateSummary struct {
 
 // LoadedTemplate holds the published release snapshot and template row read from master DB.
 type LoadedTemplate struct {
-	ReleaseID      int32
-	ReleaseVersion int32
-	ReleaseHash    string
-	Snapshot       tenantcatalog.ReleaseSnapshot
-	TemplateCode   tenantcatalog.ProfileCode
-	ModuleCodes    []string
-	StoreTypes     []string
-	Integrations   map[string]bool
-	DomainDefaults tenantcatalog.DomainBundle
-	TemplateHash   string
+	ReleaseID       int32
+	ReleaseVersion  int32
+	ReleaseHash     string
+	Snapshot        tenantcatalog.ReleaseSnapshot
+	TemplateCode    tenantcatalog.ProfileCode
+	ModuleCodes     []string
+	StoreTypes      []string
+	Integrations    map[string]bool
+	DomainDefaults  tenantcatalog.DomainBundle
+	UICustomization tenantcatalog.ProfileUICustomization
+	TemplateHash    string
 }
 
 // PublishRelease publishes the Go tenantcatalog snapshot into master DB tables
@@ -138,6 +139,7 @@ func (s *Service) PublishRelease(ctx context.Context, publishedBy string) (*Rele
 		stJSON, _ := json.Marshal(prof.StoreTypes)
 		intJSON, _ := json.Marshal(prof.Metadata["integrations"])
 		domJSON, _ := json.Marshal(dom)
+		uiJSON, _ := json.Marshal(prof.Metadata["ui_customization"])
 		tplHash := tenantcatalog.ContentHash(struct {
 			P tenantcatalog.Profile      `json:"profile"`
 			D tenantcatalog.DomainBundle `json:"domains"`
@@ -146,9 +148,9 @@ func (s *Service) PublishRelease(ctx context.Context, publishedBy string) (*Rele
 		_, err = tx.Exec(ctx, `
 			INSERT INTO tenant_templates (
 				release_id, code, label, description, module_codes, store_types,
-				default_integrations, domain_defaults, content_hash, is_active
+				default_integrations, domain_defaults, ui_customization, content_hash, is_active
 			)
-			VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,true)
+			VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,true)
 			ON CONFLICT (release_id, code) DO UPDATE SET
 				label = EXCLUDED.label,
 				description = EXCLUDED.description,
@@ -156,10 +158,11 @@ func (s *Service) PublishRelease(ctx context.Context, publishedBy string) (*Rele
 				store_types = EXCLUDED.store_types,
 				default_integrations = EXCLUDED.default_integrations,
 				domain_defaults = EXCLUDED.domain_defaults,
+				ui_customization = EXCLUDED.ui_customization,
 				content_hash = EXCLUDED.content_hash,
 				is_active = true`,
 			relID, string(code), prof.Label, prof.Description,
-			modJSON, stJSON, intJSON, domJSON, tplHash,
+			modJSON, stJSON, intJSON, domJSON, uiJSON, tplHash,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("upsert tenant_template %s: %w", code, err)
@@ -284,10 +287,10 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 		return nil, fmt.Errorf("%w: master pool is required", ErrValidation)
 	}
 	var lt LoadedTemplate
-	var snapRaw, modRaw, stRaw, intRaw, domRaw []byte
+	var snapRaw, modRaw, stRaw, intRaw, domRaw, uiRaw []byte
 	err := s.MasterPool.QueryRow(ctx, `
 		SELECT r.id, r.version, r.content_hash, r.payload,
-		       t.code, t.module_codes, t.store_types, t.default_integrations, t.domain_defaults, t.content_hash
+		       t.code, t.module_codes, t.store_types, t.default_integrations, t.domain_defaults, t.ui_customization, t.content_hash
 		FROM catalog_releases r
 		JOIN tenant_templates t ON t.release_id = r.id
 		WHERE r.status = 'published' AND t.code = $1 AND t.is_active = true
@@ -295,7 +298,7 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 		LIMIT 1`, string(code),
 	).Scan(
 		&lt.ReleaseID, &lt.ReleaseVersion, &lt.ReleaseHash, &snapRaw,
-		&lt.TemplateCode, &modRaw, &stRaw, &intRaw, &domRaw, &lt.TemplateHash,
+		&lt.TemplateCode, &modRaw, &stRaw, &intRaw, &domRaw, &uiRaw, &lt.TemplateHash,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -311,6 +314,9 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 	_ = json.Unmarshal(intRaw, &lt.Integrations)
 	if err := json.Unmarshal(domRaw, &lt.DomainDefaults); err != nil {
 		return nil, fmt.Errorf("unmarshal template domain_defaults: %w", err)
+	}
+	if len(uiRaw) > 0 {
+		_ = json.Unmarshal(uiRaw, &lt.UICustomization)
 	}
 	return &lt, nil
 }

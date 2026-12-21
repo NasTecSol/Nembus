@@ -50,6 +50,15 @@ func RequirePermission(permissionCodes ...string) gin.HandlerFunc {
 				return
 			}
 		}
+		// Super admins (master control-plane operators) bypass granular permission checks.
+		if roles, err := repo.GetUserRoles(c.Request.Context(), uid); err == nil {
+			for _, role := range roles {
+				if role.Code == "super_admin" || role.Code == "master_admin" {
+					c.Next()
+					return
+				}
+			}
+		}
 		c.JSON(http.StatusForbidden, utils.NewResponse(utils.CodeForbidden, "insufficient permissions", gin.H{
 			"required_any": permissionCodes,
 		}))

@@ -23,7 +23,7 @@ func modInventory() GoldenModule {
 			{Code: "inventory_products", Name: "Items", RoutePath: "/products/list", Icon: "box", Order: 4, Surface: "both",
 				Submenus: []GoldenSubmenu{
 					{Code: "add_product", Name: "Add product", RoutePath: "/inventory/add-product", Icon: "plus", Order: 1, Surface: "both"},
-					{Code: "product_detail", Name: "Product detail", RoutePath: "/inventory/product-detail/:id", Icon: "file-text", Order: 2, Surface: "both"},
+					{Code: "product_detail", Name: "Product detail", RoutePath: "/inventory/product-detail/:id", Icon: "file-text", Order: 2, Surface: "both", HiddenInNav: true},
 				},
 			},
 		},

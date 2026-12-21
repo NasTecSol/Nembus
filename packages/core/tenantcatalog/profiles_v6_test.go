@@ -90,6 +90,52 @@ func TestProfilesV6VerticalCompleteness(t *testing.T) {
 		if ui.DefaultLandingRoute[SurfaceBackOffice] == "" || ui.DefaultLandingRoute[SurfacePOS] == "" {
 			t.Errorf("profile %q missing per-surface landing routes", code)
 		}
+		if ui.DefaultLandingRoute[SurfaceMobile] == "" {
+			t.Errorf("profile %q missing mobile landing route", code)
+		}
+	}
+}
+
+// TestProfileUIThemeFlagsAndRolePermissions verifies the v7 ui_customization
+// extensions: every profile has distinct theme colour tokens, feature flags,
+// and role permission overlays that reference real catalog permissions.
+func TestProfileUIThemeFlagsAndRolePermissions(t *testing.T) {
+	permUniverse := map[string]bool{}
+	for _, m := range GoldenCatalog() {
+		permUniverse[m.Code+":access"] = true
+	}
+	for _, p := range DomainPermissions() {
+		permUniverse[p.Code] = true
+	}
+	seenPrimary := map[string]ProfileCode{}
+	for _, code := range OrderedProfileCodes() {
+		ui, ok := UICustomization(code)
+		if !ok {
+			t.Fatalf("profile %q missing ui_customization", code)
+		}
+		if len(ui.ThemeTokens) == 0 {
+			t.Errorf("profile %q has no theme tokens", code)
+		}
+		primary := ui.ThemeTokens["--brand-primary"]
+		if primary == "" {
+			t.Errorf("profile %q missing --brand-primary", code)
+		} else if other, dup := seenPrimary[primary]; dup {
+			t.Errorf("profiles %q and %q share --brand-primary %s", other, code, primary)
+		}
+		seenPrimary[primary] = code
+		if len(ui.FeatureFlags) == 0 {
+			t.Errorf("profile %q has no feature flags", code)
+		}
+		for role, perms := range ui.RolePermissions {
+			if _, ok := goldenRoleCodes()[role]; !ok {
+				t.Errorf("profile %q role permission overlay references unknown role %q", code, role)
+			}
+			for _, perm := range perms {
+				if !permUniverse[perm] {
+					t.Errorf("profile %q role %q references unknown permission %q", code, role, perm)
+				}
+			}
+		}
 	}
 }
 

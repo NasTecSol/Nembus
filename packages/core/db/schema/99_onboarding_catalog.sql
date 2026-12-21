@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS tenant_templates (
     store_types JSONB NOT NULL DEFAULT '[]'::jsonb,
     default_integrations JSONB NOT NULL DEFAULT '{}'::jsonb,
     domain_defaults JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ui_customization JSONB NOT NULL DEFAULT '{}'::jsonb,
     content_hash VARCHAR(64) NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

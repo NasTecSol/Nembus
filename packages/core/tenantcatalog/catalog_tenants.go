@@ -24,7 +24,7 @@ func modOrganizations() GoldenModule {
 			{Code: "org_list", Name: "Organizations", RoutePath: "/admin/organizations/list", Icon: "briefcase", Order: 1, Surface: "both",
 				Submenus: []GoldenSubmenu{
 					{Code: "add_org", Name: "New organization", RoutePath: "/admin/organizations/new", Icon: "plus", Order: 1, Surface: "both"},
-					{Code: "org_detail", Name: "Organization detail", RoutePath: "/admin/organizations/:id", Icon: "file-text", Order: 2, Surface: "both"},
+					{Code: "org_detail", Name: "Organization detail", RoutePath: "/admin/organizations/:id", Icon: "file-text", Order: 2, Surface: "both", HiddenInNav: true},
 				},
 			},
 			{Code: "org_approvals", Name: "Approvals", RoutePath: "/admin/organizations/approvals", Icon: "check-circle", Order: 2, Surface: "both",
@@ -37,7 +37,7 @@ func modOrganizations() GoldenModule {
 			},
 			{Code: "org_templates", Name: "Org templates", RoutePath: "/admin/organizations/template-settings", Icon: "layout", Order: 3, Surface: "both",
 				Submenus: []GoldenSubmenu{
-					{Code: "template_settings", Name: "Template settings", RoutePath: "/admin/organizations/templates/settings/:id", Icon: "sliders", Order: 1, Surface: "both"},
+					{Code: "template_settings", Name: "Template settings", RoutePath: "/admin/organizations/templates/settings/:id", Icon: "sliders", Order: 1, Surface: "both", HiddenInNav: true},
 				},
 			},
 		},

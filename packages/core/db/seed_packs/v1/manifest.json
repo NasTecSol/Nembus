@@ -1,5 +1,5 @@
 {
-  "content_hash": "144f3ae7fe96116075fa4252f83c58c41fb2007d527a4383a602e07dc21290df",
+  "content_hash": "fba0dead92aa5fc026695cbea6554321d878eb92f671496f8648b4d986ff6c68",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "retail",

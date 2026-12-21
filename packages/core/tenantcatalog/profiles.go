@@ -15,7 +15,7 @@ var Profiles = map[ProfileCode]Profile{
 		StoreTypes:          []string{"retail"},
 		ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
 		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 		PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "customers"},
 		LabelOverrides:      map[string]string{"inventory_products": "Items"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -26,10 +26,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "emerald-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#16a34a", "--brand-accent": "#f59e0b", "--sidebar-bg": "#0f172a"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": false, "variant_matrix": true, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"inventory:update", "reports:view"}, "cashier": {"pos:create", "customers:view"}},
 				PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "customers"},
 				LabelOverrides:      map[string]string{"inventory_products": "Items"},
 				ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
@@ -50,7 +53,7 @@ var Profiles = map[ProfileCode]Profile{
 		},
 		StoreTypes:          []string{"restaurant", "coffee_shop"},
 		ExcludeMenus:        []string{"report_suppliers"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
 		PinnedShortcuts:     []string{"pos_dashboard", "restaurant_catalog", "restaurant_dining"},
 		LabelOverrides:      map[string]string{"restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -61,10 +64,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "amber-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#d97706", "--brand-accent": "#84cc16", "--sidebar-bg": "#1c1917"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": true, "table_service": true, "prescription_check": false, "variant_matrix": false, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"restaurant:update", "pos:update"}, "cashier": {"pos:create"}},
 				PinnedShortcuts:     []string{"pos_dashboard", "restaurant_catalog", "restaurant_dining"},
 				LabelOverrides:      map[string]string{"restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
 				ExcludeMenus:        []string{"report_suppliers"},
@@ -85,7 +91,7 @@ var Profiles = map[ProfileCode]Profile{
 		},
 		StoreTypes:          []string{"wholesale", "warehouse"},
 		ExcludeSubmenus:     []string{"pos_fingerprint"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/stock-counts"},
 		PinnedShortcuts:     []string{"purchase_orders", "customers", "inventory_overview"},
 		LabelOverrides:      map[string]string{"customers": "Trade customers"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -96,10 +102,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": true, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/stock-counts"},
 				SidebarDensity:      "compact",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "indigo-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#4f46e5", "--brand-accent": "#0ea5e9", "--sidebar-bg": "#111827"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": false, "variant_matrix": false, "wholesale_pricing": true},
+				RolePermissions:     map[string][]string{"manager": {"purchasing:update", "wholesale:view"}, "warehouse": {"inventory:update", "purchasing:view"}},
 				PinnedShortcuts:     []string{"purchase_orders", "customers", "inventory_overview"},
 				LabelOverrides:      map[string]string{"customers": "Trade customers"},
 				ExcludeSubmenus:     []string{"pos_fingerprint"},
@@ -120,7 +129,7 @@ var Profiles = map[ProfileCode]Profile{
 			"admin", "notifications", "settings",
 		},
 		StoreTypes:          []string{"retail", "restaurant", "coffee_shop", "wholesale", "warehouse"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/sessions"},
 		PinnedShortcuts:     []string{"admin_dashboard", "tenant_list", "zatca"},
 		LabelOverrides:      map[string]string{},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -131,10 +140,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": true, "zatca": true},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/sessions"},
 				SidebarDensity:      "compact",
 				ThemePreset:         "slate-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#2563eb", "--brand-accent": "#334155", "--sidebar-bg": "#020617"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": true, "table_service": true, "prescription_check": true, "variant_matrix": true, "wholesale_pricing": true},
+				RolePermissions:     map[string][]string{"manager": {"reports:view", "admin:view"}, "accountant": {"accounting:read"}},
 				PinnedShortcuts:     []string{"admin_dashboard", "tenant_list", "zatca"},
 				LabelOverrides:      map[string]string{},
 				AllowTenantToggle:   true,
@@ -155,7 +167,7 @@ var Profiles = map[ProfileCode]Profile{
 		StoreTypes:          []string{"retail", "wholesale", "warehouse"},
 		ExcludeMenus:        []string{"admin_dashboard"},
 		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 		PinnedShortcuts:     []string{"pos_dashboard", "purchase_orders", "inventory_overview", "customers"},
 		LabelOverrides:      map[string]string{"inventory_products": "Items", "customers": "Trade customers"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -166,10 +178,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": true, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "teal-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#0d9488", "--brand-accent": "#f97316", "--sidebar-bg": "#0f172a"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": false, "variant_matrix": true, "wholesale_pricing": true},
+				RolePermissions:     map[string][]string{"manager": {"purchasing:update"}, "cashier": {"pos:create"}},
 				PinnedShortcuts:     []string{"pos_dashboard", "purchase_orders", "inventory_overview", "customers"},
 				LabelOverrides:      map[string]string{"inventory_products": "Items", "customers": "Trade customers"},
 				ExcludeMenus:        []string{"admin_dashboard"},
@@ -192,7 +207,7 @@ var Profiles = map[ProfileCode]Profile{
 		StoreTypes:          []string{"restaurant"},
 		ExcludeMenus:        []string{"report_suppliers"},
 		ExcludeSubmenus:     []string{"pos_zatca_documents"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/kds"},
 		PinnedShortcuts:     []string{"restaurant_catalog", "restaurant_dining", "restaurant_pos", "pos_dashboard"},
 		LabelOverrides:      map[string]string{"restaurant": "Kitchen", "restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -203,10 +218,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/kds"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "rose-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#e11d48", "--brand-accent": "#f59e0b", "--sidebar-bg": "#1f2937"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": true, "table_service": true, "prescription_check": false, "variant_matrix": false, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"restaurant:update", "pos:update"}, "cashier": {"pos:create"}},
 				PinnedShortcuts:     []string{"restaurant_catalog", "restaurant_dining", "restaurant_pos", "pos_dashboard"},
 				LabelOverrides:      map[string]string{"restaurant": "Kitchen", "restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
 				ExcludeMenus:        []string{"report_suppliers"},
@@ -229,7 +247,7 @@ var Profiles = map[ProfileCode]Profile{
 		StoreTypes:          []string{"pharmacy", "retail"},
 		ExcludeMenus:        []string{"admin_dashboard"},
 		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/stock-counts"},
 		PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "inventory_overview", "customers"},
 		LabelOverrides:      map[string]string{"inventory_products": "Medicines", "products": "Drug catalog", "product_categories": "Drug classes", "suppliers": "Distributors"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -240,10 +258,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/stock-counts"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "cyan-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#0891b2", "--brand-accent": "#22c55e", "--sidebar-bg": "#0f172a"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": true, "variant_matrix": false, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"inventory:update"}, "accountant": {"reports:view"}},
 				PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "inventory_overview", "customers"},
 				LabelOverrides:      map[string]string{"inventory_products": "Medicines", "products": "Drug catalog", "product_categories": "Drug classes", "suppliers": "Distributors"},
 				ExcludeMenus:        []string{"admin_dashboard"},
@@ -266,7 +287,7 @@ var Profiles = map[ProfileCode]Profile{
 		StoreTypes:          []string{"clothing", "retail"},
 		ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
 		ExcludeSubmenus:     []string{"pos_zatca_documents"},
-		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 		PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "product_categories", "promotions_list"},
 		LabelOverrides:      map[string]string{"inventory_products": "Garments", "product_brands": "Labels", "product_categories": "Collections", "products_uom": "Size & fit"},
 		StorefrontCapabilities: StorefrontCapabilities{
@@ -277,10 +298,13 @@ var Profiles = map[ProfileCode]Profile{
 		Metadata: map[string]any{
 			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
-				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
-				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard"},
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
 				SidebarDensity:      "comfortable",
-				ThemePreset:         "slate-light",
+				ThemePreset:         "violet-light",
+				ThemeTokens:         map[string]string{"--brand-primary": "#7c3aed", "--brand-accent": "#ec4899", "--sidebar-bg": "#111827"},
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": false, "variant_matrix": true, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"products:update"}, "cashier": {"pos:create"}},
 				PinnedShortcuts:     []string{"pos_dashboard", "inventory_products", "product_categories", "promotions_list"},
 				LabelOverrides:      map[string]string{"inventory_products": "Garments", "product_brands": "Labels", "product_categories": "Collections", "products_uom": "Size & fit"},
 				ExcludeMenus:        []string{"admin_dashboard", "report_suppliers"},
@@ -348,7 +372,7 @@ func UICustomization(profile ProfileCode) (ProfileUICustomization, bool) {
 		}
 	}
 	return ProfileUICustomization{
-		EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS},
+		EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
 		DefaultLandingRoute: p.DefaultLandingRoute,
 		PinnedShortcuts:     p.PinnedShortcuts,
 		LabelOverrides:      p.LabelOverrides,
@@ -360,7 +384,9 @@ func UICustomization(profile ProfileCode) (ProfileUICustomization, bool) {
 	}, true
 }
 
-func surfaceMatches(node, want Surface) bool {
+// SurfaceMatches reports whether a catalog node tagged with node is visible on
+// the requested surface. Untagged nodes are shared by every surface.
+func SurfaceMatches(node, want Surface) bool {
 	if want == "" || want == SurfaceBoth {
 		return true
 	}
@@ -443,19 +469,19 @@ func FilterGoldenSurface(profile ProfileCode, want Surface) []GoldenModule {
 		if _, ok := allowed[m.Code]; !ok {
 			continue
 		}
-		if !surfaceMatches(m.Surface, want) {
+		if !SurfaceMatches(m.Surface, want) {
 			continue
 		}
 		fm := m
 		fm.Menus = nil
 		for _, mu := range m.Menus {
-			if !surfaceMatches(mu.Surface, want) || excluded(mu.Code, m.Code, exMenus) {
+			if !SurfaceMatches(mu.Surface, want) || excluded(mu.Code, m.Code, exMenus) {
 				continue
 			}
 			menuCopy := mu
 			menuCopy.Submenus = nil
 			for _, sm := range mu.Submenus {
-				if !surfaceMatches(sm.Surface, want) || excluded(sm.Code, m.Code, exSubs) {
+				if !SurfaceMatches(sm.Surface, want) || excluded(sm.Code, m.Code, exSubs) {
 					continue
 				}
 				menuCopy.Submenus = append(menuCopy.Submenus, sm)

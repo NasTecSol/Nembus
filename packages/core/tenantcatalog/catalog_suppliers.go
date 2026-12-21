@@ -8,7 +8,7 @@ func modSuppliers() GoldenModule {
 			{Code: "suppliers", Name: "Suppliers", RoutePath: "/suppliers/list", Icon: "truck", Order: 1, Surface: "both",
 				Submenus: []GoldenSubmenu{
 					{Code: "add_supplier", Name: "Add supplier", RoutePath: "/suppliers/new", Icon: "plus", Order: 1, Surface: "both"},
-					{Code: "update_supplier", Name: "Update supplier", RoutePath: "/suppliers/update-supplier/:id", Icon: "edit", Order: 2, Surface: "both"},
+					{Code: "update_supplier", Name: "Update supplier", RoutePath: "/suppliers/update-supplier/:id", Icon: "edit", Order: 2, Surface: "both", HiddenInNav: true},
 				},
 			},
 			{Code: "supplier_terms", Name: "Payment terms", RoutePath: "/suppliers/paymentTermList", Icon: "credit-card", Order: 2, Surface: "both",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/NasTecSol/nembus-core/tenantcatalog"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -154,7 +155,11 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 		   OR NOT EXISTS (SELECT 1 FROM store_receipt_settings srs WHERE srs.store_id = s.id)`).Scan(&storesMissingSetup)
 
 	var masterOnlyLeaked int
-	_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM permissions WHERE code = 'onboarding.provision'`).Scan(&masterOnlyLeaked)
+	_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM modules WHERE code = ANY($1)`, tenantcatalog.MasterOnlyModuleCodes()).Scan(&masterOnlyLeaked)
+	var masterOnlyPerms int
+	_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM permissions WHERE code = ANY($1)`, tenantcatalog.MasterOnlyPermissionCodes()).Scan(&masterOnlyPerms)
+	var masterTenantsRoutes int
+	_ = pool.QueryRow(ctx, `SELECT COUNT(*) FROM submenus WHERE route_path LIKE '/admin/tenants%'`).Scan(&masterTenantsRoutes)
 
 	var adminAssigned int
 	_ = pool.QueryRow(ctx, `
@@ -181,7 +186,7 @@ func (s *Service) verifyTenantPool(ctx context.Context, pool *pgxpool.Pool, slug
 	assertCheck("approvals_seeded", appPols >= 5 && badApprovalPerms == 0, "approval policies incomplete or dangling permission")
 	assertCheck("notifications_seeded", nEvents >= 8 && nChans >= 4 && nTpls >= 8 && nRules >= 4 && badNotifRules == 0 && externalChannelsOn == 0, "notification setup incomplete, dangling ref, or external channel enabled")
 	assertCheck("tax_payment_print", taxes >= 3 && pTerms >= 2 && pTpls >= 1 && sRec >= stores && stores > 0, "tax/payment/receipt setup incomplete")
-	assertCheck("roles_and_admin", roles >= 6 && adminAssigned >= 1 && mustChangeCount >= 1 && masterOnlyLeaked == 0, "roles/admin invalid or master-only permission leaked")
+	assertCheck("roles_and_admin", roles >= 6 && adminAssigned >= 1 && mustChangeCount >= 1 && masterOnlyLeaked == 0 && masterOnlyPerms == 0 && masterTenantsRoutes == 0, "roles/admin invalid or master-only catalog leaked")
 	assertCheck("products_and_price_lists", priceLists >= 2 && products >= 2 && variants >= 2 && uomConvs >= 2 && badProductUOM == 0 && customers >= 1, "products/variants/price lists/UOM conversions/customer incomplete")
 	assertCheck("stores_complete", stores > 0 && storesMissingSetup == 0, "one or more stores missing default price list or receipt settings")
 	var ledgerImbalance float64

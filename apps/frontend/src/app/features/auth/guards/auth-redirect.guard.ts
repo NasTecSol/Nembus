@@ -2,6 +2,7 @@ import { Injectable, inject } from "@angular/core";
 import { CanActivate, Router } from "@angular/router";
 import { AuthService } from "../../../core/services/auth.service";
 import { AppCapabilitiesService } from "../../../core/config/app-capabilities";
+import { UiProfileService } from "../../../core/services/ui-profile.service";
 
 /**
  * This guard redirects already logged-in users from login/register pages
@@ -9,6 +10,7 @@ import { AppCapabilitiesService } from "../../../core/config/app-capabilities";
 @Injectable({ providedIn: "root" })
 export class AuthRedirectGuard implements CanActivate {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly uiProfile = inject(UiProfileService);
 
   constructor(private authService: AuthService, private router: Router) {}
 
@@ -21,7 +23,7 @@ export class AuthRedirectGuard implements CanActivate {
     const isLoggedIn = this.authService.isLoggedIn();
 
     if (isLoggedIn) {
-      this.router.navigate(["/dashboard"]);
+      this.router.navigateByUrl(this.uiProfile.landingFor("back_office"));
       return false;
     }
 
