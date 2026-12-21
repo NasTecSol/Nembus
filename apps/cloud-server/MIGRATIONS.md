@@ -157,6 +157,39 @@ Notes:
 
 ---
 
+## 🧪 E2E Migration Verification (Ephemeral Databases)
+
+The harness E2E suite `/Users/nastecsol/Development/harness/e2e/e2e-migrations.sh`
+validates this migration set end-to-end against **ephemeral** `nembus_e2e_*` databases
+only (never `nastecsol`, `nembus_master_demo`, or `nembus_demo_*`):
+
+```bash
+/Users/nastecsol/Development/harness/scripts/test-runner.sh \
+  --repo /Users/nastecsol/Development/harness \
+  --out /Users/nastecsol/Development/harness/reports/evidence/e2e-cycle \
+  --name e2e-migrations \
+  --cmd "E2E_REPO=worktrees/sprint-sync-17-12-2026 e2e/e2e-migrations.sh"
+```
+
+It enforces the **4-directory parity contract** (keep these in sync on every schema change):
+
+- `packages/core/db/migrations/` == `apps/cloud-server/migrations/`
+- `apps/pos-client/migrations/` == `apps/mobile-engine/migrations/` (SQL identical,
+  ignoring `atlas.sum` / `embed.go`)
+- Every core migration exists in `apps/pos-client/migrations/` with a `-- +goose Up` header
+- `atlas migrate validate` on all 3 Atlas dirs + `sqlc diff` (0 drift)
+
+Plus fresh install (0 → latest, idempotent), stepwise v1 → v9 upgrade with data
+preservation and `pg_dump` restore, Goose Up/Down/Up of `99999999999999_pos_extensions.sql`,
+the multi-tenant `cmd/migrate-tenants` runner, and rollback atomicity on an intentionally
+failing migration.
+
+**Last verified (2026-12-21): `PASS=6 FAIL=0 WARN=0`** — evidence:
+`reports/evidence/e2e-cycle/e2e-migrations.{log,verify.json}`. Full guide:
+`/Users/nastecsol/Development/harness/docs/E2E_GUIDE.md`.
+
+---
+
 ## ⚡ Summary of Makefile Commands
 
 | Command | Action |
