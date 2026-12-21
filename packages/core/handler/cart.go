@@ -57,7 +57,7 @@ func (h *CartHandler) GetCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -66,7 +66,7 @@ func (h *CartHandler) GetCart(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCart(c.Request.Context(), id)
+	resp := uc.GetCart(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -92,7 +92,7 @@ func (h *CartHandler) AddToCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -108,7 +108,7 @@ func (h *CartHandler) AddToCart(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.AddToCart(c.Request.Context(), id, req.OrganizationID, req.ProductID, req.ProductVariantID, req.Quantity, req.UomID, req.PriceListID, req.BatchNumber)
+	resp := uc.AddToCart(c.Request.Context(), id, req.OrganizationID, req.ProductID, req.ProductVariantID, req.Quantity, req.UomID, req.PriceListID, req.BatchNumber)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -133,7 +133,6 @@ func (h *CartHandler) ConvertToOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
 
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -142,8 +141,7 @@ func (h *CartHandler) ConvertToOrder(c *gin.Context) {
 		return
 	}
 
-	uc := usecase.NewCartUseCase()
-	uc.SetRepository(repo)
+	uc := usecase.NewCartUseCase().WithRepository(repo)
 	uc.SetZatcaConfig(h.zatcaCfg)
 	resp := uc.ConvertToOrder(c.Request.Context(), id)
 	if h.zatcaReporter != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
@@ -176,7 +174,7 @@ func (h *CartHandler) ReopenCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -185,7 +183,7 @@ func (h *CartHandler) ReopenCart(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ReopenCart(c.Request.Context(), id)
+	resp := uc.ReopenCart(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -209,7 +207,7 @@ func (h *CartHandler) CreateCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	var req CreateCartRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -270,7 +268,7 @@ func (h *CartHandler) CreateCart(c *gin.Context) {
 		Metadata:        meta,
 	}
 
-	resp := h.useCase.CreateCart(c.Request.Context(), arg)
+	resp := uc.CreateCart(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -294,7 +292,7 @@ func (h *CartHandler) CreateNewCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 	var req CreateNewCartRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request", nil))
@@ -339,7 +337,7 @@ func (h *CartHandler) CreateNewCart(c *gin.Context) {
 		notes = *req.Notes
 	}
 
-	resp := h.useCase.CreateNewCart(c.Request.Context(), req.OrganizationID, storeID, customerID, guestIdentifier, guestEmail, guestPhone, paymentMethod, paymentGateway, createdBy, cashierID, posID, meta, notes)
+	resp := uc.CreateNewCart(c.Request.Context(), req.OrganizationID, storeID, customerID, guestIdentifier, guestEmail, guestPhone, paymentMethod, paymentGateway, createdBy, cashierID, posID, meta, notes)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -364,7 +362,7 @@ func (h *CartHandler) GetCartByNumber(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartNumber := c.Param("cart_number")
 	if cartNumber == "" {
@@ -372,7 +370,7 @@ func (h *CartHandler) GetCartByNumber(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCartByNumber(c.Request.Context(), cartNumber)
+	resp := uc.GetCartByNumber(c.Request.Context(), cartNumber)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -398,7 +396,7 @@ func (h *CartHandler) GetActiveCartByCustomer(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	customerIDStr := c.Query("customer_id")
 	storeIDStr := c.Query("store_id")
@@ -418,7 +416,7 @@ func (h *CartHandler) GetActiveCartByCustomer(c *gin.Context) {
 		StoreID:    pgtype.Int4{Int32: int32(storeID64), Valid: true},
 	}
 
-	resp := h.useCase.GetActiveCartByCustomer(c.Request.Context(), arg)
+	resp := uc.GetActiveCartByCustomer(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -444,7 +442,7 @@ func (h *CartHandler) GetActiveCartByGuestIdentifier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	guestIdentifier := c.Query("guest_identifier")
 	if guestIdentifier == "" {
@@ -463,7 +461,7 @@ func (h *CartHandler) GetActiveCartByGuestIdentifier(c *gin.Context) {
 		StoreID:         pgtype.Int4{Int32: int32(storeID64), Valid: true},
 	}
 
-	resp := h.useCase.GetActiveCartByGuestIdentifier(c.Request.Context(), arg)
+	resp := uc.GetActiveCartByGuestIdentifier(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -489,7 +487,7 @@ func (h *CartHandler) ListActiveCarts(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Query("store_id")
 	storeID64, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -507,7 +505,7 @@ func (h *CartHandler) ListActiveCarts(c *gin.Context) {
 		Offset:  int32(offset64),
 	}
 
-	resp := h.useCase.ListActiveCarts(c.Request.Context(), arg)
+	resp := uc.ListActiveCarts(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -534,7 +532,7 @@ func (h *CartHandler) GetDraftCartsByCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cashierIDStr := c.Param("cashier_id")
 	cashierID64, err := strconv.ParseInt(cashierIDStr, 10, 32)
@@ -560,7 +558,7 @@ func (h *CartHandler) GetDraftCartsByCashier(c *gin.Context) {
 		Offset:    int32(offset64),
 	}
 
-	resp := h.useCase.ListDraftCartsByCashier(c.Request.Context(), arg)
+	resp := uc.ListDraftCartsByCashier(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -587,7 +585,7 @@ func (h *CartHandler) ListAbandonedCarts(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Query("store_id")
 	storeID64, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -613,7 +611,7 @@ func (h *CartHandler) ListAbandonedCarts(c *gin.Context) {
 		Offset:    int32(offset64),
 	}
 
-	resp := h.useCase.ListAbandonedCarts(c.Request.Context(), arg)
+	resp := uc.ListAbandonedCarts(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -638,7 +636,7 @@ func (h *CartHandler) UpdateCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -724,7 +722,7 @@ func (h *CartHandler) UpdateCart(c *gin.Context) {
 		Metadata:           meta,
 	}
 
-	resp := h.useCase.UpdateCart(c.Request.Context(), arg)
+	resp := uc.UpdateCart(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -750,7 +748,7 @@ func (h *CartHandler) UpdateCartStatus(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -782,7 +780,7 @@ func (h *CartHandler) UpdateCartStatus(c *gin.Context) {
 		ConvertedAt:        convertedAt,
 	}
 
-	resp := h.useCase.UpdateCartStatus(c.Request.Context(), arg)
+	resp := uc.UpdateCartStatus(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -807,7 +805,7 @@ func (h *CartHandler) UpdateCartCustomer(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -826,7 +824,7 @@ func (h *CartHandler) UpdateCartCustomer(c *gin.Context) {
 		CustomerID: pgtype.UUID{Bytes: req.CustomerID, Valid: true},
 	}
 
-	resp := h.useCase.UpdateCartCustomer(c.Request.Context(), arg)
+	resp := uc.UpdateCartCustomer(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -850,7 +848,7 @@ func (h *CartHandler) DeleteCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -858,7 +856,7 @@ func (h *CartHandler) DeleteCart(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteCart(c.Request.Context(), cartID)
+	resp := uc.DeleteCart(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -882,7 +880,7 @@ func (h *CartHandler) ExpireAbandonedCarts(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Query("store_id")
 	storeID64, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -891,7 +889,7 @@ func (h *CartHandler) ExpireAbandonedCarts(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ExpireAbandonedCarts(c.Request.Context(), pgtype.Int4{Int32: int32(storeID64), Valid: true})
+	resp := uc.ExpireAbandonedCarts(c.Request.Context(), pgtype.Int4{Int32: int32(storeID64), Valid: true})
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -915,7 +913,7 @@ func (h *CartHandler) ListCartItems(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -923,7 +921,7 @@ func (h *CartHandler) ListCartItems(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListCartItems(c.Request.Context(), cartID)
+	resp := uc.ListCartItems(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -948,7 +946,7 @@ func (h *CartHandler) CreateCartItemRaw(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1031,7 +1029,7 @@ func (h *CartHandler) CreateCartItemRaw(c *gin.Context) {
 		Metadata:             meta,
 	}
 
-	resp := h.useCase.CreateCartItem(c.Request.Context(), arg)
+	resp := uc.CreateCartItem(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1056,7 +1054,7 @@ func (h *CartHandler) GetCartItem(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	itemID, err := uuid.Parse(c.Param("item_id"))
 	if err != nil {
@@ -1064,7 +1062,7 @@ func (h *CartHandler) GetCartItem(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCartItem(c.Request.Context(), itemID)
+	resp := uc.GetCartItem(c.Request.Context(), itemID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1093,7 +1091,7 @@ func (h *CartHandler) GetCartItemByProduct(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1131,7 +1129,7 @@ func (h *CartHandler) GetCartItemByProduct(c *gin.Context) {
 		SerialNumber:     textPtr(&serial),
 	}
 
-	resp := h.useCase.GetCartItemByProduct(c.Request.Context(), arg)
+	resp := uc.GetCartItemByProduct(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1156,7 +1154,7 @@ func (h *CartHandler) UpdateCartItem(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	itemID, err := uuid.Parse(c.Param("item_id"))
 	if err != nil {
@@ -1212,7 +1210,7 @@ func (h *CartHandler) UpdateCartItem(c *gin.Context) {
 		Metadata:       meta,
 	}
 
-	resp := h.useCase.UpdateCartItem(c.Request.Context(), arg)
+	resp := uc.UpdateCartItem(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1237,7 +1235,7 @@ func (h *CartHandler) UpdateCartItemQuantity(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	itemID, err := uuid.Parse(c.Param("item_id"))
 	if err != nil {
@@ -1272,7 +1270,7 @@ func (h *CartHandler) UpdateCartItemQuantity(c *gin.Context) {
 		Quantity: delta,
 	}
 
-	resp := h.useCase.UpdateCartItemQuantity(c.Request.Context(), arg)
+	resp := uc.UpdateCartItemQuantity(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1296,7 +1294,7 @@ func (h *CartHandler) DeleteCartItem(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	itemID, err := uuid.Parse(c.Param("item_id"))
 	if err != nil {
@@ -1304,7 +1302,7 @@ func (h *CartHandler) DeleteCartItem(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteCartItem(c.Request.Context(), itemID)
+	resp := uc.DeleteCartItem(c.Request.Context(), itemID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1328,7 +1326,7 @@ func (h *CartHandler) ClearCartItems(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1336,7 +1334,7 @@ func (h *CartHandler) ClearCartItems(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ClearCartItems(c.Request.Context(), cartID)
+	resp := uc.ClearCartItems(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1360,7 +1358,7 @@ func (h *CartHandler) GetCartItemCount(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1368,7 +1366,7 @@ func (h *CartHandler) GetCartItemCount(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCartItemCount(c.Request.Context(), cartID)
+	resp := uc.GetCartItemCount(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1392,7 +1390,7 @@ func (h *CartHandler) GetCartTotals(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1400,7 +1398,7 @@ func (h *CartHandler) GetCartTotals(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCartTotals(c.Request.Context(), cartID)
+	resp := uc.GetCartTotals(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1425,7 +1423,7 @@ func (h *CartHandler) CreateCartActivity(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1467,7 +1465,7 @@ func (h *CartHandler) CreateCartActivity(c *gin.Context) {
 		NewValue:          newValue,
 	}
 
-	resp := h.useCase.CreateCartActivity(c.Request.Context(), arg)
+	resp := uc.CreateCartActivity(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1494,7 +1492,7 @@ func (h *CartHandler) ListCartActivities(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1511,7 +1509,7 @@ func (h *CartHandler) ListCartActivities(c *gin.Context) {
 		Offset: int32(offset64),
 	}
 
-	resp := h.useCase.ListCartActivities(c.Request.Context(), arg)
+	resp := uc.ListCartActivities(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1537,7 +1535,7 @@ func (h *CartHandler) ApplyCouponToCart(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1563,7 +1561,7 @@ func (h *CartHandler) ApplyCouponToCart(c *gin.Context) {
 		DiscountAmount: discount,
 	}
 
-	resp := h.useCase.ApplyCouponToCart(c.Request.Context(), arg)
+	resp := uc.ApplyCouponToCart(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1588,7 +1586,7 @@ func (h *CartHandler) RecalculateCartTotals(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	cartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1596,7 +1594,7 @@ func (h *CartHandler) RecalculateCartTotals(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.RecalculateCartTotals(c.Request.Context(), cartID)
+	resp := uc.RecalculateCartTotals(c.Request.Context(), cartID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1622,7 +1620,7 @@ func (h *CartHandler) MergeGuestCartToCustomer(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	guestCartID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1647,6 +1645,6 @@ func (h *CartHandler) MergeGuestCartToCustomer(c *gin.Context) {
 		CartID_2: targetCartID,
 	}
 
-	resp := h.useCase.MergeGuestCartToCustomer(c.Request.Context(), arg)
+	resp := uc.MergeGuestCartToCustomer(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }

@@ -52,6 +52,12 @@ func (uc *CashierUseCase) SetRepository(repo *repository.Queries) {
 	uc.repo = repo
 }
 
+// WithRepository returns a request-scoped use case bound to repo, so concurrent
+// requests never share mutable repository state.
+func (uc *CashierUseCase) WithRepository(repo *repository.Queries) *CashierUseCase {
+	return &CashierUseCase{repo: repo}
+}
+
 // CreateCashier creates a new cashier
 func (uc *CashierUseCase) CreateCashier(
 	ctx context.Context,
