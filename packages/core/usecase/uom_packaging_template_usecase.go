@@ -10,6 +10,7 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // UomPackagingTemplateOutput represents a packaging template with its levels.
@@ -245,10 +246,38 @@ func (uc *UomPackagingTemplateUseCase) ListLevels(ctx context.Context, templateI
 // ReplaceLevels replaces every level for a template. Callers should provide a
 // transaction-scoped repository so validation and writes remain atomic.
 func (uc *UomPackagingTemplateUseCase) ReplaceLevels(ctx context.Context, templateID int32, levels []LevelPayloadInput) *repository.Response {
-	if resp := uc.repoOrErr(); resp != nil {
+	return replaceTemplateLevels(ctx, uc.repo, templateID, levels)
+}
+
+// ReplaceLevelsAtomic runs ReplaceLevels inside a transaction owned by the use
+// case, so the HTTP handler never touches the database directly.
+func (uc *UomPackagingTemplateUseCase) ReplaceLevelsAtomic(ctx context.Context, pool *pgxpool.Pool, templateID int32, levels []LevelPayloadInput) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	if pool == nil {
+		return utils.NewResponse(utils.CodeError, "tenant database not available", nil)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, "could not begin template level transaction", err.Error())
+	}
+	defer tx.Rollback(ctx)
+	resp := replaceTemplateLevels(ctx, uc.repo.WithTx(tx), templateID, levels)
+	if resp.StatusCode >= 400 {
 		return resp
 	}
-	if _, err := uc.repo.GetUomPackagingTemplate(ctx, templateID); err != nil {
+	if err := tx.Commit(ctx); err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to commit template level replacement", err.Error())
+	}
+	return resp
+}
+
+func replaceTemplateLevels(ctx context.Context, repo *repository.Queries, templateID int32, levels []LevelPayloadInput) *repository.Response {
+	if repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	if _, err := repo.GetUomPackagingTemplate(ctx, templateID); err != nil {
 		return utils.NewResponse(utils.CodeNotFound, "packaging template not found", nil)
 	}
 	for i, level := range levels {
@@ -262,21 +291,21 @@ func (uc *UomPackagingTemplateUseCase) ReplaceLevels(ctx context.Context, templa
 		if !ok || multiplier.Sign() <= 0 {
 			return utils.NewResponse(utils.CodeBadReq, "multiplier must be a positive number", nil)
 		}
-		if _, err := uc.repo.GetUnitOfMeasureByCode(ctx, level.UomCode); err != nil {
+		if _, err := repo.GetUnitOfMeasureByCode(ctx, level.UomCode); err != nil {
 			return utils.NewResponse(utils.CodeBadReq, "unknown uom_code: "+level.UomCode, nil)
 		}
 	}
-	if err := uc.repo.DeleteUomPackagingTemplateLevels(ctx, templateID); err != nil {
+	if err := repo.DeleteUomPackagingTemplateLevels(ctx, templateID); err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to clear template levels", err.Error())
 	}
 	created := make([]UomPackagingTemplateLevelOutput, 0, len(levels))
 	for _, level := range levels {
-		uom, _ := uc.repo.GetUnitOfMeasureByCode(ctx, level.UomCode)
+		uom, _ := repo.GetUnitOfMeasureByCode(ctx, level.UomCode)
 		var multiplier pgtype.Numeric
 		if err := multiplier.Scan(level.Multiplier); err != nil {
 			return utils.NewResponse(utils.CodeBadReq, "invalid multiplier", nil)
 		}
-		row, err := uc.repo.CreateUomPackagingTemplateLevel(ctx, repository.CreateUomPackagingTemplateLevelParams{
+		row, err := repo.CreateUomPackagingTemplateLevel(ctx, repository.CreateUomPackagingTemplateLevelParams{
 			TemplateID: templateID,
 			LevelOrder: level.LevelOrder,
 			UomID:      uom.ID,

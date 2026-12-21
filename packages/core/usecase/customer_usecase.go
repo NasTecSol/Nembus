@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // CustomerOutput is the response shape for customer APIs
@@ -222,6 +223,66 @@ func (uc *CustomerUseCase) CreateCustomer(
 	}
 
 	return utils.NewResponse(utils.CodeCreated, "customer created successfully", customerToOutput(customer))
+}
+
+// CreateCustomerInput carries the customer fields accepted by the create
+// endpoints.
+type CreateCustomerInput struct {
+	OrganizationID     int32
+	CustomerCode       string
+	Name               string
+	Email              *string
+	Phone              *string
+	Address            *string
+	CustomerType       *string
+	PriceListID        *int32
+	CreditLimit        *pgtype.Numeric
+	OutstandingBalance *pgtype.Numeric
+	IsActive           *bool
+	Metadata           []byte
+}
+
+// CreateCustomerLocal creates a customer in a POS-local transaction: it
+// validates the terminal configuration, writes the customer and enqueues the
+// sync-queue record atomically. The HTTP handler never touches the database.
+func (uc *CustomerUseCase) CreateCustomerLocal(ctx context.Context, pool *pgxpool.Pool, in CreateCustomerInput) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	if pool == nil {
+		return utils.NewResponse(utils.CodeError, "tenant database not available", nil)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+	defer tx.Rollback(ctx)
+
+	var terminalID int64
+	if err := tx.QueryRow(ctx, `SELECT pos_terminal_id FROM local_device_config
+		WHERE pos_terminal_id > 0 ORDER BY id DESC LIMIT 1`).Scan(&terminalID); err != nil {
+		return utils.NewResponse(utils.CodeError, "POS terminal must be configured before creating a customer: "+err.Error(), nil)
+	}
+
+	localUC := &CustomerUseCase{repo: uc.repo.WithTx(tx)}
+	resp := localUC.CreateCustomer(ctx, in.OrganizationID, in.CustomerCode, in.Name, in.Email, in.Phone, in.Address, in.CustomerType, in.PriceListID, in.CreditLimit, in.OutstandingBalance, in.IsActive, in.Metadata)
+	if resp.StatusCode >= 400 {
+		return resp
+	}
+	customer, ok := resp.Data.(CustomerOutput)
+	if !ok {
+		return utils.NewResponse(utils.CodeError, "customer creation returned no ID", nil)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO sync_queue (entity_type, entity_id, action, payload, status, priority)
+		SELECT 'customers', customers.id::text, 'INSERT', row_to_json(customers)::jsonb, 'pending', 10
+		FROM customers WHERE id = $1::uuid`, customer.ID.String()); err != nil {
+		return utils.NewResponse(utils.CodeError, "customer sync queue failed: "+err.Error(), nil)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return utils.NewResponse(utils.CodeError, "customer commit failed: "+err.Error(), nil)
+	}
+	return resp
 }
 
 func (uc *CustomerUseCase) GetCustomerByID(ctx context.Context, id string) *repository.Response {
