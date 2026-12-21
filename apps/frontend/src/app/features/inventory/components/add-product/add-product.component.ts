@@ -197,6 +197,12 @@ export class AddProductComponent implements OnInit, OnDestroy {
     this.addProductService.setField("is_purchasable", (event.target as HTMLInputElement).checked);
   }
 
+  get previousStepTitle(): string {
+    const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
+    const previous = this.roleTabs[currentIndex - 1];
+    return previous ? (this.tabMeta[previous]?.title || previous) : "previous step";
+  }
+
   goToPreviousStep(): void {
     const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
     const previous = this.roleTabs[currentIndex - 1];

@@ -72,7 +72,9 @@ export interface PackagingTemplate {
 })
 export class PriceComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Output() backStep = new EventEmitter<void>();
   @Input() isEditMode = false;
+  @Input() previousStepLabel = "Inventory";
   apiUrl = environment.baseUrl;
   baseUnit: string = "";
   baseUomId: number | null = null;

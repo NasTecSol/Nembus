@@ -870,8 +870,22 @@ export class ItemslistComponent implements OnInit, OnDestroy {
     return this.visibleProductColumns[column];
   }
 
+  public toggleProductColumn(column: ProductTableColumn): void {
+    this.visibleProductColumns[column] = !this.visibleProductColumns[column];
+  }
+
+  public get selectedProductColumnCount(): number {
+    return this.productTableColumns.filter(column => this.visibleProductColumns[column.key]).length;
+  }
+
+  public showAllProductColumns(): void {
+    for (const column of this.productTableColumns) {
+      this.visibleProductColumns[column.key] = true;
+    }
+  }
+
   public get visibleProductColumnCount(): number {
-    return this.productTableColumns.filter(column => this.visibleProductColumns[column.key]).length + 2;
+    return this.selectedProductColumnCount + 2;
   }
 
   public goToEditProduct(product: ProductRow): void {

@@ -3,85 +3,238 @@
     {{ errorMessage }}
   </div>
 
-  <!-- Primary section: Store, Location & Opening On-Hand -->
-  <section class="pb-5">
-    <div class="border-b border-slate-100 pb-4">
-      <h3 class="text-base font-semibold text-slate-900">Opening stock</h3>
-      <p class="mt-1 text-sm text-slate-500">Select the store, location, and opening on-hand quantity.</p>
+  <!-- Header Row (Shared across Edit & Add mode) -->
+  <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h3 class="text-base font-semibold text-slate-900">Inventory &amp; stock levels</h3>
+      <p class="mt-0.5 text-xs text-slate-500">
+        {{ isEditMode && stockAdjustmentRows.length
+          ? 'Adjust physical counts or update replenishment thresholds for each variant.'
+          : 'Select store, location, and set opening stock or replenishment thresholds.' }}
+      </p>
     </div>
-    <div class="grid gap-4 py-5 md:grid-cols-2">
-      <label class="block"><span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.STORE</span>
-        <select class="input w-full border-slate-200" name="storeId" [(ngModel)]="inventoryPayload.store_id" (ngModelChange)="onStoreChange($event)"><option [ngValue]="null">{{ "INVENTORY.SELECT_STORE" | translate }}</option><option *ngFor="let store of stores" [value]="store.id">{{ store.name }}</option></select>
+    <div class="flex flex-wrap items-center gap-2">
+      <span *ngIf="primaryStoreLocationLabel"
+        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <i class="fa fa-store text-[11px] text-slate-500"></i>
+        <span>{{ primaryStoreLocationLabel }}</span>
+      </span>
+      <span class="inline-flex items-center gap-1.5 rounded-lg bg-selectedobj/10 px-3 py-1.5 text-xs font-semibold text-selectedobj">
+        <i class="fa fa-clipboard-check text-[11px]"></i>
+        <span>Available after: {{ totalAvailableAfter }}</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       EDIT MODE — UNIFIED PHYSICAL COUNT & REPLENISHMENT TABLE
+  ══════════════════════════════════════════════════════════════════════════ -->
+  <section *ngIf="isEditMode && stockAdjustmentRows.length" class="pb-5">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[920px] text-sm">
+        <thead>
+          <tr class="text-left text-[11px] font-semibold uppercase tracking-wide">
+            <th class="pb-2 pr-3 text-slate-500">Variant</th>
+            <th colspan="4" class="border-l border-slate-200 pb-2 px-4 text-selectedobj">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full bg-selectedobj"></span>
+                Physical count
+              </span>
+            </th>
+            <th colspan="3" class="border-l border-slate-200 pb-2 pl-4 text-slate-600">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                Replenishment settings
+              </span>
+            </th>
+          </tr>
+          <tr class="border-y border-slate-200 bg-slate-50/60 text-left text-xs font-medium text-slate-500">
+            <th class="py-2.5 pr-3">Product / SKU</th>
+            <th class="border-l border-slate-200 py-2.5 pl-4 pr-3 text-right">Current</th>
+            <th class="w-32 py-2.5 px-2">Counted</th>
+            <th class="w-16 py-2.5 px-2 text-right">Adj.</th>
+            <th class="w-20 py-2.5 pl-2 pr-4 text-center">After</th>
+            <th class="w-28 border-l border-slate-200 py-2.5 pl-4 pr-2">Reorder</th>
+            <th class="w-28 py-2.5 px-2">Order qty</th>
+            <th class="w-28 py-2.5 pl-2">Max stock</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let row of stockAdjustmentRows; let i = index">
+            <td class="py-3.5 pr-3">
+              <span class="block font-medium text-slate-900">{{ row.variantName }}</span>
+              <span *ngIf="row.sku" class="font-mono text-[11px] uppercase text-slate-400">{{ row.sku }}</span>
+              <span *ngIf="row.variantId === null && !row.sku" class="text-[11px] text-slate-400">Product stock</span>
+              <small *ngIf="row.errorMessage" class="mt-1 block text-rose-600">{{ row.errorMessage }}</small>
+              <small *ngIf="!row.stockId" class="mt-1 block text-amber-600">No stock ID</small>
+            </td>
+            <td class="border-l border-slate-200 py-3.5 pl-4 pr-3 text-right">
+              <span class="block font-mono text-xs font-semibold text-slate-800">{{ row.quantityOnHand }}</span>
+              <span class="block text-[11px] text-slate-400">{{ row.quantityAllocated }} alloc</span>
+            </td>
+            <td class="px-2 py-3.5">
+              <input
+                class="input !m-0 h-9 w-28 rounded-lg border-slate-200 bg-slate-100/70 px-3 text-right font-mono text-xs"
+                type="number"
+                min="0"
+                step="0.001"
+                [name]="'countedOnHand_' + i"
+                [(ngModel)]="row.countedOnHand"
+                [disabled]="!row.stockId || row.isAdjusting"
+              />
+            </td>
+            <td class="px-2 py-3.5 text-right font-mono text-xs font-medium"
+              [ngClass]="adjustmentDelta(row) !== '0' ? 'text-selectedobj' : 'text-slate-400'">
+              {{ adjustmentDelta(row) }}
+            </td>
+            <td class="pl-2 pr-4 py-3.5 text-center">
+              <span class="inline-flex min-w-10 items-center justify-center rounded-full bg-slate-100 px-2.5 py-1 font-mono text-xs font-medium text-slate-700">
+                {{ availableAfterCount(row) }}
+              </span>
+            </td>
+            <td class="border-l border-slate-200 py-3.5 pl-4 pr-2">
+              <input
+                class="input !m-0 h-9 w-24 rounded-lg border-slate-200 px-2.5 text-right font-mono text-xs"
+                type="number"
+                min="0"
+                step="0.001"
+                [name]="'reorderLevel_' + i"
+                [(ngModel)]="row.reorderLevel"
+                [disabled]="!row.stockId || row.isSavingSettings"
+              />
+            </td>
+            <td class="px-2 py-3.5">
+              <input
+                class="input !m-0 h-9 w-24 rounded-lg border-slate-200 px-2.5 text-right font-mono text-xs"
+                type="number"
+                min="0"
+                step="0.001"
+                [name]="'reorderQuantity_' + i"
+                [(ngModel)]="row.reorderQuantity"
+                [disabled]="!row.stockId || row.isSavingSettings"
+              />
+            </td>
+            <td class="py-3.5 pl-2">
+              <input
+                class="input !m-0 h-9 w-24 rounded-lg border-slate-200 px-2.5 text-right font-mono text-xs"
+                type="number"
+                min="0"
+                step="0.001"
+                [name]="'maxStockLevel_' + i"
+                [(ngModel)]="row.maxStockLevel"
+                [disabled]="!row.stockId || row.isSavingSettings"
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       ADD MODE (OR EDIT WITHOUT STOCK) — STORE, LOCATION & OPENING STOCK
+  ══════════════════════════════════════════════════════════════════════════ -->
+  <section *ngIf="!isEditMode || !stockAdjustmentRows.length" class="pb-5">
+    <div class="grid gap-4 pb-5 md:grid-cols-2">
+      <label class="m-0 block">
+        <span class="mb-1.5 block text-xs font-semibold text-slate-700" translate>INVENTORY.STORE</span>
+        <select class="input !m-0 h-10 w-full border-slate-200" name="storeId" [(ngModel)]="inventoryPayload.store_id" (ngModelChange)="onStoreChange($event)">
+          <option [ngValue]="null">{{ "INVENTORY.SELECT_STORE" | translate }}</option>
+          <option *ngFor="let store of stores" [value]="store.id">{{ store.name }}</option>
+        </select>
       </label>
-      <label class="block"><span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.STORAGE_LOCATION</span>
-        <select class="input w-full border-slate-200" name="storageLocationId" [(ngModel)]="inventoryPayload.storage_location_id" [disabled]="!inventoryPayload.store_id || storageLocations.length === 0"><option [ngValue]="null">{{ storageLocations.length === 0 && inventoryPayload.store_id ? ("INVENTORY.NO_LOCATIONS" | translate) : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}</option><option *ngFor="let location of storageLocations" [value]="location.id">{{ location.name }}</option></select>
+      <label class="m-0 block">
+        <span class="mb-1.5 block text-xs font-semibold text-slate-700" translate>INVENTORY.STORAGE_LOCATION</span>
+        <select class="input !m-0 h-10 w-full border-slate-200" name="storageLocationId" [(ngModel)]="inventoryPayload.storage_location_id" [disabled]="!inventoryPayload.store_id || storageLocations.length === 0">
+          <option [ngValue]="null">{{ storageLocations.length === 0 && inventoryPayload.store_id ? ("INVENTORY.NO_LOCATIONS" | translate) : ("INVENTORY.SELECT_STORAGE_LOCATION" | translate) }}</option>
+          <option *ngFor="let location of storageLocations" [value]="location.id">{{ location.name }}</option>
+        </select>
       </label>
-        <label *ngIf="!hasVariants" class="block md:col-span-2">
-          <span class="mb-1.5 block text-sm font-medium text-slate-700" translate>INVENTORY.ON_HAND</span>
-          <input name="quantityOnHand" #quantityOnHand="ngModel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_hand" (ngModelChange)="onOnHandChange($event)" required />
-          <span *ngIf="quantityOnHand.invalid && quantityOnHand.touched" class="input-help">{{ 'INVENTORY.FIELD_REQUIRED' | translate }}</span>
-        </label>
+      <label *ngIf="!hasVariants" class="m-0 block md:col-span-2">
+        <span class="mb-1.5 block text-xs font-semibold text-slate-700" translate>INVENTORY.ON_HAND</span>
+        <input name="quantityOnHand" #quantityOnHand="ngModel" class="input !m-0 h-10 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_hand" (ngModelChange)="onOnHandChange($event)" required />
+        <span *ngIf="quantityOnHand.invalid && quantityOnHand.touched" class="input-help">{{ 'INVENTORY.FIELD_REQUIRED' | translate }}</span>
+      </label>
     </div>
 
     <!-- Variant stock table when Variants is enabled -->
-    <div *ngIf="hasVariants" class="overflow-hidden rounded-lg border border-slate-200">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/70 text-left text-xs uppercase tracking-wide text-slate-500">
-              <th class="px-4 py-2.5" translate>INVENTORY.PRODUCT_VARIANT</th>
-              <th class="px-4 py-2.5">SKU</th>
-              <th class="w-36 px-4 py-2.5" translate>INVENTORY.ON_HAND</th>
-              <th class="w-36 px-4 py-2.5" translate>INVENTORY.REORDER_LEVEL</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr *ngFor="let row of variantStockRows; let i = index">
-              <td class="px-4 py-2.5 font-medium text-slate-900">{{ row.variantName }}</td>
-              <td class="px-4 py-2.5 font-mono text-xs text-slate-500">{{ row.sku }}</td>
-              <td class="px-4 py-2.5">
-                <input class="input w-full border-slate-200" type="number" min="0" [name]="'variantOnHand_' + i" [(ngModel)]="row.onHand" />
-              </td>
-              <td class="px-4 py-2.5">
-                <input class="input w-full border-slate-200" type="number" min="0" [name]="'variantReorder_' + i" [(ngModel)]="row.reorderLevel" />
-              </td>
-            </tr>
-            <tr *ngIf="variantStockRows.length === 0">
-              <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-500">
-                No product variants available — save variants in the Variants step first.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <div *ngIf="hasVariants" class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-y border-slate-200 bg-slate-50/60 text-left text-xs font-medium text-slate-500">
+            <th class="py-2.5 pr-3">Product / SKU</th>
+            <th class="w-40 py-2.5 px-2" translate>INVENTORY.ON_HAND</th>
+            <th class="w-40 py-2.5 pl-2" translate>INVENTORY.REORDER_LEVEL</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let row of variantStockRows; let i = index">
+            <td class="py-3 pr-3">
+              <span class="block font-medium text-slate-900">{{ row.variantName }}</span>
+              <span class="font-mono text-[11px] uppercase text-slate-400">{{ row.sku }}</span>
+            </td>
+            <td class="px-2 py-3">
+              <input class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-100/70 px-3 text-right font-mono text-xs"
+                type="number" min="0" [name]="'variantOnHand_' + i" [(ngModel)]="row.onHand" />
+            </td>
+            <td class="py-3 pl-2">
+              <input class="input !m-0 h-9 w-full rounded-lg border-slate-200 px-3 text-right font-mono text-xs"
+                type="number" min="0" [name]="'variantReorder_' + i" [(ngModel)]="row.reorderLevel" />
+            </td>
+          </tr>
+          <tr *ngIf="variantStockRows.length === 0">
+            <td colspan="3" class="px-4 py-6 text-center text-sm text-slate-500">
+              No product variants available — save variants in the Variants step first.
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
   <!-- Compact secondary section: Replenishment & Extra Quantities (default 0) -->
-  <section class="border-t border-slate-100 pt-5">
+  <section *ngIf="!isEditMode || !stockAdjustmentRows.length" class="border-t border-slate-100 pt-5">
     <div class="pb-4">
       <h3 class="text-sm font-semibold text-slate-900">Replenishment &amp; extra quantities</h3>
       <p class="mt-0.5 text-xs text-slate-500">Optional thresholds and secondary stock buckets (default 0).</p>
     </div>
     <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      <label *ngIf="!hasVariants" class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_AVAILABLE</span><input name="quantityAvailable" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_available" /></label>
-      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ALLOCATED</span><input name="quantityAllocated" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_allocated" /></label>
-      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ON_ORDER</span><input name="quantityOnOrder" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_order" /></label>
-      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_IN_TRANSIT</span><input name="quantityInTransit" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_in_transit" /></label>
-      <label *ngIf="!hasVariants" class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_LEVEL</span><input name="reorderLevel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_level" /></label>
-      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_QUANTITY</span><input name="reorderQuantity" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_quantity" /></label>
-      <label class="block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.MAX_STOCK_LEVEL</span><input name="maxStockLevel" class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.max_stock_level" /></label>
+      <label *ngIf="!hasVariants" class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_AVAILABLE</span><input name="quantityAvailable" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_available" /></label>
+      <label class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ALLOCATED</span><input name="quantityAllocated" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_allocated" /></label>
+      <label class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_ON_ORDER</span><input name="quantityOnOrder" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_on_order" /></label>
+      <label class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.QUANTITY_IN_TRANSIT</span><input name="quantityInTransit" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.quantity_in_transit" /></label>
+      <label *ngIf="!hasVariants" class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_LEVEL</span><input name="reorderLevel" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_level" /></label>
+      <label class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.REORDER_QUANTITY</span><input name="reorderQuantity" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.reorder_quantity" /></label>
+      <label class="m-0 block"><span class="mb-1 block text-xs font-medium text-slate-600" translate>INVENTORY.MAX_STOCK_LEVEL</span><input name="maxStockLevel" class="input !m-0 h-9 w-full border-slate-200" type="number" min="0" [(ngModel)]="inventoryPayload.max_stock_level" /></label>
     </div>
   </section>
 
-  <div class="mt-6 flex h-10 items-center justify-end gap-3 border-t border-slate-100 pt-4">
-    <button *ngIf="!isEditMode" type="button" class="wizard-edit-action wizard-edit-action-secondary" [disabled]="isSubmitting" (click)="skip()">
-      <i class="fa fa-forward" aria-hidden="true"></i>
-      Skip
+  <!-- Footer Actions -->
+  <div class="mt-6 flex min-h-10 flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+    <button type="button" (click)="backStep.emit()"
+      class="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800">
+      <i class="fa fa-arrow-left text-xs"></i>
+      <span>Back to {{ previousStepLabel }}</span>
     </button>
-    <button type="submit" class="wizard-edit-action wizard-edit-action-primary" [disabled]="isSubmitting || (isEditMode && !hasInventoryChanges)">
-      <i class="fa" [ngClass]="isSubmitting ? 'fa-spinner fa-spin' : 'fa-save'" aria-hidden="true"></i>
-      {{ isSubmitting ? (isEditMode ? 'Saving inventory…' : ('INVENTORY.SUBMITTING' | translate)) : (isEditMode ? 'Save inventory changes' : ('INVENTORY.SUBMIT' | translate)) }}
-    </button>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button *ngIf="!isEditMode" type="button" class="wizard-edit-action wizard-edit-action-secondary" [disabled]="isSubmitting" (click)="skip()">
+        <i class="fa fa-forward" aria-hidden="true"></i>
+        Skip
+      </button>
+      <button *ngIf="isEditMode && stockAdjustmentRows.length" type="button"
+        class="wizard-edit-action wizard-edit-action-primary"
+        [disabled]="isSavingAnyAdjustment || !hasAnyEditAdjustmentOrSettings"
+        (click)="saveAllAdjustments()">
+        <i class="fa" [ngClass]="isSavingAnyAdjustment ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></i>
+        {{ isSavingAnyAdjustment ? 'Saving…' : 'Save adjustment' }}
+      </button>
+      <button *ngIf="!isEditMode || !stockAdjustmentRows.length" type="submit"
+        class="wizard-edit-action wizard-edit-action-primary"
+        [disabled]="isSubmitting || (isEditMode && !hasInventoryChanges)">
+        <i class="fa" [ngClass]="isSubmitting ? 'fa-spinner fa-spin' : 'fa-check'" aria-hidden="true"></i>
+        {{ isSubmitting ? (isEditMode ? 'Saving inventory…' : ('INVENTORY.SUBMITTING' | translate)) : (isEditMode ? 'Save inventory changes' : ('INVENTORY.SUBMIT' | translate)) }}
+      </button>
+    </div>
   </div>
 </form>

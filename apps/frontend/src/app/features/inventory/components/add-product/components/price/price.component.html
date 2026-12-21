@@ -1,146 +1,86 @@
 <div class="flex flex-grow flex-col">
-  <!-- ══════════════════════════════════════════════════════════════════════
-       SECTION 1 — DEFINE PACKAGING (UNITS & CONVERSIONS)
-  ══════════════════════════════════════════════════════════════════════════ -->
-  <section class="pb-5">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-      <div>
-        <h3 class="text-base font-semibold text-slate-900">1. UOM conversion</h3>
-        <p class="mt-0.5 text-sm text-slate-500">
-          {{ isEditMode ? 'Add packaging units or update their conversion factors.' : 'Build each pack from the unit before it.' }}
-        </p>
+  <div class="grid gap-6 lg:grid-cols-[minmax(300px,0.88fr)_minmax(0,1.72fr)] lg:gap-0 lg:divide-x lg:divide-slate-200">
+    <!-- ════════════════════════════════════════════════════════════════════
+         LEFT COLUMN — 1. UOM CONVERSION
+    ═════════════════════════════════════════════════════════════════════ -->
+    <section class="lg:pr-6">
+      <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">1. UOM conversion</h3>
+          <p class="mt-0.5 text-xs text-slate-500">
+            {{ isEditMode ? 'Add packaging units or update their conversion factors.' : 'Build each pack level from the unit before it.' }}
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-selectedobj/10 px-3 py-1 text-xs font-medium text-selectedobj">
+          <i class="fa fa-ruler-horizontal text-[11px]"></i>
+          <span>Base unit:</span>
+          <span class="font-semibold">{{ baseUnit || '—' }}</span>
+        </span>
       </div>
-      <span class="text-xs font-medium text-slate-500">
-        <span translate>PRICING.BASE_UNIT_LABEL</span>:
-        <span class="font-mono font-semibold text-slate-700">{{ baseUnit || '—' }}</span>
-      </span>
-    </div>
 
-    <div class="mt-4 space-y-3">
-      <!-- Packaging Templates (Searchable Dropdown) + Add Pack Unit Button -->
-      <div *ngIf="!isEditMode" class="flex flex-wrap items-center justify-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-        <span class="shrink-0 text-xs font-medium text-slate-600">Apply a packaging template:</span>
-        <div class="flex w-full max-w-md items-center gap-2">
-          <div class="relative flex-1">
-            <button type="button" (click)="toggleDropdown()"
-              class="input !m-0 flex h-9 w-full cursor-pointer items-center justify-between rounded-lg border-slate-200 bg-white px-3 py-0 text-left text-xs">
-              <span *ngIf="selectedPackagingTemplate" class="font-semibold text-slate-900">
-                {{ selectedPackagingTemplate.name }} <span class="font-mono text-[11px] text-slate-400">({{ selectedPackagingTemplate.code }})</span>
-              </span>
-              <span *ngIf="!selectedPackagingTemplate" class="text-slate-400">
-                -- Select template --
-              </span>
-              <i class="fa fa-chevron-down text-[11px] text-slate-400"></i>
-            </button>
+      <!-- Packaging Template Selector (Add Mode) -->
+      <div *ngIf="!isEditMode" class="mb-4 space-y-2.5 border-b border-slate-100 pb-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-700">Packaging template</span>
+          <button type="button" (click)="startCustomPack()"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-selectedobj transition hover:opacity-80">
+            <i class="fa fa-plus text-[10px]"></i>
+            <span>New template</span>
+          </button>
+        </div>
 
-            <div *ngIf="isDropdownOpen" class="fixed inset-0 z-10 cursor-default" (click)="isDropdownOpen = false"></div>
+        <div class="relative">
+          <button type="button" (click)="toggleDropdown()"
+            class="input !m-0 flex h-10 w-full cursor-pointer items-center justify-between rounded-lg border-slate-200 bg-slate-50/70 px-3 py-0 text-left text-xs">
+            <span *ngIf="selectedPackagingTemplate" class="font-semibold text-slate-900">
+              {{ selectedPackagingTemplate.name }} <span class="font-mono text-[11px] text-slate-400">({{ selectedPackagingTemplate.code }})</span>
+            </span>
+            <span *ngIf="!selectedPackagingTemplate" class="font-medium text-slate-700">
+              None (Custom)
+            </span>
+            <i class="fa fa-chevron-down text-[11px] text-slate-400"></i>
+          </button>
 
-            <div *ngIf="isDropdownOpen"
-              class="absolute z-20 mt-1.5 flex max-h-64 w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
-              <div class="flex items-center gap-2 border-b border-slate-100 bg-slate-50 p-2">
-                <i class="fa fa-search shrink-0 text-xs text-slate-400"></i>
-                <input type="text" [(ngModel)]="searchQuery" [ngModelOptions]="{ standalone: true }"
-                  placeholder="Search templates..."
-                  class="w-full bg-transparent py-1 text-xs text-slate-900 outline-none"
-                  (click)="$event.stopPropagation()" />
-                <button *ngIf="searchQuery" type="button" (click)="searchQuery = ''; $event.stopPropagation()" class="text-xs text-slate-400 hover:text-slate-600">
-                  <i class="fa fa-times"></i>
-                </button>
+          <div *ngIf="isDropdownOpen" class="fixed inset-0 z-10 cursor-default" (click)="isDropdownOpen = false"></div>
+
+          <div *ngIf="isDropdownOpen"
+            class="absolute z-20 mt-1.5 flex max-h-64 w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
+            <div class="flex items-center gap-2 border-b border-slate-100 bg-slate-50 p-2">
+              <i class="fa fa-search shrink-0 text-xs text-slate-400"></i>
+              <input type="text" [(ngModel)]="searchQuery" [ngModelOptions]="{ standalone: true }"
+                placeholder="Search templates..."
+                class="w-full bg-transparent py-1 text-xs text-slate-900 outline-none"
+                (click)="$event.stopPropagation()" />
+              <button *ngIf="searchQuery" type="button" (click)="searchQuery = ''; $event.stopPropagation()" class="text-xs text-slate-400 hover:text-slate-600">
+                <i class="fa fa-times"></i>
+              </button>
+            </div>
+
+            <div class="max-h-48 divide-y divide-slate-100 overflow-y-auto">
+              <div (click)="selectTemplateFromDropdown(null)"
+                class="flex cursor-pointer items-center justify-between px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
+                <span>None (Custom)</span>
               </div>
 
-              <div class="max-h-48 divide-y divide-slate-100 overflow-y-auto">
-                <div (click)="selectTemplateFromDropdown(null)"
-                  class="flex cursor-pointer items-center justify-between px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50">
-                  <span>None (Clear Selection)</span>
+              <div *ngFor="let template of filteredTemplates" (click)="selectTemplateFromDropdown(template)"
+                class="flex cursor-pointer items-center justify-between px-3 py-2 text-xs transition-colors"
+                [ngClass]="selectedPackagingTemplateId === template.id ? 'bg-selectedobj/10 text-selectedobj font-semibold' : 'text-slate-800 hover:bg-slate-50'">
+                <div class="flex flex-col">
+                  <span>{{ template.name }}</span>
+                  <span class="mt-0.5 text-[10px] text-slate-400">Pattern Code: {{ template.code }}</span>
                 </div>
+                <i *ngIf="selectedPackagingTemplateId === template.id" class="fa fa-check text-xs text-selectedobj"></i>
+              </div>
 
-                <div *ngFor="let template of filteredTemplates" (click)="selectTemplateFromDropdown(template)"
-                  class="flex cursor-pointer items-center justify-between px-3 py-2 text-xs transition-colors"
-                  [ngClass]="selectedPackagingTemplateId === template.id ? 'bg-selectedobj/10 text-selectedobj font-semibold' : 'text-slate-800 hover:bg-slate-50'">
-                  <div class="flex flex-col">
-                    <span>{{ template.name }}</span>
-                    <span class="mt-0.5 text-[10px] text-slate-400">Pattern Code: {{ template.code }}</span>
-                  </div>
-                  <i *ngIf="selectedPackagingTemplateId === template.id" class="fa fa-check text-xs text-selectedobj"></i>
-                </div>
-
-                <div *ngIf="filteredTemplates.length === 0" class="px-3 py-4 text-center text-xs text-slate-400">
-                  No matching templates found.
-                </div>
+              <div *ngIf="filteredTemplates.length === 0" class="px-3 py-4 text-center text-xs text-slate-400">
+                No matching templates found.
               </div>
             </div>
           </div>
-
-          <button type="button" (click)="startCustomPack()"
-            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-selectedobj px-3 text-xs font-semibold text-white transition hover:opacity-90"
-            title="Start a custom template" aria-label="Start a custom template">
-            <i class="fa fa-plus text-[11px]"></i>
-            <span>Custom template</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Compact pack hierarchy rows -->
-      <div *ngIf="uomRows.length > 0" class="overflow-hidden rounded-lg border border-slate-200">
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50/70 text-left text-xs uppercase tracking-wide text-slate-500">
-                <th class="px-3.5 py-2">Pack unit</th>
-                <th class="w-56 px-3.5 py-2">Conversion</th>
-                <th class="px-3.5 py-2">Parent unit</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr *ngFor="let row of uomRows; let i = index">
-                <td class="px-3.5 py-2">
-                  <select class="input w-full border-slate-200" [(ngModel)]="row.uomId"
-                    [name]="'uom_' + i" (ngModelChange)="onUomChange(i)"
-                    [disabled]="isEditMode && !!row.conversionId">
-                    <option value="" translate>PRICING.SELECT_UOM</option>
-                    <option *ngFor="let u of uomOptions" [value]="u.value">{{ u.label }}</option>
-                  </select>
-                </td>
-                <td class="px-3.5 py-2">
-                  <div class="flex items-center gap-2">
-                    <span class="whitespace-nowrap text-xs font-medium text-slate-500">1 {{ row.uomName || 'unit' }} =</span>
-                    <input class="input w-full border-slate-200" type="number" step="0.01" min="0.01" [(ngModel)]="row.convFactor"
-                      (ngModelChange)="syncPackPricesFromBase(false, false)"
-                      [name]="'conv_' + i" placeholder="12" aria-label="Conversion factor" />
-                  </div>
-                </td>
-                <td class="px-3.5 py-2">
-                  <select class="input w-full border-slate-200" [(ngModel)]="row.convUnit" [name]="'convUnit_' + i"
-                    (ngModelChange)="syncPackPricesFromBase(false, false)"
-                    [disabled]="i === 0 || (isEditMode && !!row.conversionId)">
-                    <option *ngFor="let opt of getConvUnitOptions(i)" [value]="opt">{{ opt }}</option>
-                  </select>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div *ngIf="(uomRows.length > 0 || isEditMode) && !selectedPackagingTemplate" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-selectedobj/30 bg-white px-3 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/10"
-            (click)="addUomRow()">
-            <i class="fa fa-plus text-[10px]"></i>
-            <span>{{ isEditMode ? 'Add packaging unit' : 'Add level' }}</span>
-          </button>
-          <button *ngIf="isEditMode" type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-selectedobj px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            [disabled]="isUpdatingUomConversions || !hasUomConversionChanges"
-            (click)="updateUomConversionsOnly()">
-            <i class="fa fa-balance-scale text-[10px]" aria-hidden="true"></i>
-            {{ isUpdatingUomConversions ? 'Updating…' : 'Update UOM conversions' }}
-          </button>
         </div>
 
-        <div *ngIf="!isEditMode" class="flex flex-wrap items-center gap-3">
-          <label class="m-0 inline-flex h-8 cursor-pointer items-center gap-2 text-xs font-medium leading-none text-slate-600">
+        <div *ngIf="!selectedPackagingTemplate && uomRows.length > 0" class="space-y-2 pt-1">
+          <label class="m-0 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
             <input type="checkbox" class="peer sr-only" [(ngModel)]="saveAsTemplate" [ngModelOptions]="{ standalone: true }" />
             <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
             <span>Save as template</span>
@@ -151,98 +91,177 @@
               required
               placeholder="Template name *"
               [class.border-rose-400]="templateNameError"
-              class="input !m-0 h-8 w-56 rounded-lg border-slate-200 px-3 py-0 text-xs" />
+              class="input !m-0 h-9 w-full rounded-lg border-slate-200 px-3 py-0 text-xs" />
             <span *ngIf="templateNameError" class="mt-1 text-[11px] text-rose-600">
               Template name is required.
             </span>
           </div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- ══════════════════════════════════════════════════════════════════════
-       SECTION 2 — UNIFIED PRICING TABLE (BASE + PACK UNITS)
-  ══════════════════════════════════════════════════════════════════════════ -->
-  <section class="border-t border-slate-100 pt-5">
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
-      <div>
-        <h3 class="text-base font-semibold text-slate-900">2. Prices</h3>
-        <p class="mt-0.5 text-sm text-slate-500">Set prices for your base unit and any pack units defined above.</p>
-      </div>
-      <button *ngIf="hasPackUnits" type="button" (click)="autoFillPackPrices()"
-        class="rounded-lg border border-selectedobj/30 bg-selectedobj/10 px-3 py-1.5 text-xs font-medium text-selectedobj transition hover:bg-selectedobj/20">
-        Auto-fill pack prices from base
-      </button>
-    </div>
-
-    <div class="overflow-hidden rounded-lg border border-slate-200">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm" [ngClass]="hasVariants ? 'min-w-[1120px]' : 'min-w-[900px]'">
+      <!-- Pack Conversion Table -->
+      <div *ngIf="uomRows.length > 0" class="overflow-x-auto">
+        <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/70 text-left text-xs uppercase tracking-wide text-slate-500">
-              <th class="w-44 px-3.5 py-2.5" translate>PRICING.UOM</th>
-              <th class="w-64 px-3.5 py-2.5" translate>PRICING.PRICE_LIST</th>
-              <th class="w-44 px-3.5 py-2.5" translate>PRICING.UNIT_PRICE</th>
-              <th class="w-40 px-3.5 py-2.5">Min / Max Qty</th>
-              <th *ngIf="hasVariants" class="w-64 px-3.5 py-2.5" translate>INVENTORY.PRODUCT_VARIANT</th>
-              <th class="w-56 px-3.5 py-2.5" translate>INVENTORY.CODE_BAR</th>
-              <th class="w-12 px-3.5 py-2.5 text-right"></th>
+            <tr class="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+              <th class="pb-2 pr-2">Pack</th>
+              <th class="w-24 pb-2 px-1">Qty</th>
+              <th class="pb-2 pl-2">Parent</th>
+              <th *ngIf="!selectedPackagingTemplate" class="w-8 pb-2"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let row of uomRows; let i = index">
+              <td class="py-2.5 pr-2">
+                <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
+                  [(ngModel)]="row.uomId"
+                  [name]="'uom_' + i" (ngModelChange)="onUomChange(i)"
+                  [disabled]="isEditMode && !!row.conversionId">
+                  <option value="" translate>PRICING.SELECT_UOM</option>
+                  <option *ngFor="let u of uomOptions" [value]="u.value">{{ u.label }}</option>
+                </select>
+              </td>
+              <td class="px-1 py-2.5">
+                <div class="flex items-center gap-1.5">
+                  <input class="input !m-0 h-9 w-16 rounded-lg border-slate-200 bg-slate-50/60 px-2 text-center font-mono text-xs"
+                    type="number" step="0.01" min="0.01" [(ngModel)]="row.convFactor"
+                    (ngModelChange)="syncPackPricesFromBase(false, false)"
+                    [name]="'conv_' + i" placeholder="12" aria-label="Conversion factor" />
+                  <span class="text-xs text-slate-400">&times;</span>
+                </div>
+              </td>
+              <td class="py-2.5 pl-2">
+                <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
+                  [(ngModel)]="row.convUnit" [name]="'convUnit_' + i"
+                  (ngModelChange)="syncPackPricesFromBase(false, false)"
+                  [disabled]="i === 0 || (isEditMode && !!row.conversionId)">
+                  <option *ngFor="let opt of getConvUnitOptions(i)" [value]="opt">{{ opt }}</option>
+                </select>
+              </td>
+              <td *ngIf="!selectedPackagingTemplate" class="py-2.5 pl-1 text-right">
+                <button *ngIf="!(isEditMode && row.conversionId)" type="button"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  (click)="removeUomRow(i)" aria-label="Remove pack level">
+                  <i class="fa fa-trash text-xs"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Left Column Actions -->
+      <div *ngIf="!selectedPackagingTemplate" class="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <button type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-selectedobj transition hover:opacity-80"
+          (click)="addUomRow()">
+          <i class="fa fa-plus text-[10px]"></i>
+          <span>{{ isEditMode ? 'Add packaging unit' : 'Add pack level' }}</span>
+        </button>
+
+        <button *ngIf="isEditMode" type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-selectedobj px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="isUpdatingUomConversions || !hasUomConversionChanges"
+          (click)="updateUomConversionsOnly()">
+          <i class="fa fa-balance-scale text-[10px]" aria-hidden="true"></i>
+          {{ isUpdatingUomConversions ? 'Updating…' : 'Update UOM conversions' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         RIGHT COLUMN — 2. PRICES
+    ═════════════════════════════════════════════════════════════════════ -->
+    <section class="pt-5 lg:pl-6 lg:pt-0">
+      <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">2. Prices</h3>
+          <p class="mt-0.5 text-xs text-slate-500">Set prices for your base unit and pack tiers.</p>
+        </div>
+        <button *ngIf="hasPackUnits" type="button" (click)="autoFillPackPrices()"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-selectedobj/10 px-3 py-1.5 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/20">
+          <i class="fa fa-magic text-[11px]"></i>
+          <span>Auto-fill from base</span>
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" [ngClass]="hasVariants ? 'min-w-[820px]' : 'min-w-[660px]'">
+          <thead>
+            <tr class="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+              <th class="w-36 pb-2.5 pr-2">Unit</th>
+              <th class="w-40 pb-2.5 px-2">Price list</th>
+              <th class="w-32 pb-2.5 px-2">Unit price</th>
+              <th class="w-36 pb-2.5 px-2">Qty range</th>
+              <th *ngIf="hasVariants" class="w-36 pb-2.5 px-2">Variant</th>
+              <th class="w-40 pb-2.5 px-2">Barcode</th>
+              <th class="w-8 pb-2.5"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <ng-container *ngFor="let row of pricingRows; let i = index">
               <tr>
-                <td class="px-3.5 py-2.5">
-                  <select class="input w-full border-slate-200" [class.border-rose-400]="row.duplicateError"
+                <td class="py-2.5 pr-2">
+                  <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
+                    [class.border-rose-400]="row.duplicateError"
                     [(ngModel)]="row.uomId" [name]="'unit_' + i" (ngModelChange)="onPricingChange(i)">
                     <option *ngFor="let u of availableUnits" [ngValue]="u.uomId">{{ u.label }}</option>
                   </select>
                 </td>
-                <td class="px-3.5 py-2.5">
-                  <select class="input w-full border-slate-200" [class.border-rose-400]="row.duplicateError"
+                <td class="px-2 py-2.5">
+                  <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
+                    [class.border-rose-400]="row.duplicateError"
                     [(ngModel)]="row.priceListId" [name]="'pl_' + i" (ngModelChange)="onPricingChange(i)">
                     <option [ngValue]="null" translate>PRICING.SELECT</option>
                     <option *ngFor="let pl of availablePriceLists(i)" [ngValue]="pl.id">{{ pl.name }}</option>
                   </select>
                 </td>
-                <td class="px-3.5 py-2.5">
-                  <div class="relative">
-                    <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-semibold text-slate-500">{{ currencySymbol }}</span>
-                    <input class="input price-input w-full border-slate-200 pl-10" type="number" step="0.000001" min="0" [(ngModel)]="row.price"
+                <td class="px-2 py-2.5">
+                  <div class="relative flex h-9 items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50/60 focus-within:border-selectedobj focus-within:ring-2 focus-within:ring-selectedobj/15">
+                    <span class="pl-2.5 pr-1 text-xs font-semibold text-slate-500">{{ currencySymbol.trim() }}</span>
+                    <input class="w-full border-0 bg-transparent pr-2.5 text-xs font-medium text-slate-900 outline-none"
+                      type="number" step="0.000001" min="0" [(ngModel)]="row.price"
                       (ngModelChange)="onPricingPriceChange(i)" [name]="'price_' + i" placeholder="0.00" />
                   </div>
                 </td>
-                <td class="px-3.5 py-2.5">
-                  <div class="grid grid-cols-2 gap-2">
-                    <input class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="row.minQty" [name]="'minQty_' + i"
-                      placeholder="Min" aria-label="Minimum quantity" />
-                    <input class="input w-full border-slate-200" type="number" min="0" [(ngModel)]="row.maxQty" [name]="'maxQty_' + i"
+                <td class="px-2 py-2.5">
+                  <div class="flex items-center gap-1.5">
+                    <input class="input !m-0 h-9 w-14 rounded-lg border-slate-200 bg-slate-50/60 px-2 text-center text-xs"
+                      type="number" min="0" [(ngModel)]="row.minQty" [name]="'minQty_' + i"
+                      placeholder="1" aria-label="Minimum quantity" />
+                    <span class="text-xs text-slate-400">-</span>
+                    <input class="input !m-0 h-9 w-14 rounded-lg border-slate-200 bg-slate-50/60 px-2 text-center text-xs"
+                      type="number" min="0" [(ngModel)]="row.maxQty" [name]="'maxQty_' + i"
                       placeholder="Max" aria-label="Maximum quantity" />
                   </div>
                 </td>
-                <td *ngIf="hasVariants" class="px-3.5 py-2.5">
-                  <select class="input w-full border-slate-200" [(ngModel)]="row.productVariantId"
+                <td *ngIf="hasVariants" class="px-2 py-2.5">
+                  <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
+                    [(ngModel)]="row.productVariantId"
                     [name]="'baseVariant_' + i" (ngModelChange)="onPricingChange(i)">
                     <option [ngValue]="null" translate>INVENTORY.SELECT_PRODUCT_VARIANT</option>
                     <option *ngFor="let variant of productVariants" [ngValue]="variant.id">{{ variant.name }}</option>
                   </select>
                 </td>
-                <td class="px-3.5 py-2.5">
-                  <input class="input w-full border-slate-200" type="text" [(ngModel)]="row.barcode"
-                    [name]="'baseBarcode_' + i" [placeholder]="'INVENTORY.ENTER' | translate" />
+                <td class="px-2 py-2.5">
+                  <div class="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 focus-within:border-selectedobj focus-within:ring-2 focus-within:ring-selectedobj/15">
+                    <i class="fa fa-barcode text-xs text-slate-400"></i>
+                    <input class="w-full border-0 bg-transparent font-mono text-xs text-slate-900 placeholder-slate-400 outline-none"
+                      type="text" [(ngModel)]="row.barcode"
+                      [name]="'baseBarcode_' + i" placeholder="Enter code" />
+                  </div>
                 </td>
-                <td class="px-3.5 py-2.5 text-right">
+                <td class="py-2.5 pl-1 text-right">
                   <button *ngIf="pricingRows.length > 1 || (isEditMode && row.id)" type="button"
                     class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
                     [disabled]="row.isDeleting"
                     (click)="removePricingRow(i)" aria-label="Remove price row" title="Remove price row">
-                    <i class="fa fa-trash" aria-hidden="true"></i>
+                    <i class="fa fa-trash text-xs" aria-hidden="true"></i>
                   </button>
                 </td>
               </tr>
               <tr *ngIf="row.duplicateError">
-                <td [attr.colspan]="hasVariants ? 7 : 6" class="bg-rose-50/50 px-3.5 py-1.5 text-xs text-rose-600">
+                <td [attr.colspan]="hasVariants ? 7 : 6" class="bg-rose-50/50 px-3 py-1.5 text-xs text-rose-600">
                   <i class="fa fa-exclamation-circle mr-1" aria-hidden="true"></i>
                   <span translate>PRICING.DUPLICATE_ERROR</span>
                 </td>
@@ -251,34 +270,46 @@
           </tbody>
         </table>
       </div>
-    </div>
 
-    <div class="mt-2.5">
-      <button type="button"
-        class="inline-flex items-center gap-1.5 text-xs font-medium text-selectedobj transition hover:opacity-80"
-        (click)="addPricingRow()">
-        + Add price row
-      </button>
-    </div>
-  </section>
+      <div class="mt-3">
+        <button type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-selectedobj transition hover:opacity-80"
+          (click)="addPricingRow()">
+          <i class="fa fa-plus text-[10px]"></i>
+          <span>Add price tier</span>
+        </button>
+      </div>
+    </section>
+  </div>
 
   <!-- ══════════════════════════════════════════════════════════════════════
-       SUBMIT
+       FOOTER ACTIONS
   ══════════════════════════════════════════════════════════════════════════ -->
-  <div class="mt-6 flex min-h-10 flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
-    <ng-container *ngIf="isEditMode; else createPricingAction">
-      <button class="wizard-edit-action wizard-edit-action-secondary" type="button" [disabled]="!hasBarcodeChanges" (click)="updateBarcodesOnly()">
-        <i class="fa fa-barcode" aria-hidden="true"></i>
-        Update barcodes
-      </button>
-      <button class="wizard-edit-action wizard-edit-action-primary" type="button" [disabled]="!hasPriceChanges" (click)="updatePricesOnly()">
-        <i class="fa fa-save" aria-hidden="true"></i>
-        Update prices
-      </button>
-    </ng-container>
-    <ng-template #createPricingAction>
-      <button class="btn-primary h-10 !w-auto px-6" type="button" (click)="onSubmit()" translate>INVENTORY.SUBMIT</button>
-    </ng-template>
+  <div class="mt-6 flex min-h-10 flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+    <button type="button" (click)="backStep.emit()"
+      class="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800">
+      <i class="fa fa-arrow-left text-xs"></i>
+      <span>Back to {{ previousStepLabel }}</span>
+    </button>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <ng-container *ngIf="isEditMode; else createPricingAction">
+        <button class="wizard-edit-action wizard-edit-action-secondary" type="button" [disabled]="!hasBarcodeChanges" (click)="updateBarcodesOnly()">
+          <i class="fa fa-barcode" aria-hidden="true"></i>
+          Update barcodes
+        </button>
+        <button class="wizard-edit-action wizard-edit-action-primary" type="button" [disabled]="!hasPriceChanges" (click)="updatePricesOnly()">
+          <i class="fa fa-save" aria-hidden="true"></i>
+          Update prices
+        </button>
+      </ng-container>
+      <ng-template #createPricingAction>
+        <button class="wizard-edit-action wizard-edit-action-primary" type="button" (click)="onSubmit()">
+          <i class="fa fa-check" aria-hidden="true"></i>
+          <span>Save pricing</span>
+        </button>
+      </ng-template>
+    </div>
   </div>
 
   <div

@@ -1,113 +1,112 @@
 <section class="min-h-full bg-[#f8fafc]">
-  <div class="w-full px-4 py-6 sm:px-6 lg:px-8">
-    <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+  <!-- Top White Header Bar -->
+  <header class="border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6 lg:px-8">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
-        <button type="button" (click)="goBack()" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-900" aria-label="Back">
-          <i class="fa fa-arrow-left"></i>
+        <button type="button" (click)="goBack()"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+          aria-label="Back">
+          <i class="fa fa-arrow-left text-xs"></i>
         </button>
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <h1 class="text-2xl font-semibold leading-tight tracking-tight text-slate-900">
+            <h1 class="text-xl font-semibold leading-tight tracking-tight text-slate-900">
               {{ isEditMode ? 'Edit product' : (productName === 'Untitled product' ? 'New product' : productName) }}
             </h1>
             <span *ngIf="productSku"
-              class="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
+              class="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-600">
               {{ productSku }}
             </span>
           </div>
-          <p class="mt-0.5 text-sm text-slate-500">Complete each step to create a catalog product.</p>
+          <p class="mt-0.5 text-xs text-slate-500">Complete each step to create a catalog product.</p>
         </div>
       </div>
-    </div>
 
-    <div class="mb-4 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Product creation steps">
-      <button
-        *ngFor="let tab of roleTabs"
-        type="button"
-        (click)="setActiveTab(tab)"
-        class="inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition"
-        [ngClass]="roleActiveTab === tab ? 'border-selectedobj bg-selectedobj text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600'"
-      >
-        <i *ngIf="isStepComplete(tab); else mobileStepIcon" class="fa fa-check text-[10px]"></i>
-        <ng-template #mobileStepIcon><i class="fa {{ stepIcons[tab] }} text-[11px]"></i></ng-template>
-        {{ tabMeta[tab]?.title }}
-      </button>
+      <!-- 4 Product Toggles Pill Bar -->
+      <div class="flex flex-wrap items-center divide-y divide-slate-200 rounded-full border border-slate-200 bg-white sm:divide-x sm:divide-y-0">
+        <label class="m-0 flex cursor-pointer items-center gap-2 px-3.5 py-1.5">
+          <i class="fa fa-cash-register text-xs text-selectedobj"></i>
+          <span class="text-xs font-medium text-slate-700" translate>INVENTORY.IS_SALE_ITEM</span>
+          <input type="checkbox" class="peer sr-only" [checked]="sellableEnabled" (change)="setSellableEnabled($event)" />
+          <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
+        </label>
+        <label class="m-0 flex cursor-pointer items-center gap-2 px-3.5 py-1.5">
+          <i class="fa fa-shopping-bag text-xs text-selectedobj"></i>
+          <span class="text-xs font-medium text-slate-700" translate>INVENTORY.IS_PURCHASE_ITEM</span>
+          <input type="checkbox" class="peer sr-only" [checked]="purchasableEnabled" (change)="setPurchasableEnabled($event)" />
+          <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
+        </label>
+        <label class="m-0 flex cursor-pointer items-center gap-2 px-3.5 py-1.5">
+          <i class="fa fa-cubes text-xs text-selectedobj"></i>
+          <span class="text-xs font-medium text-slate-700">Variants</span>
+          <input type="checkbox" class="peer sr-only" [checked]="variantsEnabled" (change)="setVariantsEnabled($event)" />
+          <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
+        </label>
+        <label class="m-0 flex cursor-pointer items-center gap-2 px-3.5 py-1.5">
+          <i class="fa fa-warehouse text-xs text-selectedobj"></i>
+          <span class="text-xs font-medium text-slate-700">Track inventory</span>
+          <input type="checkbox" class="peer sr-only" [checked]="inventoryTrackingEnabled" (change)="setInventoryTrackingEnabled($event)" />
+          <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
+        </label>
+      </div>
     </div>
+  </header>
 
-    <div class="grid overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-200 lg:grid-cols-[240px_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
-      <aside class="hidden bg-slate-50/50 p-4 lg:block">
-        <p class="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Product setup</p>
-        <nav class="space-y-1" aria-label="Product creation steps">
-          <button
-            *ngFor="let tab of roleTabs; let index = index"
-            type="button"
-            (click)="setActiveTab(tab)"
-            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition"
-            [class.product-step-active]="roleActiveTab === tab"
-            [ngClass]="roleActiveTab === tab ? 'bg-selectedobj/10 font-semibold text-selectedobj' : 'text-slate-600 hover:bg-slate-50'"
-          >
-            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px]"
-              [ngClass]="isStepComplete(tab) ? 'border-emerald-500 bg-emerald-500 text-white' : (roleActiveTab === tab ? 'border-selectedobj text-selectedobj' : 'border-slate-300 text-slate-500')">
-              <i *ngIf="isStepComplete(tab); else desktopStepIcon" class="fa fa-check"></i>
-              <ng-template #desktopStepIcon><i class="fa {{ stepIcons[tab] }} text-[10px]"></i></ng-template>
-            </span>
-            <span class="min-w-0">
-              <span class="block truncate">{{ tabMeta[tab]?.title }}</span>
-              <span class="block truncate text-[11px] font-normal text-slate-400">{{ tabMeta[tab]?.subtitle }}</span>
-            </span>
-          </button>
-        </nav>
-        <div class="mt-4 space-y-3 border-t border-slate-100 pt-3">
-          <label class="flex cursor-pointer items-center justify-between gap-3">
-            <span class="text-xs text-slate-600" translate>INVENTORY.IS_SALE_ITEM</span>
-            <input type="checkbox" class="peer sr-only" [checked]="sellableEnabled" (change)="setSellableEnabled($event)" />
-            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-3">
-            <span class="text-xs text-slate-600" translate>INVENTORY.IS_PURCHASE_ITEM</span>
-            <input type="checkbox" class="peer sr-only" [checked]="purchasableEnabled" (change)="setPurchasableEnabled($event)" />
-            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-3">
-            <span class="text-xs text-slate-600">Variants</span>
-            <input type="checkbox" class="peer sr-only" [checked]="variantsEnabled" (change)="setVariantsEnabled($event)" />
-            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-3">
-            <span class="text-xs text-slate-600">Track inventory</span>
-            <input type="checkbox" class="peer sr-only" [checked]="inventoryTrackingEnabled" (change)="setInventoryTrackingEnabled($event)" />
-            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
-          </label>
-        </div>
-      </aside>
+  <!-- Horizontal Folder-Style Step Tabs -->
+  <nav class="flex w-full overflow-x-auto border-b border-slate-200 bg-[#f8fafc] px-4 pt-3 sm:px-6 lg:px-8" aria-label="Product creation steps">
+    <button
+      *ngFor="let tab of roleTabs"
+      type="button"
+      (click)="setActiveTab(tab)"
+      class="relative flex flex-1 items-center justify-center gap-2.5 whitespace-nowrap px-4 py-3 text-sm transition"
+      [ngClass]="roleActiveTab === tab
+        ? 'z-10 -mb-px rounded-t-xl border border-b-0 border-slate-200 border-t-2 border-t-selectedobj bg-white font-semibold text-selectedobj'
+        : 'border-b border-transparent text-slate-600 hover:text-slate-900'"
+    >
+      <span *ngIf="roleActiveTab === tab; else inactiveOrDoneIcon"
+        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-selectedobj text-[11px] text-white">
+        <i class="fa {{ stepIcons[tab] }}"></i>
+      </span>
+      <ng-template #inactiveOrDoneIcon>
+        <span *ngIf="isStepComplete(tab); else inactiveTabIcon"
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-selectedobj/15 text-[10px] text-selectedobj">
+          <i class="fa fa-check"></i>
+        </span>
+        <ng-template #inactiveTabIcon>
+          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-[11px] text-slate-400">
+            <i class="fa {{ stepIcons[tab] }}"></i>
+          </span>
+        </ng-template>
+      </ng-template>
+      <span class="truncate">{{ tabMeta[tab]?.title }}</span>
+    </button>
+  </nav>
 
-      <main class="min-w-0 p-5 sm:p-6">
-        <div class="relative flex flex-col">
-      <div *ngIf="isLoading" class="py-12 text-center text-sm text-slate-500">Loading product…</div>
-      <ng-container *ngIf="!isLoading">
-      <div *ngIf="roleActiveTab === 'Basics'">
-        <fieldset [disabled]="isEditMode" class="min-w-0 border-0 p-0">
-          <add-item-detail [isEditMode]="isEditMode" [showActions]="!isEditMode" (stepComplete)="onStepComplete()"></add-item-detail>
-        </fieldset>
+  <!-- Main Content Surface -->
+  <div class="w-full bg-white">
+    <main class="min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+      <div class="relative flex flex-col">
+        <div *ngIf="isLoading" class="py-12 text-center text-sm text-slate-500">Loading product…</div>
+        <ng-container *ngIf="!isLoading">
+          <div *ngIf="roleActiveTab === 'Basics'">
+            <fieldset [disabled]="isEditMode" class="min-w-0 border-0 p-0">
+              <add-item-detail [isEditMode]="isEditMode" [showActions]="!isEditMode" (stepComplete)="onStepComplete()"></add-item-detail>
+            </fieldset>
+          </div>
+          <div *ngIf="roleActiveTab === 'Product Variants'">
+            <app-packaging [isEditMode]="isEditMode" (stepComplete)="onStepComplete()" (backStep)="goToPreviousStep()"></app-packaging>
+          </div>
+          <div *ngIf="roleActiveTab === 'Inventory Details'">
+            <add-inventory-detail [isEditMode]="isEditMode" [previousStepLabel]="previousStepTitle" (stepComplete)="onStepComplete()" (backStep)="goToPreviousStep()"></add-inventory-detail>
+          </div>
+          <div *ngIf="roleActiveTab === 'Recipe'">
+            <app-recipe-detail (stepComplete)="onStepComplete()"></app-recipe-detail>
+          </div>
+          <div *ngIf="roleActiveTab === 'Prices'">
+            <add-price [isEditMode]="isEditMode" [previousStepLabel]="previousStepTitle" (stepComplete)="onStepComplete()" (backStep)="goToPreviousStep()"></add-price>
+          </div>
+        </ng-container>
       </div>
-      <!-- <div *ngIf="roleActiveTab === 'Dimensions'">
-        <add-dimension></add-dimension>
-      </div> -->
-       <div *ngIf="roleActiveTab === 'Product Variants'">
-        <app-packaging [isEditMode]="isEditMode" (stepComplete)="onStepComplete()"></app-packaging>
-      </div>
-      <div *ngIf="roleActiveTab === 'Inventory Details'">
-        <add-inventory-detail [isEditMode]="isEditMode" (stepComplete)="onStepComplete()"></add-inventory-detail>
-      </div>
-      <div *ngIf="roleActiveTab === 'Recipe'">
-        <app-recipe-detail (stepComplete)="onStepComplete()"></app-recipe-detail>
-      </div>
-      <div *ngIf="roleActiveTab === 'Prices'">
-        <add-price [isEditMode]="isEditMode" (stepComplete)="onStepComplete()"></add-price>
-      </div>
-      </ng-container>
-        </div>
-      </main>
-    </div>
+    </main>
   </div>
 </section>

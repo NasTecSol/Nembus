@@ -339,8 +339,18 @@ export class ApprovalPoliciesComponent implements OnInit {
     );
   }
   domainFor(code: string): ApprovalDomain {
+    const domainCodes: Record<string, string> = {
+      goods_receipt_note: 'goods_receipt',
+      goods_receipt_notes: 'goods_receipt',
+      purchase_orders: 'purchase_order',
+      transfer_request: 'transfer',
+      transfer_requests: 'transfer',
+      price_changes: 'price_change',
+      oversell_invoice: 'oversell',
+    };
+    const mappedCode = domainCodes[code] ?? code;
     return (
-      this.domains.find((domain) => domain.code === code) ?? {
+      this.domains.find((domain) => domain.code === mappedCode) ?? {
         ...this.domains.find((domain) => domain.code === 'transfer')!,
         code,
         name: code,
@@ -352,19 +362,18 @@ export class ApprovalPoliciesComponent implements OnInit {
     );
   }
   ruleChips(policy: ApprovalPolicy): string[] {
-    if (!policy.requiresApproval) return [];
     const domainRules = this.domainFor(policy.domain).rules ?? [];
     return Object.entries(policy.rules ?? {})
-      .filter(
-        ([, value]) =>
-          value !== false && value !== null && value !== undefined,
-      )
       .map(([key, value]) => {
         const def = domainRules.find((r) => r.key === key);
         const label = def ? this.localized(def.label) : key;
-        if (typeof value !== 'number') return label;
-        const unit = key.endsWith('_pct') ? '%' : '';
-        return `${label}: ${value}${unit}`;
+        const formattedValue =
+          typeof value === 'object' && value !== null
+            ? (JSON.stringify(value) ?? String(value))
+            : String(value);
+        const unit =
+          typeof value === 'number' && key.endsWith('_pct') ? '%' : '';
+        return `${label}: ${formattedValue}${unit}`;
       });
   }
   ruleFor(policy: ApprovalPolicy): string {
