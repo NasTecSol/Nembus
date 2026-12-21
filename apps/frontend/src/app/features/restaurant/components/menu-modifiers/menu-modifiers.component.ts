@@ -384,16 +384,6 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
     }
   }
 
-  getMockModifiers(): MenuItemModifier[] {
-    return [
-      { id: 1, menu_item_id: 101, modifier_name: "Extra Cheddar Cheese", modifier_type: "Add-on", price_adjustment: "3.00", is_active: true, display_order: 1 },
-      { id: 2, menu_item_id: 101, modifier_name: "Double Patty", modifier_type: "Add-on", price_adjustment: "10.00", is_active: true, display_order: 2 },
-      { id: 3, menu_item_id: 101, modifier_name: "Gluten-Free Bun", modifier_type: "Bun", price_adjustment: "4.00", is_active: true, display_order: 3 },
-      { id: 4, menu_item_id: 102, modifier_name: "Extra Truffle Sauce", modifier_type: "Add-on", price_adjustment: "4.00", is_active: true, display_order: 1 },
-      { id: 5, menu_item_id: 102, modifier_name: "Extra Mushrooms", modifier_type: "Add-on", price_adjustment: "3.50", is_active: true, display_order: 2 }
-    ];
-  }
-
   filterModifiers(): void {
     let result = [...this.modifiers];
 

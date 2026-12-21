@@ -795,7 +795,31 @@ export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
   }
 
   public exportRecords(): void {
-    this.toasty.success('Exporting full goods receipt register to Excel / CSV...', 'Export Started');
+    const records = this.filteredReceipts.length > 0 ? this.filteredReceipts : this.allReceipts;
+    if (records.length === 0) {
+      this.toasty.warning('No goods receipts available to export.', 'Export Warning');
+      return;
+    }
+    const headers = ['GRN Number', 'PO Number', 'Supplier', 'Supplier Code', 'Delivery Note', 'Receipt Date', 'Receipt Time', 'Received By', 'Status', 'SKU Count', 'Received Qty', 'Rejected Qty'];
+    const rows = records.map(r => [
+      r.grn_number, r.po_number || '', r.supplier_name || '', r.supplier_code || '', r.delivery_note_number || '',
+      r.receipt_date || '', r.receipt_time || '', r.received_by_name || '', r.status_label || r.status || '',
+      r.sku_count ?? '', r.total_received_qty ?? '', r.total_rejected_qty ?? ''
+    ].map(v => this.csvCell(v)).join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `goods-receipts-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.toasty.success(`Exported ${records.length} goods receipt(s) to CSV.`, 'CSV Exported');
+  }
+
+  private csvCell(value: unknown): string {
+    return `"${String(value ?? '').replace(/"/g, '""')}"`;
   }
 
   public barcodeIntake(): void {

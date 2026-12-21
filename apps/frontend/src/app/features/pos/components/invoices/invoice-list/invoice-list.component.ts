@@ -421,7 +421,31 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   public exportInvoices(): void {
-    this.toasty.success('Exporting invoice ledger to CSV...', 'Export Started');
+    const records = this.filteredInvoices.length > 0 ? this.filteredInvoices : this.invoices;
+    if (records.length === 0) {
+      this.toasty.warning('No invoices available to export.', 'Export Warning');
+      return;
+    }
+    const headers = ['Invoice Number', 'Date', 'Due Date', 'Store', 'Terminal', 'Cashier', 'Customer', 'Customer Tax ID', 'Items', 'Subtotal', 'Tax', 'Discount', 'Total', 'Paid', 'Payment Method', 'Status'];
+    const rows = records.map(inv => [
+      inv.invoice_number, inv.invoice_date || '', inv.due_date || '', inv.store_name || this.storeName, inv.terminal_name || '',
+      inv.cashier_name || '', inv.customer_name || '', inv.customer_tax_id || '', inv.items_count ?? '', inv.subtotal ?? '',
+      inv.tax_amount ?? '', inv.discount_amount ?? '', inv.total_amount ?? '', inv.amount_paid ?? '', inv.payment_method || '', inv.status || ''
+    ].map(v => this.csvCell(v)).join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `invoices-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.toasty.success(`Exported ${records.length} invoice(s) to CSV.`, 'CSV Exported');
+  }
+
+  private csvCell(value: unknown): string {
+    return `"${String(value ?? '').replace(/"/g, '""')}"`;
   }
 
   public getStatusBadgeClass(status: string): string {

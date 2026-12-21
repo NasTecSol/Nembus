@@ -17,7 +17,7 @@ export class M2mTokenService {
   private readonly tenantKey = 'pos_m2m_tenant_id';
   private readonly pendingByTenant = new Map<string, Promise<string>>();
 
-  readonly localApiUrl = 'http://localhost:8080';
+  readonly localApiUrl = environment.baseUrl.replace(/\/+$/, '');
   private readonly localTokens = new Map<string, string>();
   private readonly pendingLocalTokens = new Map<string, Promise<string>>();
 

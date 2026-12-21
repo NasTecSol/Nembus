@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Subscription } from 'rxjs';
+import { firstValueFrom, Subscription, timer } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AppCapabilitiesService } from '../../../../core/config/app-capabilities';
 import { DeviceConfigService } from '../../../../core/services/device-config.service';
@@ -409,8 +409,7 @@ export class SetupComponent implements OnInit, OnDestroy {
                         throw new Error('Cloning failed: ' + cloneRes);
                     }
                 } else {
-                    // Browser dev delay simulation
-                    await new Promise(r => setTimeout(r, 3200));
+                    throw new Error('Tenant cloning requires the Nembus desktop (Wails) app or the mobile engine.');
                 }
             }
 
@@ -476,7 +475,7 @@ export class SetupComponent implements OnInit, OnDestroy {
                 throw new Error(this.mobileClone.error() || 'Mobile tenant clone failed.');
             }
 
-            await new Promise((resolve) => setTimeout(resolve, 600));
+            await firstValueFrom(timer(600));
         }
 
         throw new Error('Mobile database clone timed out.');

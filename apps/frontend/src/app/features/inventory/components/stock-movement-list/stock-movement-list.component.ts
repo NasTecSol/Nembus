@@ -689,7 +689,7 @@ export class StockMovementListComponent implements OnInit, OnDestroy {
       Object.assign(this, saved.view);
       this.applyFilters();
       if (this.referenceMovement && !this.referenceInvoice && !this.referenceReceipt && !this.referenceLoadFailed) this.loadReferenceDocument(this.referenceMovement);
-      this.referenceFocusTimer = setTimeout(() => window.scrollTo(0, saved.scrollY));
+      requestAnimationFrame(() => window.scrollTo(0, saved.scrollY));
       return;
     }
     this.fetchOrganizationCurrency();
