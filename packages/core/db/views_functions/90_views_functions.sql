@@ -3111,7 +3111,9 @@ DROP TRIGGER IF EXISTS trg_deduct_inventory_on_fulfillment ON sales_orders_v2;
 CREATE TRIGGER trg_deduct_inventory_on_fulfillment
     AFTER UPDATE ON sales_orders_v2
     FOR EACH ROW
-    WHEN (OLD.fulfillment_status IS DISTINCT FROM NEW.fulfillment_status AND NEW.fulfillment_status = 'fulfilled')
+    WHEN (OLD.fulfillment_status IS DISTINCT FROM NEW.fulfillment_status AND NEW.fulfillment_status = 'fulfilled'
+          AND NOT fn_order_oversale_tracking(NEW.id)
+          AND NOT (COALESCE(NEW.sales_channel,'')='pos' AND COALESCE(NEW.metadata->>'tracked_inventory','false')='true'))
     EXECUTE FUNCTION fn_trigger_deduct_inventory_on_fulfillment();
 
 -- =====================================================
@@ -3261,6 +3263,7 @@ DROP TRIGGER IF EXISTS trg_allocate_inventory_on_order_line_insert ON sales_orde
 CREATE TRIGGER trg_allocate_inventory_on_order_line_insert
     AFTER INSERT ON sales_order_lines_v2
     FOR EACH ROW
+    WHEN (NOT fn_order_oversale_tracking(NEW.sales_order_id))
     EXECUTE FUNCTION fn_trigger_allocate_inventory_on_order_line();
 
 -- =====================================================
@@ -4598,17 +4601,22 @@ SELECT
     sm.reference_id,
     sm.batch_number,
     sm.serial_number,
-    CASE WHEN sm.quantity > 0 THEN sm.quantity ELSE 0 END AS quantity_in,
-    CASE WHEN sm.quantity < 0 THEN ABS(sm.quantity) ELSE 0 END AS quantity_out,
-    sm.quantity AS net_quantity,
+    CASE WHEN COALESCE(sm.metadata->>'reconciliation_only','false')='true' OR COALESCE(sm.metadata->>'physical','true')='false'
+        THEN 0 WHEN sm.quantity > 0 THEN sm.quantity ELSE 0 END AS quantity_in,
+    CASE WHEN COALESCE(sm.metadata->>'reconciliation_only','false')='true' OR COALESCE(sm.metadata->>'physical','true')='false'
+        THEN 0 WHEN sm.quantity < 0 THEN ABS(sm.quantity) ELSE 0 END AS quantity_out,
+    CASE WHEN COALESCE(sm.metadata->>'reconciliation_only','false')='true' OR COALESCE(sm.metadata->>'physical','true')='false'
+        THEN 0::numeric(15,3) ELSE sm.quantity END AS net_quantity,
     COALESCE(sm.cost_per_unit, p.cost_price, 0) AS unit_cost,
     COALESCE(sm.total_value, sm.quantity * COALESCE(sm.cost_per_unit, p.cost_price, 0)) AS movement_value,
-    SUM(sm.quantity) OVER (
+    SUM(CASE WHEN COALESCE(sm.metadata->>'reconciliation_only','false')='true' OR COALESCE(sm.metadata->>'physical','true')='false'
+        THEN 0 ELSE sm.quantity END) OVER (
         PARTITION BY COALESCE(sm.to_store_id, sm.from_store_id), sm.product_id
         ORDER BY sm.movement_date, sm.id
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS running_quantity,
-    SUM(sm.quantity) OVER (
+    SUM(CASE WHEN COALESCE(sm.metadata->>'reconciliation_only','false')='true' OR COALESCE(sm.metadata->>'physical','true')='false'
+        THEN 0 ELSE sm.quantity END) OVER (
         PARTITION BY COALESCE(sm.to_store_id, sm.from_store_id), sm.product_id
         ORDER BY sm.movement_date, sm.id
         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
@@ -4887,6 +4895,9 @@ CREATE TRIGGER trg_change_log_stock_movements AFTER INSERT OR UPDATE ON stock_mo
 
 DROP TRIGGER IF EXISTS trg_change_log_organizations ON organizations;
 CREATE TRIGGER trg_change_log_organizations AFTER INSERT OR UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('organizations');
+
+DROP TRIGGER IF EXISTS trg_change_log_approval_policies ON approval_policies;
+CREATE TRIGGER trg_change_log_approval_policies AFTER INSERT OR UPDATE ON approval_policies FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('approval_policies');
 
 -- Join/leaf pulled entities (hard DELETE tombstones allowed; AFTER INSERT OR UPDATE OR DELETE)
 DROP TRIGGER IF EXISTS trg_change_log_role_permissions ON role_permissions;

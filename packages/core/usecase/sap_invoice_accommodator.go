@@ -24,6 +24,7 @@ type ShortageItemInfo struct {
 
 // SAPInvoiceStockPayload carries held invoice information for stock review.
 type SAPInvoiceStockPayload struct {
+	TrackedOversale   bool               `json:"tracked_oversale,omitempty"`
 	TransactionID     uuid.UUID          `json:"transaction_id,omitempty"`
 	TransactionNumber string             `json:"transaction_number,omitempty"`
 	SalesOrderID      string             `json:"sales_order_id,omitempty"`
@@ -74,6 +75,14 @@ func (a *SAPInvoiceStockAccommodator) accommodate(ctx context.Context, repo *rep
 	if err := json.Unmarshal(req.Payload, &payload); err != nil {
 		return fmt.Errorf("invalid sap invoice stock payload: %w", err)
 	}
+	if payload.TrackedOversale {
+		policy, err := repo.GetApprovalPolicy(ctx, repository.GetApprovalPolicyParams{
+			OrganizationID: req.OrganizationID, Domain: "sap_invoice", Action: "stock_hold",
+		})
+		if err != nil || !policy.IsEnabled || !policy.RequiresApproval {
+			return errors.New("SAP stock hold approval policy is unavailable; tracked sale must remain held")
+		}
+	}
 
 	for _, item := range payload.ShortageItems {
 		if item.SAPOnHand < item.Quantity {
@@ -92,7 +101,7 @@ func (a *SAPInvoiceStockAccommodator) accommodate(ctx context.Context, repo *rep
 		return errors.New("transaction_id or sales_order_id is required in payload")
 	}
 
-	if a.poster != nil {
+	if a.poster != nil && !payload.TrackedOversale {
 		docEntry, docNum, err := a.poster.PostHeldInvoiceToSAP(ctx, payload.TransactionID, false)
 		if err != nil {
 			return fmt.Errorf("failed posting held invoice to SAP: %w", err)
@@ -175,7 +184,7 @@ func (a *SAPInvoiceStockAccommodator) Reject(ctx context.Context, repo *reposito
 		return fmt.Errorf("invalid sap invoice stock payload: %w", err)
 	}
 
-	allowForce := a.allowAdjustmentForce(ctx, repo, req.OrganizationID)
+	allowForce := !payload.TrackedOversale && a.allowAdjustmentForce(ctx, repo, req.OrganizationID)
 
 	if payload.SalesOrderID != "" {
 		orderID, err := uuid.Parse(payload.SalesOrderID)

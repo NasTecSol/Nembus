@@ -6,6 +6,16 @@ import (
 	"github.com/NasTecSol/nembus-sap/mappings"
 )
 
+// SAPStockConfirmationTarget identifies a posted invoice awaiting ledger confirmation.
+type SAPStockConfirmationTarget struct {
+	SourceType string  `json:"source_type"`
+	SourceID   string  `json:"source_id"`
+	DocEntry   string  `json:"doc_entry"`
+	ProductSKU string  `json:"product_sku"`
+	StoreCode  string  `json:"store_code"`
+	Quantity   float64 `json:"quantity"`
+}
+
 // Migration Domain Identifiers
 type DomainType string
 

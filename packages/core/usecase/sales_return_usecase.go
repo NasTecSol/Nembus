@@ -265,6 +265,15 @@ func (uc *SalesReturnUseCase) ProcessSalesReturn(ctx context.Context, in Process
 					}
 				}
 			}
+			handled, trackErr := uc.repo.ApplyTrackedSalesReturn(ctx, repository.ApplyTrackedSalesReturnParams{
+				ReturnLineID: createdLine.ID, Quantity: stockQty,
+			})
+			if trackErr != nil {
+				return utils.NewResponse(utils.CodeError, "apply tracked return: "+trackErr.Error(), nil)
+			}
+			if handled {
+				continue
+			}
 			_, adjErr := uc.repo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
 				ProductID:         l.ProductID,
 				ProductVariantID:  lineParams.ProductVariantID,

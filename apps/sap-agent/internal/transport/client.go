@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/NasTecSol/nembus-core/telemetry"
-	"github.com/NasTecSol/nembus-sap/contracts"
 	"github.com/NasTecSol/nembus-sap-agent/internal/config"
+	"github.com/NasTecSol/nembus-sap/contracts"
 )
 
 const (
@@ -56,6 +56,39 @@ func (c *CloudClient) BaseURL() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.cfg.BaseURL
+}
+
+func (c *CloudClient) StockConfirmationTargets(ctx context.Context) ([]contracts.SAPStockConfirmationTarget, error) {
+	cfg := c.Config()
+	base := strings.TrimRight(cfg.BaseURL, "/")
+	if base == "" {
+		base = strings.TrimRight(config.Get().Cloud.BaseURL, "/")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/migration/stock-confirmation-targets", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("x-organization-id", fmt.Sprint(cfg.OrganizationID))
+	if slug := strings.TrimSpace(config.Get().TenantSlug); slug != "" {
+		req.Header.Set("x-tenant-slug", slug)
+	}
+	if cfg.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
+		req.Header.Set("x-api-key", cfg.APIKey)
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("stock confirmation targets: HTTP %d", resp.StatusCode)
+	}
+	var targets []contracts.SAPStockConfirmationTarget
+	if err := json.NewDecoder(resp.Body).Decode(&targets); err != nil {
+		return nil, err
+	}
+	return targets, nil
 }
 
 // Config returns the current CloudConfig snapshot.

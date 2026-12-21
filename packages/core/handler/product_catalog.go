@@ -20,6 +20,14 @@ type ProductCatalogHandler struct {
 	useCase *usecase.ProductCatalogUseCase
 }
 
+type UpdateMasterProductCatalogDetailsRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	CategoryID  *int32  `json:"category_id"`
+	BrandID     *int32  `json:"brand_id"`
+	BaseUomID   *int32  `json:"base_uom_id"`
+}
+
 // GetProductCatalogPage returns a lightweight, filtered product page.
 // @Summary      Get paginated product catalog
 // @Description  Returns a lightweight product page with optional filters and selected fields. Variants and their attribute maps are not embedded.
@@ -504,5 +512,57 @@ func (h *ProductCatalogHandler) GetMasterProductCatalogByID(c *gin.Context) {
 		orgIDStr,
 		productIDStr,
 	)
+	c.JSON(resp.StatusCode, resp)
+}
+
+// UpdateMasterProductCatalogDetails handles PATCH /api/products/master-catalog/product/:productID.
+// @Summary      Update master product details
+// @Description  Updates product name, description, category, brand, or base unit. Base unit changes are rejected when stock or transaction history exists.
+// @Tags         products
+// @Accept       json
+// @Produce      json
+// @Security     BearerAuth
+// @Param        x-tenant-id      header  string  true  "Tenant identifier"
+// @Param        Authorization    header  string  true  "Bearer token"
+// @Param        productID        path    int     true  "Product ID"
+// @Param        organization_id  query   int     true  "Organization ID"
+// @Param        body             body    UpdateMasterProductCatalogDetailsRequest true "Fields to update"
+// @Success      200 {object} SuccessResponse
+// @Failure      400 {object} ErrorResponse
+// @Failure      404 {object} ErrorResponse
+// @Failure      500 {object} ErrorResponse
+// @Router       /api/products/master-catalog/product/{productID} [patch]
+func (h *ProductCatalogHandler) UpdateMasterProductCatalogDetails(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+	productID, err := strconv.ParseInt(c.Param("productID"), 10, 32)
+	if err != nil || productID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid productID", nil))
+		return
+	}
+	orgID, hasOrg := middleware.GetOrganizationIDFromContext(c)
+	if value := c.Query("organization_id"); value != "" {
+		parsed, parseErr := strconv.ParseInt(value, 10, 32)
+		if parseErr != nil || parsed <= 0 || (hasOrg && orgID != int32(parsed)) {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid organization_id", nil))
+			return
+		}
+		orgID, hasOrg = int32(parsed), true
+	}
+	if !hasOrg || orgID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "organization_id is required", nil))
+		return
+	}
+	var req UpdateMasterProductCatalogDetailsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid request body", nil))
+		return
+	}
+	resp := h.useCase.UpdateMasterProductCatalogDetails(c.Request.Context(), orgID, int32(productID), usecase.UpdateMasterProductCatalogDetailsInput{
+		Name: req.Name, Description: req.Description, CategoryID: req.CategoryID, BrandID: req.BrandID, BaseUomID: req.BaseUomID,
+	})
 	c.JSON(resp.StatusCode, resp)
 }

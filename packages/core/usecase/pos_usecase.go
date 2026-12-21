@@ -755,6 +755,22 @@ func (uc *PosUseCase) CreateTransaction(ctx context.Context, in *PosCreateTransa
 	if params.Metadata == nil {
 		params.Metadata = []byte("{}")
 	}
+	var inventorySettings struct {
+		InventorySettings struct {
+			Enabled bool `json:"oversale_tracking_enabled"`
+		} `json:"inventory_settings"`
+	}
+	_ = json.Unmarshal(store.Metadata, &inventorySettings)
+	trackInventory := inventorySettings.InventorySettings.Enabled && status.String == "completed" && transactionType.String == "sale"
+	if trackInventory {
+		var metadata map[string]any
+		if err := json.Unmarshal(params.Metadata, &metadata); err != nil || metadata == nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid transaction metadata", nil)
+		}
+		metadata["tracked_inventory"] = true
+		metadata["tracked_inventory_expected_lines"] = len(in.Lines)
+		params.Metadata, _ = json.Marshal(metadata)
+	}
 	if in.CustomerID != nil && *in.CustomerID != uuid.Nil {
 		params.CustomerID = pgtype.UUID{Bytes: *in.CustomerID, Valid: true}
 	}
@@ -775,6 +791,9 @@ func (uc *PosUseCase) CreateTransaction(ctx context.Context, in *PosCreateTransa
 		corrID = uuid.NewString()
 		_, _ = tx.Exec(ctx, "SELECT set_config('nembus.correlation_id', $1, true)", corrID)
 		activeRepo = uc.repo.WithTx(tx)
+	}
+	if trackInventory && tx == nil {
+		return utils.NewResponse(utils.CodeError, "tracked checkout requires a database transaction", nil)
 	}
 
 	header, err := activeRepo.CreatePosTransaction(ctx, params)
@@ -830,69 +849,72 @@ func (uc *PosUseCase) CreateTransaction(ctx context.Context, in *PosCreateTransa
 		createdLines = append(createdLines, createdLine)
 	}
 
-	// 1. F2.1: Decrement inventory stock & create stock movements for each line
-	for _, line := range in.Lines {
-		var variantID pgtype.Int4
-		if line.ProductVariantID != nil {
-			variantID = pgtype.Int4{Int32: *line.ProductVariantID, Valid: true}
-		}
-
-		negQty := line.Quantity
-		if negQty.Valid && negQty.Int != nil {
-			absInt := new(big.Int).Abs(negQty.Int)
-			negQty = pgtype.Numeric{
-				Int:   new(big.Int).Neg(absInt),
-				Exp:   negQty.Exp,
-				Valid: true,
+	// Tracked transactions use the atomic database line trigger.
+	if !trackInventory {
+		// 1. F2.1: Decrement inventory stock & create stock movements for each line
+		for _, line := range in.Lines {
+			var variantID pgtype.Int4
+			if line.ProductVariantID != nil {
+				variantID = pgtype.Int4{Int32: *line.ProductVariantID, Valid: true}
 			}
-		}
 
-		_ = runInSavepoint(ctx, tx, "sp_pos_stock_adjust", func() error {
-			_, err := activeRepo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
-				ProductID:         line.ProductID,
-				ProductVariantID:  variantID,
-				StoreID:           in.StoreID,
-				QuantityOnHand:    negQty,
-				QuantityAvailable: negQty,
+			negQty := line.Quantity
+			if negQty.Valid && negQty.Int != nil {
+				absInt := new(big.Int).Abs(negQty.Int)
+				negQty = pgtype.Numeric{
+					Int:   new(big.Int).Neg(absInt),
+					Exp:   negQty.Exp,
+					Valid: true,
+				}
+			}
+
+			_ = runInSavepoint(ctx, tx, "sp_pos_stock_adjust", func() error {
+				_, err := activeRepo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
+					ProductID:         line.ProductID,
+					ProductVariantID:  variantID,
+					StoreID:           in.StoreID,
+					QuantityOnHand:    negQty,
+					QuantityAvailable: negQty,
+				})
+				return err
 			})
-			return err
-		})
 
-		var uomID pgtype.Int4
-		if line.UomID != nil {
-			uomID = pgtype.Int4{Int32: *line.UomID, Valid: true}
-		}
-		var batchNum pgtype.Text
-		if line.BatchNumber != nil && strings.TrimSpace(*line.BatchNumber) != "" {
-			batchNum = pgtype.Text{String: strings.TrimSpace(*line.BatchNumber), Valid: true}
-		}
-		var serialNum pgtype.Text
-		if line.SerialNumber != nil && strings.TrimSpace(*line.SerialNumber) != "" {
-			serialNum = pgtype.Text{String: strings.TrimSpace(*line.SerialNumber), Valid: true}
-		}
+			var uomID pgtype.Int4
+			if line.UomID != nil {
+				uomID = pgtype.Int4{Int32: *line.UomID, Valid: true}
+			}
+			var batchNum pgtype.Text
+			if line.BatchNumber != nil && strings.TrimSpace(*line.BatchNumber) != "" {
+				batchNum = pgtype.Text{String: strings.TrimSpace(*line.BatchNumber), Valid: true}
+			}
+			var serialNum pgtype.Text
+			if line.SerialNumber != nil && strings.TrimSpace(*line.SerialNumber) != "" {
+				serialNum = pgtype.Text{String: strings.TrimSpace(*line.SerialNumber), Valid: true}
+			}
 
-		_ = runInSavepoint(ctx, tx, "sp_pos_stock_movement", func() error {
-			_, err := activeRepo.CreateStockMovement(ctx, repository.CreateStockMovementParams{
-				MovementType:     "pos_sale",
-				ReferenceType:    pgtype.Text{String: "pos_transaction", Valid: true},
-				ReferenceID:      pgtype.Text{String: header.ID.String(), Valid: true},
-				ProductID:        line.ProductID,
-				ProductVariantID: variantID,
-				FromStoreID:      pgtype.Int4{Int32: in.StoreID, Valid: true},
-				Quantity:         line.Quantity,
-				UomID:            uomID,
-				BatchNumber:      batchNum,
-				SerialNumber:     serialNum,
-				MovementDate:     pgtype.Timestamp{Time: time.Now(), Valid: true},
-				Status:           pgtype.Text{String: "completed", Valid: true},
-				CostPerUnit:      line.CostPrice,
-				TotalValue:       line.LineTotal,
-				Metadata:         json.RawMessage([]byte("{}")),
+			_ = runInSavepoint(ctx, tx, "sp_pos_stock_movement", func() error {
+				_, err := activeRepo.CreateStockMovement(ctx, repository.CreateStockMovementParams{
+					MovementType:     "pos_sale",
+					ReferenceType:    pgtype.Text{String: "pos_transaction", Valid: true},
+					ReferenceID:      pgtype.Text{String: header.ID.String(), Valid: true},
+					ProductID:        line.ProductID,
+					ProductVariantID: variantID,
+					FromStoreID:      pgtype.Int4{Int32: in.StoreID, Valid: true},
+					Quantity:         line.Quantity,
+					UomID:            uomID,
+					BatchNumber:      batchNum,
+					SerialNumber:     serialNum,
+					MovementDate:     pgtype.Timestamp{Time: time.Now(), Valid: true},
+					Status:           pgtype.Text{String: "completed", Valid: true},
+					CostPerUnit:      line.CostPrice,
+					TotalValue:       line.LineTotal,
+					Metadata:         json.RawMessage([]byte("{}")),
+				})
+				return err
 			})
-			return err
-		})
+		}
+
 	}
-
 	// 2. F2.5: Dual Order Harmonization: Create sales_orders_v2 record and link
 	var salesOrderError error
 	orderNum := fmt.Sprintf("SO-%s", header.TransactionNumber)

@@ -506,6 +506,10 @@ WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
   AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
+  AND COALESCE(t.metadata->>'tracked_oversale','false') <> 'true'
+  AND (COALESCE(t.metadata->>'tracked_inventory','false') <> 'true' OR
+       (SELECT count(*) FROM pos_transaction_lines l WHERE l.transaction_id=t.id) >=
+       COALESCE((t.metadata->>'tracked_inventory_expected_lines')::integer,2147483647))
   AND t.transaction_number NOT LIKE 'SIM-POS-%'
 ORDER BY t.id ASC
 LIMIT $2;
@@ -528,6 +532,10 @@ LEFT JOIN customers cust ON t.customer_id = cust.id
 WHERE t.store_id = $1
   AND t.status IN ('completed', 'partially_refunded', 'refunded')
   AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
+  AND (COALESCE(t.metadata->>'tracked_oversale','false') <> 'true' OR EXISTS (
+      SELECT 1 FROM approval_requests a JOIN stores s ON s.organization_id=a.organization_id
+      WHERE s.id=t.store_id AND a.domain='sap_invoice' AND a.action='stock_hold'
+        AND a.entity_type='pos_transaction' AND a.entity_id=t.id::text AND a.status='approved'))
   AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 ORDER BY t.id ASC
 LIMIT $2;

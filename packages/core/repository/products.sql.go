@@ -909,6 +909,29 @@ func (q *Queries) GetProductWithDetails(ctx context.Context, id int32) (GetProdu
 	return i, err
 }
 
+const hasProductBaseUOMHistory = `-- name: HasProductBaseUOMHistory :one
+SELECT EXISTS (
+    SELECT 1 FROM inventory_stock istock WHERE istock.product_id = $1
+    UNION ALL SELECT 1 FROM stock_movements sm WHERE sm.product_id = $1
+    UNION ALL SELECT 1 FROM pos_transaction_lines ptl WHERE ptl.product_id = $1
+    UNION ALL SELECT 1 FROM sales_order_lines_v2 sol WHERE sol.product_id = $1
+    UNION ALL SELECT 1 FROM purchase_order_lines pol WHERE pol.product_id = $1
+    UNION ALL SELECT 1 FROM product_prices pp WHERE pp.product_id = $1
+    UNION ALL SELECT 1 FROM product_uom_conversions puc WHERE puc.product_id = $1
+    UNION ALL SELECT 1 FROM menu_items mi WHERE mi.product_id = $1
+    UNION ALL SELECT 1 FROM recipe_ingredients ri WHERE ri.product_id = $1
+    UNION ALL SELECT 1 FROM recipes r WHERE r.finished_product_id = $1
+    LIMIT 1
+)
+`
+
+func (q *Queries) HasProductBaseUOMHistory(ctx context.Context, productID int32) (bool, error) {
+	row := q.db.QueryRow(ctx, hasProductBaseUOMHistory, productID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listCategoryChildren = `-- name: ListCategoryChildren :many
 SELECT id, parent_category_id, name, code, description, category_level, is_active, metadata, created_at, updated_at FROM product_categories
 WHERE parent_category_id = $1
@@ -1552,6 +1575,76 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateMasterProductCatalogDetails = `-- name: UpdateMasterProductCatalogDetails :one
+UPDATE products
+SET name = CASE WHEN $1::boolean THEN $2::varchar ELSE name END,
+    description = CASE WHEN $3::boolean THEN $4::text ELSE description END,
+    category_id = CASE WHEN $5::boolean THEN $6::integer ELSE category_id END,
+    brand_id = CASE WHEN $7::boolean THEN $8::integer ELSE brand_id END,
+    base_uom_id = CASE WHEN $9::boolean THEN $10::integer ELSE base_uom_id END,
+    updated_at = CURRENT_TIMESTAMP
+WHERE organization_id = $11
+  AND id = $12
+RETURNING id, organization_id, sku, name, description, category_id, brand_id, base_uom_id, product_type, tax_category_id, is_serialized, is_batch_managed, is_active, is_sellable, is_purchasable, allow_decimal_quantity, track_inventory, cost_price, metadata, created_at, updated_at
+`
+
+type UpdateMasterProductCatalogDetailsParams struct {
+	UpdateName        bool        `json:"update_name"`
+	Name              pgtype.Text `json:"name"`
+	UpdateDescription bool        `json:"update_description"`
+	Description       pgtype.Text `json:"description"`
+	UpdateCategory    bool        `json:"update_category"`
+	CategoryID        pgtype.Int4 `json:"category_id"`
+	UpdateBrand       bool        `json:"update_brand"`
+	BrandID           pgtype.Int4 `json:"brand_id"`
+	UpdateBaseUom     bool        `json:"update_base_uom"`
+	BaseUomID         pgtype.Int4 `json:"base_uom_id"`
+	OrganizationID    int32       `json:"organization_id"`
+	ID                int32       `json:"id"`
+}
+
+func (q *Queries) UpdateMasterProductCatalogDetails(ctx context.Context, arg UpdateMasterProductCatalogDetailsParams) (Product, error) {
+	row := q.db.QueryRow(ctx, updateMasterProductCatalogDetails,
+		arg.UpdateName,
+		arg.Name,
+		arg.UpdateDescription,
+		arg.Description,
+		arg.UpdateCategory,
+		arg.CategoryID,
+		arg.UpdateBrand,
+		arg.BrandID,
+		arg.UpdateBaseUom,
+		arg.BaseUomID,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Sku,
+		&i.Name,
+		&i.Description,
+		&i.CategoryID,
+		&i.BrandID,
+		&i.BaseUomID,
+		&i.ProductType,
+		&i.TaxCategoryID,
+		&i.IsSerialized,
+		&i.IsBatchManaged,
+		&i.IsActive,
+		&i.IsSellable,
+		&i.IsPurchasable,
+		&i.AllowDecimalQuantity,
+		&i.TrackInventory,
+		&i.CostPrice,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateProduct = `-- name: UpdateProduct :one

@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
@@ -30,6 +31,94 @@ func (uc *ProductCatalogUseCase) repoOrErr() *repository.Response {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
 	return nil
+}
+
+// UpdateMasterProductCatalogDetails updates the editable fields of a master product.
+type UpdateMasterProductCatalogDetailsInput struct {
+	Name        *string
+	Description *string
+	CategoryID  *int32
+	BrandID     *int32
+	BaseUomID   *int32
+}
+
+func (uc *ProductCatalogUseCase) UpdateMasterProductCatalogDetails(ctx context.Context, orgID, productID int32, input UpdateMasterProductCatalogDetailsInput) *repository.Response {
+	if resp := uc.repoOrErr(); resp != nil {
+		return resp
+	}
+	if orgID <= 0 || productID <= 0 {
+		return utils.NewResponse(utils.CodeBadReq, "organization_id and product_id must be positive", nil)
+	}
+	if input.Name == nil && input.Description == nil && input.CategoryID == nil && input.BrandID == nil && input.BaseUomID == nil {
+		return utils.NewResponse(utils.CodeBadReq, "provide at least one product field to update", nil)
+	}
+	if input.Name != nil {
+		trimmed := strings.TrimSpace(*input.Name)
+		if trimmed == "" {
+			return utils.NewResponse(utils.CodeBadReq, "product name cannot be empty", nil)
+		}
+		input.Name = &trimmed
+	}
+	product, err := uc.repo.GetProduct(ctx, productID)
+	if err != nil || product.OrganizationID != orgID {
+		return utils.NewResponse(utils.CodeNotFound, "product not found", nil)
+	}
+	if input.CategoryID != nil {
+		category, err := uc.repo.GetProductCategory(ctx, *input.CategoryID)
+		if err != nil || !category.IsActive.Bool {
+			return utils.NewResponse(utils.CodeBadReq, "category does not exist or is inactive", nil)
+		}
+	}
+	if input.BrandID != nil {
+		brand, err := uc.repo.GetBrandByID(ctx, *input.BrandID)
+		if err != nil || !brand.IsActive.Bool {
+			return utils.NewResponse(utils.CodeBadReq, "brand does not exist or is inactive", nil)
+		}
+	}
+	if input.BaseUomID != nil {
+		uom, err := uc.repo.GetUnitOfMeasure(ctx, *input.BaseUomID)
+		if err != nil || !uom.IsActive.Bool {
+			return utils.NewResponse(utils.CodeBadReq, "unit of measure does not exist or is inactive", nil)
+		}
+		if !product.BaseUomID.Valid || product.BaseUomID.Int32 != *input.BaseUomID {
+			hasHistory, err := uc.repo.HasProductBaseUOMHistory(ctx, productID)
+			if err != nil {
+				return utils.NewResponse(utils.CodeError, "failed to check product unit history", err.Error())
+			}
+			if hasHistory {
+				return utils.NewResponse(utils.CodeBadReq, "base unit cannot be changed after stock or transaction history exists; use a stock and unit conversion workflow", nil)
+			}
+		}
+	}
+	params := repository.UpdateMasterProductCatalogDetailsParams{
+		OrganizationID: orgID,
+		ID:             productID,
+	}
+	if input.Name != nil {
+		params.UpdateName = true
+		params.Name = pgtype.Text{String: *input.Name, Valid: true}
+	}
+	if input.Description != nil {
+		params.UpdateDescription = true
+		params.Description = pgtype.Text{String: *input.Description, Valid: true}
+	}
+	if input.CategoryID != nil {
+		params.UpdateCategory = true
+		params.CategoryID = pgtype.Int4{Int32: *input.CategoryID, Valid: true}
+	}
+	if input.BrandID != nil {
+		params.UpdateBrand = true
+		params.BrandID = pgtype.Int4{Int32: *input.BrandID, Valid: true}
+	}
+	if input.BaseUomID != nil {
+		params.UpdateBaseUom = true
+		params.BaseUomID = pgtype.Int4{Int32: *input.BaseUomID, Valid: true}
+	}
+	updated, err := uc.repo.UpdateMasterProductCatalogDetails(ctx, params)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to update master product", err.Error())
+	}
+	return utils.NewResponse(utils.CodeOK, "master product updated successfully", updated)
 }
 
 // ListProductsWithVariants returns all master products with their variants embedded as a JSON array.
@@ -331,5 +420,3 @@ func (uc *ProductCatalogUseCase) GetMasterProductCatalogByID(
 
 	return utils.NewResponse(utils.CodeOK, "master product catalog item fetched successfully", product)
 }
-
-

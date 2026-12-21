@@ -4,8 +4,8 @@ import "testing"
 
 func TestPullEntityRankAndLeafDeleteAllowlist(t *testing.T) {
 	entities := PullEntityTypes()
-	if len(entities) != 36 {
-		t.Fatalf("expected 36 PullEntityTypes, got %d", len(entities))
+	if len(entities) != 37 {
+		t.Fatalf("expected 37 PullEntityTypes, got %d", len(entities))
 	}
 	for idx, entity := range entities {
 		if got := PullEntityRank(entity); got != idx {

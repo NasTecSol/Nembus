@@ -31,6 +31,77 @@ func NewSAPMigrationHandler(uc *usecase.SAPMigrationUseCase, tm *manager.Manager
 	}
 }
 
+func (h *SAPMigrationHandler) StockConfirmationTargets(c *gin.Context) {
+	org, err := strconv.Atoi(c.GetHeader("x-organization-id"))
+	if err != nil || org <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "organization id required"})
+		return
+	}
+	pool := h.masterPool
+	if slug := strings.TrimSpace(c.GetHeader("x-tenant-slug")); slug != "" && h.tenantManager != nil {
+		pool, err = h.tenantManager.GetPool(c.Request.Context(), slug)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tenant unavailable"})
+			return
+		}
+	}
+	if pool == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
+		return
+	}
+	rows, err := pool.Query(c.Request.Context(), `
+		WITH targets AS (
+		SELECT e.source_type,e.source_id::text source_id,d.doc_entry,COALESCE(v.variant_sku,p.sku) sku,s.code,
+			sum(e.deducted_quantity+e.settled_quantity)::float8 quantity
+		FROM stock_sale_effects e
+		JOIN stores s ON s.id=e.store_id JOIN products p ON p.id=e.product_id AND p.organization_id=s.organization_id
+		LEFT JOIN product_variants v ON v.id=e.product_variant_id AND v.product_id=p.id
+		JOIN LATERAL (
+			SELECT t.metadata->>'sap_doc_entry' doc_entry FROM pos_transactions t
+			WHERE e.source_type='pos_transaction' AND t.id=e.source_id AND t.store_id=s.id AND t.metadata->>'sap_sync_state'='synced'
+			UNION ALL
+			SELECT o.metadata->>'sap_doc_entry' FROM sales_orders_v2 o
+			WHERE e.source_type='sales_order_v2' AND o.id=e.source_id AND o.store_id=s.id
+			AND o.organization_id=s.organization_id AND o.metadata->>'sap_sync_state'='synced'
+		) d ON d.doc_entry ~ '^[0-9]+$'
+		WHERE s.organization_id=$1
+		GROUP BY e.source_type,e.source_id,d.doc_entry,COALESCE(v.variant_sku,p.sku),s.code
+		HAVING sum(e.deducted_quantity+e.settled_quantity)>sum(e.sap_confirmed_quantity)
+		   AND bool_and(e.quantity=e.deducted_quantity+e.settled_quantity+e.cancelled_quantity)
+		UNION ALL
+		SELECT 'sales_return',h.id::text,h.metadata->>'sap_doc_entry',COALESCE(v.variant_sku,p.sku),s.code,
+			sum(r.restored_quantity)::float8
+		FROM stock_return_effects r JOIN sales_return_lines l ON l.id=r.return_line_id
+		JOIN sales_returns h ON h.id=l.return_id JOIN stock_sale_effects e ON e.id=r.sale_effect_id
+		JOIN stores s ON s.id=e.store_id AND s.id=h.store_id
+		JOIN products p ON p.id=e.product_id AND p.organization_id=s.organization_id
+		LEFT JOIN product_variants v ON v.id=e.product_variant_id AND v.product_id=p.id
+		WHERE s.organization_id=$1 AND h.metadata->>'sap_sync_state'='synced'
+			AND h.metadata->>'sap_doc_entry' ~ '^[0-9]+$'
+		GROUP BY h.id,COALESCE(v.variant_sku,p.sku),s.code
+		HAVING sum(r.restored_quantity)>sum(r.sap_confirmed_quantity)
+		) SELECT * FROM targets ORDER BY source_id,sku`, org)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+	targets := make([]contracts.SAPStockConfirmationTarget, 0)
+	for rows.Next() {
+		var t contracts.SAPStockConfirmationTarget
+		if err := rows.Scan(&t.SourceType, &t.SourceID, &t.DocEntry, &t.ProductSKU, &t.StoreCode, &t.Quantity); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		targets = append(targets, t)
+	}
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, targets)
+}
+
 func (h *SAPMigrationHandler) IngestBatch(c *gin.Context) {
 	var reader io.Reader = c.Request.Body
 

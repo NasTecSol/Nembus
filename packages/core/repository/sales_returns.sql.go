@@ -13,8 +13,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createSalesReturn = `-- name: CreateSalesReturn :one
+const applyTrackedSalesReturn = `-- name: ApplyTrackedSalesReturn :one
 
+SELECT fn_apply_tracked_stock_return($1::uuid, $2::numeric)::boolean AS handled
+`
+
+type ApplyTrackedSalesReturnParams struct {
+	ReturnLineID uuid.UUID      `json:"return_line_id"`
+	Quantity     pgtype.Numeric `json:"quantity"`
+}
+
+// sales_returns.sql
+func (q *Queries) ApplyTrackedSalesReturn(ctx context.Context, arg ApplyTrackedSalesReturnParams) (bool, error) {
+	row := q.db.QueryRow(ctx, applyTrackedSalesReturn, arg.ReturnLineID, arg.Quantity)
+	var handled bool
+	err := row.Scan(&handled)
+	return handled, err
+}
+
+const createSalesReturn = `-- name: CreateSalesReturn :one
 INSERT INTO sales_returns (
     return_number,
     store_id,
@@ -59,7 +76,6 @@ type CreateSalesReturnParams struct {
 	Metadata              json.RawMessage  `json:"metadata"`
 }
 
-// sales_returns.sql
 func (q *Queries) CreateSalesReturn(ctx context.Context, arg CreateSalesReturnParams) (SalesReturn, error) {
 	row := q.db.QueryRow(ctx, createSalesReturn,
 		arg.ReturnNumber,

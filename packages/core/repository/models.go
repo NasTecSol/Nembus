@@ -2506,6 +2506,16 @@ type SalesReturnLine struct {
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
 }
 
+type SapStockSnapshot struct {
+	StoreID          int32              `json:"store_id"`
+	ProductID        int32              `json:"product_id"`
+	ProductVariantID pgtype.Int4        `json:"product_variant_id"`
+	SapOnHand        pgtype.Numeric     `json:"sap_on_hand"`
+	SapCommitted     pgtype.Numeric     `json:"sap_committed"`
+	ObservedAt       pgtype.Timestamptz `json:"observed_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+}
+
 type StagingSapBpAddress struct {
 	ID             int32            `json:"id"`
 	BatchID        string           `json:"batch_id"`
@@ -2896,6 +2906,33 @@ type StockReservation struct {
 	Metadata          json.RawMessage  `json:"metadata"`
 	CreatedAt         pgtype.Timestamp `json:"created_at"`
 	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
+}
+
+type StockReturnEffect struct {
+	ReturnLineID         uuid.UUID      `json:"return_line_id"`
+	SaleEffectID         uuid.UUID      `json:"sale_effect_id"`
+	ReleasedQuantity     pgtype.Numeric `json:"released_quantity"`
+	RestoredQuantity     pgtype.Numeric `json:"restored_quantity"`
+	SapConfirmedQuantity pgtype.Numeric `json:"sap_confirmed_quantity"`
+	CreatedAt            time.Time      `json:"created_at"`
+}
+
+type StockSaleEffect struct {
+	ID                   uuid.UUID      `json:"id"`
+	StoreID              int32          `json:"store_id"`
+	ProductID            int32          `json:"product_id"`
+	ProductVariantID     pgtype.Int4    `json:"product_variant_id"`
+	SourceType           string         `json:"source_type"`
+	SourceID             uuid.UUID      `json:"source_id"`
+	SourceLineID         uuid.UUID      `json:"source_line_id"`
+	Quantity             pgtype.Numeric `json:"quantity"`
+	DeductedQuantity     pgtype.Numeric `json:"deducted_quantity"`
+	SettledQuantity      pgtype.Numeric `json:"settled_quantity"`
+	CancelledQuantity    pgtype.Numeric `json:"cancelled_quantity"`
+	SapConfirmedQuantity pgtype.Numeric `json:"sap_confirmed_quantity"`
+	ReturnedQuantity     pgtype.Numeric `json:"returned_quantity"`
+	CreatedAt            time.Time      `json:"created_at"`
+	UpdatedAt            time.Time      `json:"updated_at"`
 }
 
 type StorageLocation struct {
@@ -3522,7 +3559,7 @@ type VwStockMovementLedger struct {
 	SerialNumber     pgtype.Text      `json:"serial_number"`
 	QuantityIn       int32            `json:"quantity_in"`
 	QuantityOut      int32            `json:"quantity_out"`
-	NetQuantity      pgtype.Numeric   `json:"net_quantity"`
+	NetQuantity      interface{}      `json:"net_quantity"`
 	UnitCost         pgtype.Numeric   `json:"unit_cost"`
 	MovementValue    pgtype.Numeric   `json:"movement_value"`
 	RunningQuantity  int64            `json:"running_quantity"`

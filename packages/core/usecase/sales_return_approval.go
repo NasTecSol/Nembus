@@ -159,6 +159,9 @@ func applyApprovedSalesReturnLine(ctx context.Context, repo *repository.Queries,
 		if err != nil {
 			return err
 		}
+		handled, err := repo.ApplyTrackedSalesReturn(ctx, repository.ApplyTrackedSalesReturnParams{ReturnLineID: line.ID, Quantity: qty})
+		if err != nil { return fmt.Errorf("apply tracked return: %w", err) }
+		if handled { return nil }
 		_, err = repo.AdjustInventoryStockByProductAndStore(ctx, repository.AdjustInventoryStockByProductAndStoreParams{
 			ProductID: line.ProductID, ProductVariantID: line.ProductVariantID,
 			StoreID: ret.StoreID, QuantityOnHand: qty, QuantityAvailable: qty,

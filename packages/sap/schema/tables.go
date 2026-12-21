@@ -459,7 +459,7 @@ SELECT
     ISNULL(w.MaxStock, 0.0) AS MaxStock,
     ISNULL(pb.BinAbs, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(wh.DftBinAbs, 0) ELSE 0 END) AS BinAbs,
     ISNULL(pb.BinCode, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(db.BinCode, '') ELSE '' END) AS BinCode
-FROM OITW w WITH (NOLOCK)
+FROM OITW w
 LEFT JOIN OWHS wh WITH (NOLOCK) ON wh.WhsCode = w.WhsCode
 LEFT JOIN OBIN db WITH (NOLOCK) ON wh.BinActivat = 'Y' AND db.AbsEntry = wh.DftBinAbs
 OUTER APPLY (
@@ -487,7 +487,7 @@ SELECT
     ISNULL(MaxStock, 0.0) AS MaxStock,
     0 AS BinAbs,
     '' AS BinCode
-FROM OITW WITH (NOLOCK)
+FROM OITW
 WHERE OnHand <> 0 OR IsCommited <> 0 OR OnOrder <> 0
 ORDER BY ItemCode, WhsCode;
 `
@@ -512,7 +512,7 @@ ORDER BY q.ItemCode, q.WhsCode, q.OnHandQty DESC, q.BinAbs ASC;
 const QueryInventoryStockDelta = `
 ;WITH changed_keys AS (
     SELECT w.ItemCode, w.WhsCode
-    FROM OITW w WITH (NOLOCK)
+    FROM OITW w
     INNER JOIN OITM m WITH (NOLOCK) ON m.ItemCode = w.ItemCode
     WHERE (w.OnHand <> 0 OR w.IsCommited <> 0 OR w.OnOrder <> 0 OR w.MinStock <> 0 OR w.MaxStock <> 0)
       AND (
@@ -546,7 +546,7 @@ SELECT
     ISNULL(pb.BinAbs, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(wh.DftBinAbs, 0) ELSE 0 END) AS BinAbs,
     ISNULL(pb.BinCode, CASE WHEN wh.BinActivat = 'Y' THEN ISNULL(db.BinCode, '') ELSE '' END) AS BinCode
 FROM changed_keys ck
-INNER JOIN OITW w WITH (NOLOCK)
+INNER JOIN OITW w
     ON w.ItemCode = ck.ItemCode AND w.WhsCode = ck.WhsCode
 LEFT JOIN OWHS wh WITH (NOLOCK) ON wh.WhsCode = w.WhsCode
 LEFT JOIN OBIN db WITH (NOLOCK) ON wh.BinActivat = 'Y' AND db.AbsEntry = wh.DftBinAbs
@@ -566,7 +566,7 @@ ORDER BY w.ItemCode, w.WhsCode;
 const QueryInventoryStockDeltaFallback = `
 ;WITH changed_keys AS (
     SELECT w.ItemCode, w.WhsCode
-    FROM OITW w WITH (NOLOCK)
+    FROM OITW w
     INNER JOIN OITM m WITH (NOLOCK) ON m.ItemCode = w.ItemCode
     WHERE (w.OnHand <> 0 OR w.IsCommited <> 0 OR w.OnOrder <> 0 OR w.MinStock <> 0 OR w.MaxStock <> 0)
       AND (m.UpdateDate >= @SinceDate OR m.CreateDate >= @SinceDate)
@@ -586,7 +586,7 @@ SELECT
     0 AS BinAbs,
     '' AS BinCode
 FROM changed_keys ck
-INNER JOIN OITW w WITH (NOLOCK)
+INNER JOIN OITW w
     ON w.ItemCode = ck.ItemCode AND w.WhsCode = ck.WhsCode
 ORDER BY w.ItemCode, w.WhsCode;
 `

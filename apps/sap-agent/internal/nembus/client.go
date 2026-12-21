@@ -45,22 +45,22 @@ type POSTransaction struct {
 type POSTransactionLine struct {
 	ID                  uuid.UUID `json:"id"`
 	TransactionID       uuid.UUID `json:"transaction_id"`
-	ProductID           int32   `json:"product_id"`
-	ProductSKU          string  `json:"product_sku"`
-	ProductName         string  `json:"product_name"`
-	Quantity            float64 `json:"quantity"`
-	UoMID               *int32  `json:"uom_id"`
-	UnitPrice           float64 `json:"unit_price"`
-	DiscountAmount      float64 `json:"discount_amount"`
-	TaxAmount           float64 `json:"tax_amount"`
-	Subtotal            float64 `json:"subtotal"`
-	LineTotal           float64 `json:"line_total"`
-	LineNumber          int     `json:"line_number"`
-	SAPUoMEntry         *int    `json:"sap_uom_entry,omitempty"`
-	SAPUgpEntry         *int    `json:"sap_ugp_entry,omitempty"`
-	UoMConversionFactor float64 `json:"uom_conversion_factor,omitempty"`
-	IsBaseUoM           bool    `json:"is_base_uom,omitempty"`
-	SAPTaxCode          string  `json:"sap_tax_code,omitempty"`
+	ProductID           int32     `json:"product_id"`
+	ProductSKU          string    `json:"product_sku"`
+	ProductName         string    `json:"product_name"`
+	Quantity            float64   `json:"quantity"`
+	UoMID               *int32    `json:"uom_id"`
+	UnitPrice           float64   `json:"unit_price"`
+	DiscountAmount      float64   `json:"discount_amount"`
+	TaxAmount           float64   `json:"tax_amount"`
+	Subtotal            float64   `json:"subtotal"`
+	LineTotal           float64   `json:"line_total"`
+	LineNumber          int       `json:"line_number"`
+	SAPUoMEntry         *int      `json:"sap_uom_entry,omitempty"`
+	SAPUgpEntry         *int      `json:"sap_ugp_entry,omitempty"`
+	UoMConversionFactor float64   `json:"uom_conversion_factor,omitempty"`
+	IsBaseUoM           bool      `json:"is_base_uom,omitempty"`
+	SAPTaxCode          string    `json:"sap_tax_code,omitempty"`
 }
 
 type POSPayment struct {
@@ -73,22 +73,22 @@ type POSPayment struct {
 }
 
 type SalesReturn struct {
-	ID                    uuid.UUID       `json:"id"`
-	ReturnNumber          string          `json:"return_number"`
-	StoreID               int32           `json:"store_id"`
-	CashierID             *int32          `json:"cashier_id"`
-	CustomerID            *uuid.UUID      `json:"customer_id"`
-	CustomerSAPCode       string          `json:"customer_sap_code,omitempty"`
+	ID                        uuid.UUID       `json:"id"`
+	ReturnNumber              string          `json:"return_number"`
+	StoreID                   int32           `json:"store_id"`
+	CashierID                 *int32          `json:"cashier_id"`
+	CustomerID                *uuid.UUID      `json:"customer_id"`
+	CustomerSAPCode           string          `json:"customer_sap_code,omitempty"`
 	OriginalTransactionID     *uuid.UUID      `json:"original_transaction_id"`
 	OriginalTransactionNumber string          `json:"original_transaction_number,omitempty"`
 	OriginalSAPDocEntry       int             `json:"original_sap_doc_entry,omitempty"`
-	ReturnDate            time.Time       `json:"return_date"`
-	ReturnReason          *string         `json:"return_reason"`
-	Status                string          `json:"status"`
-	Subtotal              float64         `json:"subtotal"`
-	TaxAmount             float64         `json:"tax_amount"`
-	TotalRefundAmount     float64         `json:"total_refund_amount"`
-	Metadata              json.RawMessage `json:"metadata"`
+	ReturnDate                time.Time       `json:"return_date"`
+	ReturnReason              *string         `json:"return_reason"`
+	Status                    string          `json:"status"`
+	Subtotal                  float64         `json:"subtotal"`
+	TaxAmount                 float64         `json:"tax_amount"`
+	TotalRefundAmount         float64         `json:"total_refund_amount"`
+	Metadata                  json.RawMessage `json:"metadata"`
 }
 
 type SalesReturnLine struct {
@@ -98,16 +98,16 @@ type SalesReturnLine struct {
 	ProductSKU          string     `json:"product_sku"`
 	ProductName         string     `json:"product_name"`
 	OriginalLineID      *uuid.UUID `json:"original_line_id"`
-	Quantity            float64 `json:"quantity"`
-	UnitPrice           float64 `json:"unit_price"`
-	RefundAmount        float64 `json:"refund_amount"`
-	ReturnToStock       bool    `json:"return_to_stock"`
-	LineNumber          int     `json:"line_number"`
-	SAPUoMEntry         *int    `json:"sap_uom_entry,omitempty"`
-	SAPUgpEntry         *int    `json:"sap_ugp_entry,omitempty"`
-	UoMConversionFactor float64 `json:"uom_conversion_factor,omitempty"`
-	IsBaseUoM           bool    `json:"is_base_uom,omitempty"`
-	SAPTaxCode          string  `json:"sap_tax_code,omitempty"`
+	Quantity            float64    `json:"quantity"`
+	UnitPrice           float64    `json:"unit_price"`
+	RefundAmount        float64    `json:"refund_amount"`
+	ReturnToStock       bool       `json:"return_to_stock"`
+	LineNumber          int        `json:"line_number"`
+	SAPUoMEntry         *int       `json:"sap_uom_entry,omitempty"`
+	SAPUgpEntry         *int       `json:"sap_ugp_entry,omitempty"`
+	UoMConversionFactor float64    `json:"uom_conversion_factor,omitempty"`
+	IsBaseUoM           bool       `json:"is_base_uom,omitempty"`
+	SAPTaxCode          string     `json:"sap_tax_code,omitempty"`
 }
 
 type ShortageItem struct {
@@ -340,6 +340,10 @@ func (c *Client) FetchUnpostedPOSTransactions(ctx context.Context, limit int) ([
 		  AND t.transaction_number NOT LIKE 'SIM-POS-%'
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		  AND (t.metadata->>'sap_sync_state' IS NULL OR t.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
+		  AND COALESCE(t.metadata->>'tracked_oversale','false') <> 'true'
+		  AND (COALESCE(t.metadata->>'tracked_inventory','false') <> 'true' OR
+		       (SELECT count(*) FROM pos_transaction_lines l WHERE l.transaction_id=t.id) >=
+		       COALESCE((t.metadata->>'tracked_inventory_expected_lines')::integer,2147483647))
 		ORDER BY t.id ASC
 		LIMIT $1
 	`
@@ -750,6 +754,10 @@ func (c *Client) FetchApprovedPendingPOSTransactions(ctx context.Context, limit 
 		LEFT JOIN customers cust ON cust.id = t.customer_id
 		WHERE t.status IN ('completed', 'partially_refunded', 'refunded')
 		  AND t.metadata->>'sap_sync_state' = 'approved_pending_upload'
+		  AND (COALESCE(t.metadata->>'tracked_oversale','false') <> 'true' OR EXISTS (
+		      SELECT 1 FROM approval_requests a JOIN stores s ON s.organization_id=a.organization_id
+		      WHERE s.id=t.store_id AND a.domain='sap_invoice' AND a.action='stock_hold'
+		      AND a.entity_type='pos_transaction' AND a.entity_id=t.id::text AND a.status='approved'))
 		  AND (t.metadata->>'sap_doc_num' IS NULL OR t.metadata->>'sap_doc_num' = '')
 		ORDER BY t.id ASC
 		LIMIT $1
@@ -792,6 +800,8 @@ func (c *Client) FetchUnpostedSalesOrdersV2(ctx context.Context, limit int) ([]S
 		  AND LOWER(COALESCE(o.sales_channel, '')) <> 'pos'
 		  AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
 		  AND (o.metadata->>'sap_sync_state' IS NULL OR o.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
+		  AND COALESCE(o.metadata->>'tracked_oversale','false') <> 'true'
+		  AND (NOT fn_order_oversale_tracking(o.id) OR o.fulfillment_status='fulfilled')
 		  AND (
 		    o.fulfillment_status = 'fulfilled'
 		    OR o.order_status IN ('confirmed', 'fulfilled')
@@ -834,6 +844,10 @@ func (c *Client) FetchApprovedPendingSalesOrdersV2(ctx context.Context, limit in
 		LEFT JOIN customers cust ON cust.id = o.customer_id
 		WHERE o.organization_id = $1
 		  AND o.metadata->>'sap_sync_state' = 'approved_pending_upload'
+		  AND (COALESCE(o.metadata->>'tracked_oversale','false') <> 'true' OR EXISTS (
+		      SELECT 1 FROM approval_requests a WHERE a.organization_id=o.organization_id
+		      AND a.domain='sap_invoice' AND a.action='stock_hold' AND a.entity_type='sales_order_v2'
+		      AND a.entity_id=o.id::text AND a.status='approved'))
 		  AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
 		  AND NOT EXISTS (
 		    SELECT 1 FROM pos_transactions pt WHERE pt.sales_order_id = o.id
@@ -966,4 +980,3 @@ func (c *Client) HoldSalesOrderForStockReview(ctx context.Context, orderID uuid.
 	_, err = c.pool.Exec(ctx, query, c.cfg.NembusOrganizationID, entityID, perm, summary, payload)
 	return err
 }
-

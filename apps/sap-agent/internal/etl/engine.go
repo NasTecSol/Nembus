@@ -841,13 +841,12 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 
 	case contracts.DomainInventory:
 		ext := extractors.NewInventoryExtractor(mssqlClient)
+		observed := time.Now().UTC()
 		inv, err := ext.ExtractInventoryDelta(ctx, since)
 		if err != nil {
 			return 0, err
 		}
-		if len(inv) == 0 {
-			return 0, nil
-		}
+		markInventoryObserved(inv, observed)
 		var totalStaged int64
 		for i := 0; i < len(inv); i += batchSize {
 			end := i + batchSize
@@ -870,6 +869,9 @@ func (e *Engine) executeDownstreamDomainStep(ctx context.Context, domain contrac
 				return totalStaged, err
 			}
 			totalStaged += int64(resp.RecordsStaged)
+		}
+		if err := reconcilePostedStock(ctx, mssqlClient, cloudClient, cloudCfg.OrganizationID, runID); err != nil {
+			return totalStaged, fmt.Errorf("reconcile posted stock: %w", err)
 		}
 		return totalStaged, nil
 
@@ -1301,10 +1303,12 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 
 	case contracts.DomainInventory:
 		ext := extractors.NewInventoryExtractor(mssqlClient)
+		observed := time.Now().UTC()
 		inv, err := ext.ExtractInventory(ctx)
 		if err != nil {
 			return 0, 0, "", err
 		}
+		markInventoryObserved(inv, observed)
 		var totalStaged int64
 		var lastWatermark string
 		for i := 0; i < len(inv); i += batchSize {
@@ -1334,6 +1338,9 @@ func (e *Engine) executeDomainStep(ctx context.Context, runID string, domain con
 				lastWatermark = fmt.Sprintf("%s:%s", last.ProductSKU, last.StoreCode)
 			}
 			e.broadcastProgress(runID, domain, totalStaged, int64(len(inv)))
+		}
+		if err := reconcilePostedStock(ctx, mssqlClient, cloudClient, cloudCfg.OrganizationID, runID); err != nil {
+			return totalStaged, 0, lastWatermark, fmt.Errorf("reconcile posted stock: %w", err)
 		}
 		return totalStaged, 0, lastWatermark, nil
 

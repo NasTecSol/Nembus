@@ -61,6 +61,7 @@ func PullEntityTypes() []string {
 		"printing_templates",
 		"store_receipt_settings",
 		"store_price_lists",
+		"approval_policies",
 	}
 }
 
@@ -176,7 +177,7 @@ func PushEntityRank(entity, action string) int {
 //     user_notifications, notification_deliveries, customer_payments, vendor_payments,
 //     rfqs, rfq_items, rfq_responses, rfq_response_items.
 //
-// All 27 remaining integer PullEntityTypes(), zatca_device_configs, and zatca_document_chain return false.
+// All 30 remaining integer PullEntityTypes(), zatca_device_configs, and zatca_document_chain return false.
 func IsUUIDEntity(entityType string) bool {
 	switch entityType {
 	case // 15 M1-migrated push-synced tables

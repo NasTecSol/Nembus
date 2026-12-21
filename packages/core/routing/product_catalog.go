@@ -22,5 +22,6 @@ func RegisterProductCatalogRoutes(r *gin.RouterGroup, h *handler.ProductCatalogH
 		products.GET("/master-catalog/search", h.SearchMasterProductCatalog)
 		// Master catalog by product ID: full product details for a single product
 		products.GET("/master-catalog/product/:productID", h.GetMasterProductCatalogByID)
+		products.PATCH("/master-catalog/product/:productID", h.UpdateMasterProductCatalogDetails)
 	}
 }

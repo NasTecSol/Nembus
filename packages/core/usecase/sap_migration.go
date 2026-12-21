@@ -468,7 +468,8 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 				name = excluded.name,
 				is_warehouse = excluded.is_warehouse,
 				is_active = excluded.is_active,
-				metadata = excluded.metadata;
+				metadata = COALESCE(stores.metadata, '{}'::jsonb) || CASE WHEN jsonb_typeof(excluded.metadata)='object'
+					THEN excluded.metadata - 'inventory_settings' ELSE '{}'::jsonb END;
 			`
 			if err := execWithSavepoint(ctx, tx, q, payload.OrganizationID, s.Code, s.Name, s.StoreType, s.IsWarehouse, s.IsPosEnabled, s.IsActive, s.Timezone, metaBytes); err != nil {
 				failed++
@@ -1315,9 +1316,14 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			metaBytes, _ := json.Marshal(inv.Metadata)
 			// A07: Resolve product_id and store_id first, then use VALUES with ON CONFLICT.
 			// inventory_stock has no organization_id column — unique key is (product_id, store_id).
-			var productID, storeID *int64
-			_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&productID) },
-				`SELECT id FROM products WHERE organization_id = $1 AND sku = $2 LIMIT 1`, payload.OrganizationID, inv.ProductSKU)
+			var productID, variantID, storeID *int64
+			_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&productID, &variantID) },
+				`SELECT product_id,variant_id FROM (
+					SELECT id AS product_id,NULL::integer AS variant_id,0 AS priority FROM products WHERE organization_id=$1 AND sku=$2
+					UNION ALL
+					SELECT p.id,v.id,1 FROM product_variants v JOIN products p ON p.id=v.product_id
+					WHERE p.organization_id=$1 AND v.variant_sku=$2
+				) matches ORDER BY priority LIMIT 1`, payload.OrganizationID, inv.ProductSKU)
 			_ = queryRowWithSavepoint(ctx, tx, func(r pgx.Row) error { return r.Scan(&storeID) },
 				`SELECT id FROM stores WHERE organization_id = $1 AND code = $2 LIMIT 1`, payload.OrganizationID, inv.StoreCode)
 			if productID == nil || storeID == nil {
@@ -1339,63 +1345,14 @@ func (uc *SAPMigrationUseCase) IngestBatch(ctx context.Context, orgID int, paylo
 			}
 
 			prevStaged := staged
-			if inventoryConflictOK {
-				// A24: the conflict target must match the real arbiter index
-				// idx_inventory_stock_unique_product_variant_store
-				// (product_id, COALESCE(product_variant_id, -1), store_id) in
-				// 90_views_functions.sql — a plain (product_id, store_id) target
-				// fails inference with 42P10 on every row.
-				q := `
-				INSERT INTO inventory_stock (
-					product_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated,
-					quantity_available, quantity_on_order, reorder_level, max_stock_level, metadata
-				)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-				ON CONFLICT (product_id, COALESCE(product_variant_id, -1), store_id) DO UPDATE SET
-					storage_location_id = COALESCE(excluded.storage_location_id, inventory_stock.storage_location_id),
-					quantity_on_hand    = excluded.quantity_on_hand,
-					quantity_allocated  = excluded.quantity_allocated,
-					quantity_available  = excluded.quantity_available,
-					quantity_on_order   = excluded.quantity_on_order,
-					reorder_level       = excluded.reorder_level,
-					max_stock_level     = excluded.max_stock_level,
-					metadata            = COALESCE(inventory_stock.metadata, '{}'::jsonb) || excluded.metadata;
-				`
-				if err := execWithSavepoint(ctx, tx, q, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); err != nil {
-					failed++
-					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, err))
-				} else {
-					staged++
-				}
+			if err := execWithSavepoint(ctx, tx, `SELECT fn_import_sap_stock($1::integer,$2::integer,$3::integer,
+				$4::numeric,$5::numeric,$6::numeric,$7::numeric,$8::numeric,$9::numeric,$10::jsonb,$11::integer)`,
+				*storeID, *productID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated,
+				inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes, variantID); err != nil {
+				failed++
+				errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, err))
 			} else {
-				// Fallback for databases without the arbiter index (e.g. legacy
-				// DBs where index creation failed on duplicates): manual upsert.
-				// Migration rows never carry a product_variant_id.
-				tag, err := execWithSavepointRows(ctx, tx, `
-				UPDATE inventory_stock SET
-					storage_location_id = COALESCE($3, storage_location_id),
-					quantity_on_hand = $4, quantity_allocated = $5, quantity_available = $6,
-					quantity_on_order = $7, reorder_level = $8, max_stock_level = $9,
-					metadata = COALESCE(metadata, '{}'::jsonb) || $10
-				WHERE product_id = $1 AND store_id = $2 AND product_variant_id IS NULL;
-				`, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes)
-				if err != nil {
-					failed++
-					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, err))
-				} else if tag.RowsAffected() > 0 {
-					staged++
-				} else if _, ierr := execWithSavepointRows(ctx, tx, `
-				INSERT INTO inventory_stock (
-					product_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated,
-					quantity_available, quantity_on_order, reorder_level, max_stock_level, metadata
-				)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
-				`, *productID, *storeID, storageLocationID, inv.QuantityOnHand, inv.QuantityAllocated, inv.QuantityAvailable, inv.QuantityOnOrder, inv.ReorderLevel, inv.MaxStockLevel, metaBytes); ierr != nil {
-					failed++
-					errs = append(errs, fmt.Sprintf("stock %s@%s error: %v", inv.ProductSKU, inv.StoreCode, ierr))
-				} else {
-					staged++
-				}
+				staged++
 			}
 			if staged > prevStaged {
 				touchedInventoryStores[*storeID] = inv.StoreCode

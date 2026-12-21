@@ -3930,6 +3930,10 @@ WHERE o.organization_id = $1
   AND LOWER(COALESCE(o.sales_channel, '')) <> 'pos'
   AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
   AND o.metadata->>'sap_sync_state' = 'approved_pending_upload'
+  AND (COALESCE(o.metadata->>'tracked_oversale','false') <> 'true' OR EXISTS (
+      SELECT 1 FROM approval_requests a WHERE a.organization_id=o.organization_id
+        AND a.domain='sap_invoice' AND a.action='stock_hold' AND a.entity_type='sales_order_v2'
+        AND a.entity_id=o.id::text AND a.status='approved'))
   AND NOT EXISTS (SELECT 1 FROM pos_transactions pt WHERE pt.sales_order_id = o.id)
 ORDER BY o.order_date ASC
 LIMIT $2
@@ -6140,6 +6144,8 @@ WHERE o.organization_id = $1
   AND LOWER(COALESCE(o.sales_channel, '')) <> 'pos'
   AND (o.metadata->>'sap_doc_num' IS NULL OR o.metadata->>'sap_doc_num' = '')
   AND (o.metadata->>'sap_sync_state' IS NULL OR o.metadata->>'sap_sync_state' NOT IN ('held_stock', 'adjustment_created_pending_force', 'approved_pending_upload', 'synced'))
+  AND COALESCE(o.metadata->>'tracked_oversale','false') <> 'true'
+  AND (NOT fn_order_oversale_tracking(o.id) OR o.fulfillment_status='fulfilled')
   AND (o.fulfillment_status = 'fulfilled' OR o.order_status IN ('confirmed', 'fulfilled'))
   AND NOT EXISTS (SELECT 1 FROM pos_transactions pt WHERE pt.sales_order_id = o.id)
 ORDER BY o.order_date ASC

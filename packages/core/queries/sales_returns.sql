@@ -1,5 +1,8 @@
 -- sales_returns.sql
 
+-- name: ApplyTrackedSalesReturn :one
+SELECT fn_apply_tracked_stock_return(sqlc.arg(return_line_id)::uuid, sqlc.arg(quantity)::numeric)::boolean AS handled;
+
 -- name: CreateSalesReturn :one
 INSERT INTO sales_returns (
     return_number,

@@ -5,6 +5,6 @@ export const environment: AppEnvironment = {
   appMode: 'cloud',
   pos: false,
   localdev: false,
-  baseUrl: 'https://nembus.nashrms.com',
+  baseUrl: 'https://affiliates-peter-herbs-economics.trycloudflare.com',
   m2mBootstrapSecret: '',
 };

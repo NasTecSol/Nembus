@@ -10,5 +10,6 @@ func RegisterSAPMigrationRoutes(r *gin.RouterGroup, h *handler.SAPMigrationHandl
 	migration := r.Group("/migration")
 	{
 		migration.POST("/batch", h.IngestBatch)
+		migration.GET("/stock-confirmation-targets", h.StockConfirmationTargets)
 	}
 }

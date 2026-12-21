@@ -45,6 +45,9 @@ interface Store {
     cart_settings?: {
       barcode_only_mode: boolean;
     };
+    inventory_settings?: {
+      oversale_tracking_enabled: boolean;
+    };
     [key: string]: any;
   };
 }
@@ -302,6 +305,9 @@ export class StoreConfigComponent implements OnInit, OnDestroy {
           this.selectedStore.metadata.cart_settings = {
             barcode_only_mode: false
           };
+        }
+        if (!this.selectedStore.metadata.inventory_settings) {
+          this.selectedStore.metadata.inventory_settings = { oversale_tracking_enabled: false };
         }
       }
     

@@ -187,6 +187,33 @@ SET
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
+-- name: UpdateMasterProductCatalogDetails :one
+UPDATE products
+SET name = CASE WHEN sqlc.arg(update_name)::boolean THEN sqlc.narg(name)::varchar ELSE name END,
+    description = CASE WHEN sqlc.arg(update_description)::boolean THEN sqlc.narg(description)::text ELSE description END,
+    category_id = CASE WHEN sqlc.arg(update_category)::boolean THEN sqlc.narg(category_id)::integer ELSE category_id END,
+    brand_id = CASE WHEN sqlc.arg(update_brand)::boolean THEN sqlc.narg(brand_id)::integer ELSE brand_id END,
+    base_uom_id = CASE WHEN sqlc.arg(update_base_uom)::boolean THEN sqlc.narg(base_uom_id)::integer ELSE base_uom_id END,
+    updated_at = CURRENT_TIMESTAMP
+WHERE organization_id = sqlc.arg(organization_id)
+  AND id = sqlc.arg(id)
+RETURNING *;
+
+-- name: HasProductBaseUOMHistory :one
+SELECT EXISTS (
+    SELECT 1 FROM inventory_stock istock WHERE istock.product_id = $1
+    UNION ALL SELECT 1 FROM stock_movements sm WHERE sm.product_id = $1
+    UNION ALL SELECT 1 FROM pos_transaction_lines ptl WHERE ptl.product_id = $1
+    UNION ALL SELECT 1 FROM sales_order_lines_v2 sol WHERE sol.product_id = $1
+    UNION ALL SELECT 1 FROM purchase_order_lines pol WHERE pol.product_id = $1
+    UNION ALL SELECT 1 FROM product_prices pp WHERE pp.product_id = $1
+    UNION ALL SELECT 1 FROM product_uom_conversions puc WHERE puc.product_id = $1
+    UNION ALL SELECT 1 FROM menu_items mi WHERE mi.product_id = $1
+    UNION ALL SELECT 1 FROM recipe_ingredients ri WHERE ri.product_id = $1
+    UNION ALL SELECT 1 FROM recipes r WHERE r.finished_product_id = $1
+    LIMIT 1
+);
+
 -- name: UpdateProductCostPrice :one
 UPDATE products
 SET cost_price = $2, updated_at = CURRENT_TIMESTAMP

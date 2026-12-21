@@ -143,14 +143,32 @@ func (uc *StoreUseCase) CreateStore(
 		timezoneText = pgtype.Text{String: *timezone, Valid: true}
 	}
 
-	// Metadata → JSON → []byte
 	metaBytes := []byte("{}")
 	if metadata != nil {
-		if b, err := json.Marshal(metadata); err == nil {
-			metaBytes = b
+		b, err := json.Marshal(metadata)
+		if err != nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid store metadata", nil)
 		}
+		var parsed map[string]any
+		if json.Unmarshal(b, &parsed) != nil || parsed == nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid store metadata", nil)
+		}
+		if raw, present := parsed["inventory_settings"]; present {
+			settings, ok := raw.(map[string]any)
+			if !ok { return utils.NewResponse(utils.CodeBadReq, "invalid inventory settings", nil) }
+			if value, present := settings["oversale_tracking_enabled"]; present {
+				enabled, ok := value.(bool)
+				if !ok { return utils.NewResponse(utils.CodeBadReq, "oversale tracking must be a boolean", nil) }
+				if enabled {
+					policy, err := uc.repo.GetApprovalPolicy(ctx, repository.GetApprovalPolicyParams{OrganizationID: orgID, Domain: "sap_invoice", Action: "stock_hold"})
+					if err != nil || !policy.IsEnabled || !policy.RequiresApproval {
+						return utils.NewResponse(utils.CodeBadReq, "enable the SAP stock hold approval policy before enabling oversale tracking", nil)
+					}
+				}
+			}
+		}
+		metaBytes = b
 	}
-
 	store, err := uc.repo.CreateStore(ctx, repository.CreateStoreParams{
 		OrganizationID: orgID,
 		ParentStoreID:  parentID,
@@ -295,10 +313,52 @@ func (uc *StoreUseCase) UpdateStore(
 		activeBool = pgtype.Bool{Bool: *isActive, Valid: true}
 	}
 
-	metaBytes := []byte("{}")
+	var metaBytes []byte
 	if metadata != nil {
-		if b, err := json.Marshal(metadata); err == nil {
-			metaBytes = b
+		current, err := uc.repo.GetStore(ctx, int32(storeID))
+		if err != nil {
+			return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+		}
+		var existing, incoming map[string]any
+		if json.Unmarshal(current.Metadata, &existing) != nil || existing == nil {
+			existing = map[string]any{}
+		}
+		encoded, err := json.Marshal(metadata)
+		if err != nil || json.Unmarshal(encoded, &incoming) != nil || incoming == nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid store metadata", nil)
+		}
+		if value, present := incoming["inventory_settings"]; present {
+			settings, ok := value.(map[string]any)
+			if !ok {
+				return utils.NewResponse(utils.CodeBadReq, "invalid inventory settings", nil)
+			}
+			if value, present := settings["oversale_tracking_enabled"]; present {
+				enabled, ok := value.(bool)
+				if !ok {
+					return utils.NewResponse(utils.CodeBadReq, "oversale tracking must be a boolean", nil)
+				}
+				if enabled {
+					policy, err := uc.repo.GetApprovalPolicy(ctx, repository.GetApprovalPolicyParams{OrganizationID: current.OrganizationID, Domain: "sap_invoice", Action: "stock_hold"})
+					if err != nil || !policy.IsEnabled || !policy.RequiresApproval {
+						return utils.NewResponse(utils.CodeBadReq, "enable the SAP stock hold approval policy before enabling oversale tracking", nil)
+					}
+				}
+			}
+			previous, _ := existing["inventory_settings"].(map[string]any)
+			if previous == nil {
+				previous = map[string]any{}
+			}
+			for key, value := range settings {
+				previous[key] = value
+			}
+			incoming["inventory_settings"] = previous
+		}
+		for key, value := range incoming {
+			existing[key] = value
+		}
+		metaBytes, err = json.Marshal(existing)
+		if err != nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid store metadata", nil)
 		}
 	}
 
