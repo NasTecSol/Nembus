@@ -53,27 +53,6 @@
   background-color: #dc2626;
 }
 
-/* Secondary Button */
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1rem;
-  background-color: white;
-  color: #4b5563;
-  border: 1px solid #d1d5db;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-secondary:hover {
-  background-color: #f9fafb;
-  border-color: #9ca3af;
-}
-
 /* Submit Button (Primary) */
 .btn-submit {
   display: inline-flex;
@@ -95,8 +74,7 @@
   box-shadow: 0 4px 6px rgba(91, 95, 239, 0.2);
 }
 
-.btn-submit:active,
-.btn-secondary:active {
+.btn-submit:active {
   transform: scale(0.98);
 }
 
