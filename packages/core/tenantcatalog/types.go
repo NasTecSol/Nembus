@@ -16,6 +16,15 @@ const (
 	// (retail + wholesale + warehouse + restaurant) with SAP ERP and ZATCA
 	// Phase 2 e-invoicing enabled by default and Arabic/RTL first.
 	ProfileSaudiaFullEnterprise ProfileCode = "saudia_full_enterprise"
+	// ProfileCafeRestaurantEnterprise is the full-scale cafe + restaurant + central
+	// kitchen enterprise suite with ZATCA Phase 2 e-invoicing and KDS/table service.
+	ProfileCafeRestaurantEnterprise ProfileCode = "cafe_restaurant_enterprise"
+	// ProfileHybridRetailWarehouseCafe combines retail POS, warehouse inventory,
+	// and cafe counter/KDS operations under one tenant.
+	ProfileHybridRetailWarehouseCafe ProfileCode = "hybrid_retail_warehouse_cafe"
+	// ProfileHybridWarehouseRetailClothing combines warehouse inventory, retail POS,
+	// size/color variant matrix, and headless online clothing storefront.
+	ProfileHybridWarehouseRetailClothing ProfileCode = "hybrid_warehouse_retail_clothing"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:

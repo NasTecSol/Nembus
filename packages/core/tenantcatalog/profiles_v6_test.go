@@ -2,26 +2,22 @@ package tenantcatalog
 
 import "testing"
 
-// TestNineOrderedProfiles locks the v8 decision: exactly the 9 vertical
-// profiles in canonical order, each fully populated and self-consistent.
+// TestFourPublishedV1Profiles locks the v1 Dev catalogue set: exactly the 4
+// curated profiles (2 generalized + 2 specialized) published by default, while
+// legacy profiles remain in Profiles for backwards-compatible tenant lookup.
 func TestNineOrderedProfiles(t *testing.T) {
 	want := []ProfileCode{
-		ProfileRetail,
-		ProfileWholesale,
-		ProfileRetailWholesale,
-		ProfileCoffee,
-		ProfileRestaurant,
-		ProfilePharmacy,
-		ProfileClothingGarment,
-		ProfileEnterprise,
 		ProfileSaudiaFullEnterprise,
+		ProfileCafeRestaurantEnterprise,
+		ProfileHybridRetailWarehouseCafe,
+		ProfileHybridWarehouseRetailClothing,
 	}
 	got := OrderedProfileCodes()
 	if len(got) != len(want) {
 		t.Fatalf("expected %d ordered profiles, got %d: %v", len(want), len(got), got)
 	}
-	if len(Profiles) != len(want) {
-		t.Fatalf("expected %d entries in Profiles, got %d", len(want), len(Profiles))
+	if len(Profiles) < len(want) {
+		t.Fatalf("expected at least %d entries in Profiles, got %d", len(want), len(Profiles))
 	}
 	for i, code := range want {
 		if got[i] != code {

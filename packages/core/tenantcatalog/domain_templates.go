@@ -374,7 +374,7 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 			},
 		}
 	}
-	if profile == ProfileEnterprise || profile == ProfileSaudiaFullEnterprise {
+	if profile == ProfileEnterprise || profile == ProfileSaudiaFullEnterprise || profile == ProfileCafeRestaurantEnterprise || profile == ProfileHybridRetailWarehouseCafe {
 		// Full enterprise suite (including the Saudi enterprise profile) seeds a
 		// SAR-priced retail+wholesale pair that exercises the ZATCA 15% VAT code
 		// and the wholesale price list on the same product.

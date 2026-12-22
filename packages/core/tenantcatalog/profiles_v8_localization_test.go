@@ -30,11 +30,14 @@ func TestNineProfilesUniqueCoolPalettes(t *testing.T) {
 		ProfileCoffee:               {"espresso-sage", "#b45309", "#059669", "#1f1916", "#fffbeb", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
 		ProfileRestaurant:           {"terracotta-noir", "#c2410c", "#f59e0b", "#1c1917", "#fff7ed", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
 		ProfilePharmacy:             {"clinical-mint", "#0891b2", "#14b8a6", "#082f49", "#ecfeff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileClothingGarment:      {"atelier-plum", "#7c3aed", "#a855f7", "#1e1333", "#f5f3ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileClothingGarment:               {"atelier-plum", "#7c3aed", "#a855f7", "#1e1333", "#f5f3ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileCafeRestaurantEnterprise:      {"sage-roast", "#059669", "#f59e0b", "#17211d", "#ecfdf5", "ar", "rtl", "ar-SA", "SAR", []string{"ar", "en"}},
+		ProfileHybridRetailWarehouseCafe:     {"harbor-sky", "#0369a1", "#38bdf8", "#0b1e2d", "#f0f9ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
+		ProfileHybridWarehouseRetailClothing: {"velvet-iris", "#6d28d9", "#ec4899", "#1a1030", "#faf5ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
 	}
 
-	if len(want) != len(OrderedProfileCodes()) {
-		t.Fatalf("palette expectations (%d) out of sync with OrderedProfileCodes (%d)", len(want), len(OrderedProfileCodes()))
+	if len(want) != len(Profiles) {
+		t.Fatalf("palette expectations (%d) out of sync with Profiles (%d)", len(want), len(Profiles))
 	}
 
 	presets := map[string]ProfileCode{}
@@ -43,7 +46,7 @@ func TestNineProfilesUniqueCoolPalettes(t *testing.T) {
 	langRegex := regexp.MustCompile(`^[a-z]{2,8}$`)
 	currencyRegex := regexp.MustCompile(`^[A-Z]{3}$`)
 
-	for _, code := range OrderedProfileCodes() {
+	for code := range Profiles {
 		exp, ok := want[code]
 		if !ok {
 			t.Fatalf("profile %q has no palette expectation", code)

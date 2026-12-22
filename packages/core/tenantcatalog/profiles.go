@@ -397,6 +397,132 @@ var Profiles = map[ProfileCode]Profile{
 			},
 		},
 	},
+	ProfileCafeRestaurantEnterprise: {
+		Code:        ProfileCafeRestaurantEnterprise,
+		Label:       "Full Cafe & Restaurant Enterprise",
+		Description: "Full cafe and restaurant enterprise with central kitchen warehouse, KDS, dining tables, promotions, and ZATCA Phase 2.",
+		ModuleCodes: []string{
+			"dashboard", "organizations", "users", "stores", "pos", "cashiers",
+			"products", "inventory", "customers", "suppliers", "purchasing",
+			"restaurant", "zatca", "promotions", "sales", "accounting", "reports",
+			"admin", "notifications", "settings",
+		},
+		StoreTypes:          []string{"coffee_shop", "restaurant", "warehouse"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
+		PinnedShortcuts:     []string{"pos_dashboard", "restaurant_catalog", "restaurant_dining", "zatca"},
+		LabelOverrides:      map[string]string{"restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": true},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "sage-roast",
+				ThemeTokens:         map[string]string{"--brand-primary": "#059669", "--brand-accent": "#f59e0b", "--sidebar-bg": "#17211d", "--surface-tint": "#ecfdf5"},
+				PrimaryLanguage:     "ar",
+				SupportedLanguages:  []string{"ar", "en"},
+				TextDirection:       "rtl",
+				DefaultLocale:       "ar-SA",
+				DefaultCurrency:     "SAR",
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": true, "table_service": true, "prescription_check": false, "variant_matrix": false, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"restaurant:update", "pos:update", "reports:view"}, "cashier": {"pos:create", "customers:view"}},
+				PinnedShortcuts:     []string{"pos_dashboard", "restaurant_catalog", "restaurant_dining", "zatca"},
+				LabelOverrides:      map[string]string{"restaurant_catalog": "Menu", "inventory_products": "Ingredients"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
+	ProfileHybridRetailWarehouseCafe: {
+		Code:        ProfileHybridRetailWarehouseCafe,
+		Label:       "Hybrid Retail + Warehouse + Cafe",
+		Description: "Combined retail counter, warehouse stock & purchasing, and in-store cafe with KDS and ZATCA.",
+		ModuleCodes: []string{
+			"dashboard", "organizations", "stores", "pos", "cashiers",
+			"products", "inventory", "customers", "suppliers", "purchasing",
+			"restaurant", "zatca", "promotions", "accounting", "reports",
+			"notifications", "settings",
+		},
+		StoreTypes:          []string{"retail", "warehouse", "coffee_shop"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+		PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "restaurant_catalog", "purchase_orders"},
+		LabelOverrides:      map[string]string{"restaurant_catalog": "Cafe Menu"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": true},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "harbor-sky",
+				ThemeTokens:         map[string]string{"--brand-primary": "#0369a1", "--brand-accent": "#38bdf8", "--sidebar-bg": "#0b1e2d", "--surface-tint": "#f0f9ff"},
+				PrimaryLanguage:     "en",
+				SupportedLanguages:  []string{"en", "ar"},
+				TextDirection:       "ltr",
+				DefaultLocale:       "en-US",
+				DefaultCurrency:     "SAR",
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": true, "table_service": true, "prescription_check": false, "variant_matrix": true, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"inventory:update", "restaurant:update", "reports:view"}, "cashier": {"pos:create", "customers:view"}},
+				PinnedShortcuts:     []string{"pos_dashboard", "inventory_counts", "restaurant_catalog", "purchase_orders"},
+				LabelOverrides:      map[string]string{"restaurant_catalog": "Cafe Menu"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
+	ProfileHybridWarehouseRetailClothing: {
+		Code:        ProfileHybridWarehouseRetailClothing,
+		Label:       "Hybrid Warehouse + Retail + Online Clothing",
+		Description: "Omnichannel clothing brand with central warehouse, retail POS, size/color variant matrix, headless online storefront, and ZATCA.",
+		ModuleCodes: []string{
+			"dashboard", "organizations", "stores", "pos", "cashiers",
+			"products", "inventory", "customers", "suppliers", "purchasing",
+			"zatca", "promotions", "sales", "accounting", "reports",
+			"admin", "notifications", "settings",
+		},
+		StoreTypes:          []string{"warehouse", "retail", "clothing"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+		PinnedShortcuts:     []string{"pos_dashboard", "products", "inventory_overview", "purchase_orders"},
+		LabelOverrides:      map[string]string{"products": "Collections & Styles"},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": true},
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "velvet-iris",
+				ThemeTokens:         map[string]string{"--brand-primary": "#6d28d9", "--brand-accent": "#ec4899", "--sidebar-bg": "#1a1030", "--surface-tint": "#faf5ff"},
+				PrimaryLanguage:     "en",
+				SupportedLanguages:  []string{"en", "ar"},
+				TextDirection:       "ltr",
+				DefaultLocale:       "en-US",
+				DefaultCurrency:     "SAR",
+				FeatureFlags:        map[string]bool{"offline_sync": true, "mobile_kds": false, "table_service": false, "prescription_check": false, "variant_matrix": true, "wholesale_pricing": false},
+				RolePermissions:     map[string][]string{"manager": {"inventory:update", "products:update", "reports:view"}, "warehouse": {"inventory:update", "purchasing:view"}},
+				PinnedShortcuts:     []string{"pos_dashboard", "products", "inventory_overview", "purchase_orders"},
+				LabelOverrides:      map[string]string{"products": "Collections & Styles"},
+				AllowTenantToggle:   true,
+				AllowTenantReorder:  true,
+				AllowTenantRename:   true,
+			},
+		},
+	},
 }
 
 func ProfileByCode(code ProfileCode) (Profile, bool) {
@@ -404,19 +530,16 @@ func ProfileByCode(code ProfileCode) (Profile, bool) {
 	return p, ok
 }
 
-// OrderedProfileCodes returns the canonical order of the 9 v6 vertical
-// profiles used by publish, seed packs and the master control panel.
+// OrderedProfileCodes returns the canonical order of the 4 published v1
+// catalogues (2 generalized enterprise + 2 specialized hybrid) used by
+// publish, seed packs, and the Master Catalog Studio. Legacy profile codes
+// remain in Profiles for backwards-compatible lookup by existing tenants.
 func OrderedProfileCodes() []ProfileCode {
 	return []ProfileCode{
-		ProfileRetail,
-		ProfileWholesale,
-		ProfileRetailWholesale,
-		ProfileCoffee,
-		ProfileRestaurant,
-		ProfilePharmacy,
-		ProfileClothingGarment,
-		ProfileEnterprise,
 		ProfileSaudiaFullEnterprise,
+		ProfileCafeRestaurantEnterprise,
+		ProfileHybridRetailWarehouseCafe,
+		ProfileHybridWarehouseRetailClothing,
 	}
 }
 

@@ -1,16 +1,11 @@
 {
-  "content_hash": "0fa79c7763187378d6be4cb890823716b8d0674504dbe98d9b087f8f551f8310",
+  "content_hash": "a2a19b14af2f8d2a7167d34ecaa129a450ef5766a84a579ad4f4336b530d5862",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
-    "retail",
-    "wholesale",
-    "retail_wholesale",
-    "coffee_shop",
-    "restaurant",
-    "pharmacy",
-    "clothing_garment",
-    "enterprise",
-    "saudia_full_enterprise"
+    "saudia_full_enterprise",
+    "cafe_restaurant_enterprise",
+    "hybrid_retail_warehouse_cafe",
+    "hybrid_warehouse_retail_clothing"
   ],
   "schema_version": 1
 }
