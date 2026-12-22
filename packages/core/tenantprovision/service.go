@@ -148,6 +148,13 @@ func (s *Service) databaseName(slug string) string {
 	return prefix + strings.ReplaceAll(strings.ToLower(strings.TrimSpace(slug)), "-", "_")
 }
 
+func (s *Service) masterSSLMode() string {
+	if s.MasterPool != nil && s.MasterPool.Config() != nil && s.MasterPool.Config().ConnConfig != nil && s.MasterPool.Config().ConnConfig.TLSConfig != nil {
+		return "require"
+	}
+	return "disable"
+}
+
 func (s *Service) buildTenantConnStr(dbName string) (string, error) {
 	cfg := s.MasterPool.Config().ConnConfig
 	user := cfg.User
@@ -157,7 +164,7 @@ func (s *Service) buildTenantConnStr(dbName string) (string, error) {
 	if user == "" {
 		return "", fmt.Errorf("cannot derive credentials from master pool")
 	}
-	ssl := "disable"
+	ssl := s.masterSSLMode()
 	if pass == "" {
 		return fmt.Sprintf("postgres://%s@%s:%d/%s?sslmode=%s", user, host, port, dbName, ssl), nil
 	}
@@ -166,10 +173,11 @@ func (s *Service) buildTenantConnStr(dbName string) (string, error) {
 
 func (s *Service) adminConnURL() string {
 	cfg := s.MasterPool.Config().ConnConfig
+	ssl := s.masterSSLMode()
 	if cfg.Password == "" {
-		return fmt.Sprintf("postgres://%s@%s:%d/postgres?sslmode=disable", cfg.User, cfg.Host, cfg.Port)
+		return fmt.Sprintf("postgres://%s@%s:%d/postgres?sslmode=%s", cfg.User, cfg.Host, cfg.Port, ssl)
 	}
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/postgres?sslmode=disable", cfg.User, cfg.Password, cfg.Host, cfg.Port)
+	return fmt.Sprintf("postgres://%s:%s@%s:%d/postgres?sslmode=%s", cfg.User, cfg.Password, cfg.Host, cfg.Port, ssl)
 }
 
 func (s *Service) createDatabase(ctx context.Context, dbName string) error {
