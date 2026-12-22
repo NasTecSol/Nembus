@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../../environments/environment';
 import { UserSelectionService } from '../../../../core/services/user-selection.service';
 import { StoreService } from '../../../../core/services/store.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 interface User {
   id: number;
@@ -50,6 +51,7 @@ interface Role {
     CashCountersComponent,
     EmployeesComponent,
     UserStoresComponent,
+    ...ERP_UI_KIT,
   ],
   templateUrl: './user-list.component.html',
 })

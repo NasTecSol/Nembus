@@ -89,11 +89,12 @@ interface PriceContractGroup {
 }
 
 import { TranslateModule } from '@ngx-translate/core';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-price-contract',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './price-contract.component.html',
 })
 export class PriceContractComponent implements OnInit {

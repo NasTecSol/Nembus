@@ -174,7 +174,10 @@ export class GoodsReceiptService {
         if (Array.isArray(data)) return data;
         return [];
       }),
-      catchError(() => of([]))
+      catchError(err => {
+        console.error(`Error extracting GRN lines:`, err);
+        return of([]);
+      })
     );
   }
 

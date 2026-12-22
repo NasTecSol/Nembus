@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { environment } from "../../../../../environments/environment";
 import { ProductService } from "../../../../core/services/product.service";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 interface CategoryApiItem {
   category_id?: number;
@@ -34,7 +35,7 @@ interface PreviewParent {
 
 @Component({
   selector: "app-add-category",
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: "./add-category.component.html",
   styleUrl: "./add-category.component.scss",
 })

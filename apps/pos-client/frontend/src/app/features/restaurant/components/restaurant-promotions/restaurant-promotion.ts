@@ -299,10 +299,12 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
         this.modifierGroupsCatalog = res.modifierGroups || [];
         this.applyFilters();
         this.loading = false;
+        this.isRefreshing = false;
       },
       error: (err) => {
         console.error("Failed to load promotion data:", err);
         this.loading = false;
+        this.isRefreshing = false;
         this.toasty.error("Failed to load promotion catalog.");
       },
     });
@@ -423,9 +425,6 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
   public refreshData(): void {
     this.isRefreshing = true;
     this.loadAllData();
-    setTimeout(() => {
-      this.isRefreshing = false;
-    }, 600);
   }
 
   // ═══════════════════════════════════════════════════════════════════════

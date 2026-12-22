@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 )
 
 // InventoryStockHandler handles inventory stock endpoints.
@@ -677,6 +679,20 @@ func (h *InventoryStockHandler) GetInventoryTotals(c *gin.Context) {
 	if repo == nil {
 		return
 	}
+	// price_list_id is optional: resolve the organization's default price list
+	// instead of assuming price list 1, which may be inactive/expired/missing.
+	if params.PriceListID == 0 {
+		defaultList, err := repo.GetDefaultPriceList(c.Request.Context())
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "price_list_id is required (no active default price list configured)", nil))
+				return
+			}
+			c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to resolve default price list", nil))
+			return
+		}
+		params.PriceListID = defaultList.ID
+	}
 	uc := usecase.NewInventoryStockUseCase()
 	uc.SetRepository(repo)
 	resp := uc.GetInventoryTotals(c.Request.Context(), params)
@@ -693,7 +709,7 @@ func parseInventoryTotalsParams(c *gin.Context) (repository.GetInventoryTotalsPa
 		{"organization_id", "", 1, &params.OrganizationID},
 		{"store_id", "0", 0, &params.StoreID},
 		{"storage_location_id", "0", 0, &params.StorageLocationID},
-		{"price_list_id", "1", 1, &params.PriceListID},
+		{"price_list_id", "0", 0, &params.PriceListID},
 	} {
 		value, err := strconv.ParseInt(c.DefaultQuery(field.name, field.fallback), 10, 32)
 		if err != nil || value < field.minimum {

@@ -1,153 +1,116 @@
-<!-- Grid layout: 1 column on small screens, 3 on medium+ -->
-<div class="my-3 grid grid-cols-1 gap-3 py-2 md:grid-cols-3">
-  <!-- Left Panel: List of discount offers -->
-  <div class="left-col-wrapper dashboard-card custom-shadow">
-    <table class="data-table">
-      <thead>
-        <tr class="text-dark-bold-lg">
-          <th translate>PROMOTIONS.NUMBER</th>
-          <th translate>PROMOTIONS.CODE</th>
-          <th translate>PROMOTIONS.NAME</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Offer list with row highlighting and click event -->
-        <tr
-          *ngFor="let item of discountOffers"
-          (click)="setActiveRow(item)"
-          class="text-[#666666]"
-          [ngClass]="{ 'text-white': activeRow === item }"
-          [class.selected-row]="activeRow === item"
-          [class.hoverable-row]="activeRow !== item"
-        >
-          <td
-            class="font-bold text-black"
-            [ngClass]="{ 'rounded-l-lg text-white': activeRow === item }"
-          >
-            {{ item.number }}
-          </td>
-          <td>{{ item.code }}</td>
-          <td [ngClass]="{ 'rounded-r-lg': activeRow === item }">
-            {{ item.name }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+<app-erp-page-shell [title]="'PROMOTIONS.COUPON_SETTINGS' | translate">
+  <div actions class="flex flex-wrap items-center gap-2">
+    <button type="button" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+      {{ 'PROMOTIONS.PRINT_VOUCHERS' | translate }}
+    </button>
+    <button type="button" class="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800">
+      {{ 'PROMOTIONS.EDIT_DETAILS' | translate }}
+    </button>
   </div>
 
-  <!-- Right Panel: Coupon Settings Form -->
-  <div class="right-col-wrapper dashboard-card custom-shadow">
-    <div class="flex min-h-screen flex-col justify-between">
-      <!-- Form section -->
-      <div>
-        <h3 class="text-primary-lg" translate>PROMOTIONS.COUPON_SETTINGS</h3>
-        <form class="mb-2 flex-grow">
-          <!-- Row 1 -->
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.NAME</label>
-              <input
-                class="input general-input"
-                type="number"
-                [placeholder]="'PROMOTIONS.ENTER' | translate"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.CODE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.REBATE_FROM</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-          </div>
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-5">
+      <app-erp-table-card
+        [loading]="isLoading"
+        [empty]="discountOffers.length === 0"
+        [error]="errorMessage"
+        [emptyTitle]="'PROMOTIONS.COUPON_SETTINGS' | translate"
+        (retry)="loadCouponTypes()"
+      >
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.NUMBER' | translate }}</th>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.CODE' | translate }}</th>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.NAME' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white">
+            <tr
+              *ngFor="let item of discountOffers"
+              (click)="setActiveRow(item)"
+              [ngClass]="activeRow === item ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'"
+              class="cursor-pointer transition-colors"
+            >
+              <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">{{ item.number }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 font-medium">{{ item.code }}</td>
+              <td class="px-4 py-2.5">{{ item.name }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </app-erp-table-card>
+    </div>
 
-          <!-- Row 2 -->
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.FORM_OF_PAYMENT</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.VALUE</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.ENTER' | translate"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.VALID_MONTHS</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.ENTER' | translate"
-              />
-            </div>
-          </div>
+    <div class="lg:col-span-7">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 class="text-base font-semibold text-slate-900">{{ 'PROMOTIONS.COUPON_SETTINGS' | translate }}</h2>
+          <app-erp-status-pill *ngIf="activeRow" [label]="activeRow.code" tone="info"></app-erp-status-pill>
+        </div>
 
-          <!-- Row 3 -->
-          <div class="promotion-form-row">
-            <div class="form-group md:col-span-2">
-              <label translate>PROMOTIONS.DESCRIPTION</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.COMMENT' | translate"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.VALID_DAYS</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT" | translate }}
-                </option>
-              </select>
-            </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.NAME' | translate }}</label>
+            <input
+              type="text"
+              [value]="activeRow?.name || ''"
+              [placeholder]="'PROMOTIONS.ENTER' | translate"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+            />
           </div>
-
-          <!-- Row 4 -->
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.KEY</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.ENTER' | translate"
-              />
-            </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.CODE' | translate }}</label>
+            <select class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none">
+              <option value="">{{ 'PROMOTIONS.SELECT' | translate }}</option>
+              <option *ngIf="activeRow" [value]="activeRow.code">{{ activeRow.code }}</option>
+            </select>
           </div>
-        </form>
-      </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.REBATE_FROM' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.FORM_OF_PAYMENT' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.VALUE' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.VALID_MONTHS' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.VALID_DAYS' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.KEY' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.DESCRIPTION' | translate }}</label>
+            <textarea
+              rows="2"
+              [placeholder]="'PROMOTIONS.COMMENT' | translate"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
 
-      <!-- Action Buttons -->
-      <div class="btn-action-wrapper">
-        <button class="btn-base btn-red">
-          <i class="fa fa-trash text-3xl"></i>
-          <span translate>PROMOTIONS.DELETE</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-print text-3xl"></i>
-          <span translate>PROMOTIONS.PRINT_VOUCHERS</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-edit text-3xl"></i>
-          <span translate>PROMOTIONS.EDIT_DETAILS</span>
-        </button>
+        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+          <button type="button" class="rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50">
+            {{ 'PROMOTIONS.DELETE' | translate }}
+          </button>
+          <button type="button" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            {{ 'PROMOTIONS.PRINT_VOUCHERS' | translate }}
+          </button>
+          <button type="button" class="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            {{ 'PROMOTIONS.EDIT_DETAILS' | translate }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
-</div>
+</app-erp-page-shell>

@@ -104,32 +104,6 @@
   }
 }
 
-// Button styles
-.btn-primary {
-  padding: 0.5rem 1.5rem;
-  border-radius: 0.25rem;
-  background-color: var(--color-primary);
-  color: #ffffff;
-  transition: opacity 0.2s;
-
-  &:hover {
-    opacity: 0.9;
-  }
-}
-
-.btn-cancel {
-  padding: 0.5rem 1.5rem;
-  border-radius: 0.25rem;
-  border: 1px solid var(--color-red);
-  color: var(--color-red);
-  transition: all 0.2s;
-
-  &:hover {
-    background-color: var(--color-red);
-    color: #ffffff;
-  }
-}
-
 // Animations
 @keyframes fadeIn {
   from {

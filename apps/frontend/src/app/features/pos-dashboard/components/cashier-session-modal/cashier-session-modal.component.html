@@ -2,7 +2,13 @@
   <h3 class="text-lg font-semibold mb-2">{{ 'POS.SESSION_MODAL.TITLE' | translate }}</h3>
   <p class="text-gray-600 mb-4">Placeholder. Paste your POS cashier-session-modal UI here.</p>
   <div class="flex gap-2">
-    <button class="btn-primary" (click)="sessionStarted.emit({})">{{ 'POS.SESSION_MODAL.START_SESSION' | translate }}</button>
-    <button class="btn-secondary" (click)="cancelled.emit()">{{ 'POS.SESSION_MODAL.CANCEL' | translate }}</button>
+    <button
+      class="inline-flex items-center rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+      (click)="sessionStarted.emit({})"
+    >{{ 'POS.SESSION_MODAL.START_SESSION' | translate }}</button>
+    <button
+      class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+      (click)="cancelled.emit()"
+    >{{ 'POS.SESSION_MODAL.CANCEL' | translate }}</button>
   </div>
 </div>

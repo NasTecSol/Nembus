@@ -36,8 +36,6 @@ func defaultCORSHandler() gin.HandlerFunc {
 		origin := c.Request.Header.Get("Origin")
 		if origin != "" {
 			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-		} else {
-			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 		}
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
@@ -163,7 +161,7 @@ func NewEngine(tenantManager *manager.Manager, masterRepo *repository.Queries, c
 
 	// Local onboarding bootstraps a locally signed JWT using the shared M2M key.
 	router.RegisterM2MRoutes(r.Group("/api"), handler.NewM2MHandler())
-	kitchenHandler := handler.NewKitchenHandler()
+	kitchenHandler := handler.NewKitchenHandler(usecase.NewKitchenUseCase())
 	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
 
 	api := r.Group("/api")

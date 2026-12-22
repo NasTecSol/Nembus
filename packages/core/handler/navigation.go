@@ -49,6 +49,7 @@ func (h *NavigationHandler) getRepositoryFromContext(c *gin.Context) *repository
 // @Param        x-tenant-id     header   string  true  "Tenant identifier"
 // @Param        Authorization  header   string  true  "Bearer token"
 // @Param        user_id        path     int     true  "User ID"
+// @Param        surface        query    string  false  "UI surface: back_office | pos | mobile"
 // @Success      200  {object}  SuccessResponse
 // @Failure      400  {object}  ErrorResponse
 // @Failure      401  {object}  ErrorResponse
@@ -74,8 +75,12 @@ func (h *NavigationHandler) GetUserNavigation(c *gin.Context) {
 		return
 	}
 
+	// Optional surface selector (?surface=back_office|pos|mobile) so one
+	// endpoint serves Cloud Backoffice, POS UI and the Mobile app.
+	surface := c.Query("surface")
+
 	// Call usecase
-	resp := h.useCase.GetUserNavigation(c.Request.Context(), int32(userID))
+	resp := h.useCase.GetUserNavigation(c.Request.Context(), int32(userID), surface)
 
 	// Respond with the response from use case
 	c.JSON(resp.StatusCode, resp)

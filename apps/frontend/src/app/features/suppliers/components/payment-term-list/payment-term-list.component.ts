@@ -7,11 +7,12 @@ import { environment } from '../../../../../environments/environment';
 
 import { FormsModule } from '@angular/forms';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-payment-term-list',
   standalone: true,
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule, ...ERP_UI_KIT],
   templateUrl: './payment-term-list.component.html',
 })
 export class PaymentTermListComponent implements OnInit {

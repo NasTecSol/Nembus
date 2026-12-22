@@ -1,10 +1,167 @@
-<section>
+<section class="animate-fade-in">
   <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>ROLES.ROLE_LIST</h2>
+    <!-- Page header -->
+    <div
+      class="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900">
+          {{ 'USER_ROLES.ROLE_LIST.TITLE' | translate }}
+        </h2>
+        <p class="mt-1 text-sm text-gray-600">
+          {{ 'USER_ROLES.ROLE_LIST.SUBTITLE' | translate }}
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a
+          routerLink="../permissions"
+          class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
+          <i class="fa fa-table-cells"></i>
+          <span>{{ 'USER_ROLES.ROLE_LIST.PERMISSION_MATRIX' | translate }}</span>
+        </a>
+        <a routerLink="../new" class="btn-submit flex items-center gap-2">
+          <i class="fa fa-plus"></i>
+          <span>{{ 'USER_ROLES.ROLE_LIST.NEW_ROLE' | translate }}</span>
+        </a>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Role List Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+
+    <!-- Summary -->
+    <div class="mb-4 flex flex-wrap gap-2">
+      <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+        {{ 'USER_ROLES.ROLE_LIST.SUMMARY_ROLES' | translate: { count: roles.length } }}
+      </span>
+      <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
+        {{ 'USER_ROLES.ROLE_LIST.SUMMARY_ACTIVE' | translate: { count: activeCount } }}
+      </span>
+      <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+        {{ 'USER_ROLES.ROLE_LIST.SUMMARY_SYSTEM' | translate: { count: systemCount } }}
+      </span>
+      <span class="rounded-full bg-purple-100 px-3 py-1 text-xs font-medium text-purple-700">
+        {{ 'USER_ROLES.ROLE_LIST.SUMMARY_USERS' | translate: { count: totalUsers } }}
+      </span>
+    </div>
+
+    <!-- Search + refresh -->
+    <div class="dashboard-card custom-shadow mb-4 bg-white">
+      <div class="flex flex-col gap-3 md:flex-row md:items-center">
+        <div class="relative flex-1">
+          <i
+            class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilter()"
+            [placeholder]="'USER_ROLES.ROLE_LIST.SEARCH_PLACEHOLDER' | translate"
+            class="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+        </div>
+        <button
+          type="button"
+          (click)="fetchRoles()"
+          [disabled]="isLoading"
+          class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+          <i class="fa" [ngClass]="isLoading ? 'fa-spinner fa-spin' : 'fa-rotate-right'"></i>
+          <span>{{ 'USER_ROLES.ROLE_LIST.REFRESH' | translate }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div
+      *ngIf="isLoading"
+      class="dashboard-card custom-shadow flex items-center justify-center gap-2 bg-white py-16 text-sm text-gray-500">
+      <i class="fa fa-spinner fa-spin"></i>
+      <span>{{ 'USER_ROLES.ROLE_LIST.LOADING' | translate }}</span>
+    </div>
+
+    <!-- Error -->
+    <div
+      *ngIf="!isLoading && loadError"
+      class="dashboard-card custom-shadow mb-4 border border-red-200 bg-red-50 px-5 py-4">
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <p class="flex items-center gap-2 text-sm text-red-700">
+          <i class="fa fa-triangle-exclamation"></i>
+          <span>{{ loadError }}</span>
+        </p>
+        <button
+          type="button"
+          (click)="fetchRoles()"
+          class="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100">
+          {{ 'USER_ROLES.ROLE_LIST.RETRY' | translate }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty -->
+    <div
+      *ngIf="!isLoading && !loadError && filteredRoles.length === 0"
+      class="dashboard-card custom-shadow flex flex-col items-center justify-center gap-2 bg-white py-16 text-sm text-gray-500">
+      <i class="fa fa-user-shield text-2xl text-gray-300"></i>
+      <span>{{ (searchTerm ? 'USER_ROLES.ROLE_LIST.NO_MATCH' : 'USER_ROLES.ROLE_LIST.EMPTY') | translate }}</span>
+    </div>
+
+    <!-- Role table -->
+    <div
+      *ngIf="!isLoading && !loadError && filteredRoles.length > 0"
+      class="dashboard-card custom-shadow overflow-x-auto bg-white">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="border-b border-slate-200 text-xs uppercase text-gray-500">
+            <th class="px-4 py-3">{{ 'USER_ROLES.ROLE_LIST.COL_NAME' | translate }}</th>
+            <th class="px-4 py-3">{{ 'USER_ROLES.ROLE_LIST.COL_DESCRIPTION' | translate }}</th>
+            <th class="px-4 py-3">{{ 'USER_ROLES.ROLE_LIST.COL_STATUS' | translate }}</th>
+            <th class="px-4 py-3 text-right">{{ 'USER_ROLES.ROLE_LIST.COL_USERS' | translate }}</th>
+            <th class="px-4 py-3 text-right">{{ 'USER_ROLES.ROLE_LIST.COL_ACTIONS' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let role of filteredRoles; let i = index"
+            class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50">
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-3">
+                <span
+                  class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                  [ngClass]="roleAccent(i)">
+                  {{ role.name.charAt(0) | uppercase }}
+                </span>
+                <div>
+                  <div class="font-medium text-gray-900">{{ role.name }}</div>
+                  <div class="text-xs text-gray-500">{{ role.code }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="max-w-xs px-4 py-3 text-gray-600">
+              {{ role.description || '—' }}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap gap-1">
+                <span
+                  *ngIf="role.isSystemRole"
+                  class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                  {{ 'USER_ROLES.ROLE_LIST.SYSTEM_ROLE' | translate }}
+                </span>
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  [ngClass]="role.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'">
+                  {{ (role.isActive ? 'USER_ROLES.ROLE_LIST.ACTIVE' : 'USER_ROLES.ROLE_LIST.INACTIVE') | translate }}
+                </span>
+              </div>
+            </td>
+            <td class="px-4 py-3 text-right text-gray-700">
+              <span *ngIf="role.userCount !== null">{{ role.userCount }}</span>
+              <i *ngIf="role.userCount === null" class="fa fa-spinner fa-spin text-gray-400"></i>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <a
+                routerLink="../permissions"
+                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                <i class="fa fa-key"></i>
+                <span>{{ 'USER_ROLES.ROLE_LIST.VIEW_PERMISSIONS' | translate }}</span>
+              </a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>

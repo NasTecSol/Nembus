@@ -114,3 +114,17 @@ WHERE cs.cashier_id = $1
   AND (sqlc.narg('start_date')::timestamp IS NULL OR cs.opening_time >= sqlc.narg('start_date'))
   AND (sqlc.narg('end_date')::timestamp IS NULL OR cs.opening_time <= sqlc.narg('end_date'))
 ORDER BY cs.opening_time DESC;
+
+-- name: GetCashierSessionsByStore :many
+SELECT 
+    cs.*,
+    c.cashier_code,
+    u.first_name || ' ' || u.last_name AS cashier_name,
+    t.terminal_name,
+    t.terminal_code
+FROM cashier_sessions cs
+LEFT JOIN cashiers      c ON cs.cashier_id      = c.id
+LEFT JOIN users         u ON c.user_id          = u.id
+LEFT JOIN pos_terminals t ON cs.pos_terminal_id = t.id
+WHERE c.store_id = $1
+ORDER BY cs.opening_time DESC;

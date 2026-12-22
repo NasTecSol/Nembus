@@ -384,22 +384,54 @@ export class ZatcaFailedPendingComponent implements OnInit {
     return term?.terminal_name || term?.terminal_code || `Terminal #${terminalId}`;
   }
 
+  /** Resolve the live ZATCA resubmission endpoint for a document, or null when unsupported. */
+  private retryTarget(doc: ZatcaDocumentItem): { kind: 'order' | 'transaction'; id: string } | null {
+    const entityType = (doc.entity_type || '').toLowerCase();
+    const entityId = (doc.entity_id || '').trim();
+    if (!entityId) return null;
+    if (entityType === 'sales_order_v2') return { kind: 'order', id: entityId };
+    if (entityType === 'pos_transaction' && /^\d+$/.test(entityId)) {
+      return { kind: 'transaction', id: entityId };
+    }
+    return null;
+  }
+
+  private submitRetry(target: { kind: 'order' | 'transaction'; id: string }): Promise<void> {
+    return target.kind === 'order'
+      ? this.zatcaService.submitSalesOrderDocument(target.id)
+      : this.zatcaService.submitPosTransactionDocument(target.id);
+  }
+
+  private retryErrorMessage(err: unknown, fallback: string): string {
+    const httpErr = err as { error?: { message?: string }; message?: string } | null;
+    return httpErr?.error?.message || httpErr?.message || fallback;
+  }
+
   /**
-   * Single Document Retry
+   * Single Document Retry (POST /api/zatca/orders/{id}/submit or /api/zatca/transactions/{id}/submit)
    */
   public async retryDocument(doc: ZatcaDocumentItem, event?: MouseEvent): Promise<void> {
     if (event) {
       event.stopPropagation();
     }
+    if (this.isRetrying()) return;
+    const target = this.retryTarget(doc);
+    if (!target) {
+      this.toasty.warning(
+        `Retry is not available for ${doc.entity_type || 'this'} documents (invoice #${doc.icv || doc.id}).`
+      );
+      return;
+    }
     this.isRetrying.set(true);
-    this.toasty.info(`Queued retry for invoice #${doc.icv || doc.id} (UUID: ${doc.zatca_uuid?.substring(0, 8)}...).`);
-    
-    // Simulate processing / trigger refresh
-    setTimeout(async () => {
+    try {
+      await this.submitRetry(target);
+      this.toasty.success(`ZATCA submission re-sent for invoice #${doc.icv || doc.id}.`);
+    } catch (err: unknown) {
+      this.toasty.error(this.retryErrorMessage(err, 'ZATCA submission failed.'));
+    } finally {
       this.isRetrying.set(false);
-      this.toasty.success(`Submission re-triggered for invoice #${doc.icv || doc.id}. Checking ledger...`);
       await this.loadDocuments();
-    }, 1200);
+    }
   }
 
   /**
@@ -411,15 +443,32 @@ export class ZatcaFailedPendingComponent implements OnInit {
       this.toasty.warning('Please select one or more documents to retry.');
       return;
     }
+    const retryable = this.rawDocuments()
+      .filter((d) => ids.includes(d.id))
+      .map((doc) => ({ doc, target: this.retryTarget(doc) }))
+      .filter((item): item is { doc: ZatcaDocumentItem; target: { kind: 'order' | 'transaction'; id: string } } => item.target !== null);
+    if (!retryable.length) {
+      this.toasty.warning('None of the selected documents support automatic ZATCA retry.');
+      return;
+    }
     this.isRetrying.set(true);
-    this.toasty.info(`Submitting batch retry for ${ids.length} documents...`);
-
-    setTimeout(async () => {
-      this.isRetrying.set(false);
-      this.toasty.success(`Successfully dispatched ${ids.length} documents for ZATCA re-reporting.`);
-      this.selectedDocIds.set([]);
-      await this.loadDocuments();
-    }, 1500);
+    let submitted = 0;
+    for (const item of retryable) {
+      try {
+        await this.submitRetry(item.target);
+        submitted++;
+      } catch (err: unknown) {
+        this.toasty.error(
+          `Invoice #${item.doc.icv || item.doc.id}: ${this.retryErrorMessage(err, 'ZATCA submission failed.')}`
+        );
+      }
+    }
+    this.isRetrying.set(false);
+    if (submitted > 0) {
+      this.toasty.success(`Re-submitted ${submitted} document${submitted === 1 ? '' : 's'} to ZATCA.`);
+    }
+    this.selectedDocIds.set([]);
+    await this.loadDocuments();
   }
 
   public goToPage(p: number): void {

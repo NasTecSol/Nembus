@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { environment } from "../../../../../environments/environment";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 interface MetadataRow {
   key: string;
@@ -19,7 +20,7 @@ interface BrandFormErrors {
 
 @Component({
   selector: 'app-add-brand',
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './add-brand.component.html',
   styleUrl: './add-brand.component.scss'
 })

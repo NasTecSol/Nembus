@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppCapabilitiesService } from '../config/app-capabilities';
+import { isMasterOnlyRoute, isMasterTenant } from '../utils/tenant-context';
+import { UiProfileService } from './ui-profile.service';
 
 export interface NavSubmenuItem {
   id: string;
@@ -62,6 +64,7 @@ interface NavigationModule {
 @Injectable({ providedIn: 'root' })
 export class NavDataService {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly uiProfile = inject(UiProfileService);
   private modulesCache: NavModuleItem[] | null = null;
   private readonly iconMap: Record<string, string> = {
     dashboard: 'fas fa-tachometer-alt',
@@ -289,8 +292,13 @@ export class NavDataService {
   }
 
   private transformModules(modules: NavigationModule[]): NavModuleItem[] {
+    // Strict master-only isolation: never render tenant-management entries in
+    // a non-master tenant, even if the server payload drifted.
+    const master = isMasterTenant();
     return modules
       .filter(m => m.module_is_active)
+      .filter(m => master || m.module_code !== 'tenants')
+      .filter(m => this.uiProfile.isModuleEnabled(m.module_code))
       .sort((a, b) => a.module_order - b.module_order)
       .map(module => {
         const menus: NavMenuItem[] = [];
@@ -301,37 +309,82 @@ export class NavDataService {
           .sort((a, b) => a.menu_order - b.menu_order);
 
         for (const menu of activeMenus) {
+          const menuName = this.uiProfile.labelFor(menu.menu_code, menu.menu_name);
           const accessibleSubmenus = menu.submenus
             .filter(s => s.submenu_is_active && s.has_access)
+            .filter(s => master || !isMasterOnlyRoute(s.submenu_route))
+            // HiddenInNav defense: parameterized routes must never render in a sidebar.
+            .filter(s => !this.isHiddenInNavRoute(s.submenu_route))
             .sort((a, b) => a.submenu_order - b.submenu_order);
 
           const children: NavSubmenuItem[] = accessibleSubmenus.map(sub => ({
             id: sub.submenu_code,
-            name: sub.submenu_name,
+            name: this.uiProfile.labelFor(sub.submenu_code, sub.submenu_name),
             path: this.normalizePath(sub.submenu_route),
             icon: this.mapIcon(sub.submenu_icon),
-            parentMenu: menu.menu_name,
+            parentMenu: menuName,
           }));
+
+          // A menu that owns submenus must still expose its own primary listing
+          // view (e.g. `/customers/list`). Previously `menu.menu_route` was
+          // silently dropped whenever submenus existed, hiding listing pages.
+          const primaryPath = children.length > 0 ? this.primaryMenuPath(menu.menu_route, master) : '';
+          if (primaryPath) {
+            const normalizedPrimary = primaryPath.toLowerCase();
+            const normalizedMenuName = menuName.trim().toLowerCase();
+            const existingPrimary = children.find(child => {
+              const childPath = child.path.toLowerCase();
+              if (childPath === normalizedPrimary) return true;
+              if (child.id === `${menu.menu_code}_entry`) return true;
+              if (
+                child.name.trim().toLowerCase() === normalizedMenuName &&
+                (normalizedPrimary.startsWith(`${childPath}/`) || childPath.startsWith(`${normalizedPrimary}/`))
+              ) {
+                return true;
+              }
+              return false;
+            });
+            if (existingPrimary) {
+              if (existingPrimary.id === `${menu.menu_code}_entry` && existingPrimary.path.toLowerCase() !== normalizedPrimary) {
+                existingPrimary.path = primaryPath;
+              }
+            } else {
+              children.unshift({
+                id: `${menu.menu_code}-primary`,
+                name: menuName,
+                path: primaryPath,
+                icon: this.mapIcon(menu.menu_icon),
+                parentMenu: menuName,
+              });
+            }
+          }
 
           if (children.length > 0) {
             routes.push(...children);
             menus.push({
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               icon: this.mapIcon(menu.menu_icon),
+              path: primaryPath || undefined,
               children,
             });
           } else if (menu.menu_route) {
+            if (!master && isMasterOnlyRoute(menu.menu_route)) {
+              continue;
+            }
+            if (this.isHiddenInNavRoute(menu.menu_route)) {
+              continue;
+            }
             const direct: NavSubmenuItem = {
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               path: this.normalizePath(menu.menu_route),
               icon: this.mapIcon(menu.menu_icon),
             };
             routes.push(direct);
             menus.push({
               id: menu.menu_code,
-              name: menu.menu_name,
+              name: menuName,
               icon: this.mapIcon(menu.menu_icon),
               path: direct.path,
               children: [],
@@ -341,7 +394,7 @@ export class NavDataService {
 
         return {
           id: module.module_code,
-          name: module.module_name,
+          name: this.uiProfile.labelFor(module.module_code, module.module_name),
           description: module.module_description,
           icon: this.mapIcon(module.module_icon),
           menus,
@@ -349,6 +402,28 @@ export class NavDataService {
         };
       })
       .filter(m => m.routes.length > 0);
+  }
+
+  /** True for parameterized routes (`:id`, `:token`, ...) that must stay out of navigation. */
+  private isHiddenInNavRoute(path: string): boolean {
+    return /(^|\/):[A-Za-z_][A-Za-z0-9_]*/.test(path ?? '');
+  }
+
+  /**
+   * Normalized primary listing route owned by a menu, or `''` when the route
+   * must not be rendered for the active tenant (master-only / parameterized).
+   */
+  private primaryMenuPath(menuRoute: string, master: boolean): string {
+    if (!menuRoute) {
+      return '';
+    }
+    if (!master && isMasterOnlyRoute(menuRoute)) {
+      return '';
+    }
+    if (this.isHiddenInNavRoute(menuRoute)) {
+      return '';
+    }
+    return this.normalizePath(menuRoute);
   }
 
   private normalizePath(path: string): string {

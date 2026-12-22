@@ -788,7 +788,49 @@ export class PermissionMatrixComponent implements OnInit {
   }
 
   exportPermissions(): void {
-    console.log('Exporting permissions...');
+    const roles = this.roles.length > 0 ? this.roles : this.displayRoles;
+    if (roles.length === 0 || this.modules.length === 0) {
+      this.toasty.warning('No permission data available to export.', 'Export Warning');
+      return;
+    }
+    const headers = ['Role', 'Role Code', 'Module', 'Module Code', 'Menu', 'Menu/Submenu Code', 'Permission Code', 'Granted'];
+    const rows = this.buildPermissionCsvRows(roles);
+    if (rows.length === 0) {
+      this.toasty.warning('No permissions found in the current matrix.', 'Export Warning');
+      return;
+    }
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `role-permissions-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.toasty.success(`Exported ${rows.length} permission assignment(s) to CSV.`, 'CSV Exported');
+  }
+
+  private buildPermissionCsvRows(roles: Role[]): string[] {
+    const cell = (value: unknown): string => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const rows: string[] = [];
+    for (const role of roles) {
+      const granted = this.rolePermissions[role.id] || new Set<string>();
+      for (const mod of this.modules) {
+        for (const menu of mod.menus || []) {
+          for (const perm of menu.menu_permissions || []) {
+            rows.push([cell(role.name), cell(role.code), cell(mod.name), cell(mod.code), cell(menu.label), cell(menu.code || ''), cell(perm), granted.has(perm) ? 'true' : 'false'].join(','));
+          }
+          for (const sub of menu.submenus || []) {
+            for (const perm of sub.required_permissions || []) {
+              rows.push([cell(role.name), cell(role.code), cell(mod.name), cell(mod.code), cell(menu.label), cell(sub.label), cell(perm), granted.has(perm) ? 'true' : 'false'].join(','));
+            }
+          }
+        }
+      }
+    }
+    return rows;
   }
 
   getTotalPermissions(): number {

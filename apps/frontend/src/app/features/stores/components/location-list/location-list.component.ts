@@ -6,6 +6,7 @@ import { HttpClient } from "@angular/common/http";
 import { environment } from "../../../../../environments/environment";
 import { ToastrService } from "ngx-toastr";
 import { Router } from "@angular/router";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 interface StorageLocation {
   id?: number;
@@ -32,7 +33,7 @@ interface Store {
 @Component({
   selector: 'app-location-list',
   standalone: true,
-  imports: [CommonModule, TranslateModule, FormsModule,],
+  imports: [CommonModule, TranslateModule, FormsModule, ...ERP_UI_KIT],
   templateUrl: './location-list.component.html',
   styleUrl: './location-list.component.scss'
 })

@@ -56,12 +56,12 @@ describe('MobileReauthModalComponent', () => {
 
     await component.submit();
 
-    httpMock.expectNone('/api/auth/reauth');
+    httpMock.expectNone('/api/auth/login');
     expect(component.form.invalid).toBeTrue();
     expect(mobileEngine.requiresOnlineReauth()).toBeTrue();
   });
 
-  it('posts credentials to /api/auth/reauth, saves refreshed JWT via mobileEngine.setJwt, clears requiresOnlineReauth, and triggers syncNow', async () => {
+  it('posts credentials to /api/auth/login, saves refreshed JWT via mobileEngine.setJwt, clears requiresOnlineReauth, and triggers syncNow', async () => {
     mobileEngine.markRequiresOnlineReauth(true);
     fixture.detectChanges();
 
@@ -76,10 +76,10 @@ describe('MobileReauthModalComponent', () => {
 
     const submitPromise = component.submit();
 
-    const req = httpMock.expectOne('/api/auth/reauth');
+    const req = httpMock.expectOne('/api/auth/login');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
-      username: 'cashier@nembus.sa',
+      user_login: 'cashier@nembus.sa',
       password: 'secret-password',
     });
     req.flush({
@@ -113,7 +113,7 @@ describe('MobileReauthModalComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('shows an error alert and keeps requiresOnlineReauth active when /api/auth/reauth returns 401', async () => {
+  it('shows an error alert and keeps requiresOnlineReauth active when /api/auth/login returns 401', async () => {
     mobileEngine.markRequiresOnlineReauth(true);
     fixture.detectChanges();
 
@@ -124,7 +124,7 @@ describe('MobileReauthModalComponent', () => {
 
     const submitPromise = component.submit();
 
-    const req = httpMock.expectOne('/api/auth/reauth');
+    const req = httpMock.expectOne('/api/auth/login');
     req.flush(
       { message: 'Invalid username or password.' },
       { status: 401, statusText: 'Unauthorized' }

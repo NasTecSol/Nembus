@@ -6,6 +6,9 @@ import { AddCouponComponent } from './components/add-coupon/add-coupon.component
 import { AddCouponTypeComponent } from './components/add-coupon-type/add-coupon-type.component';
 import { AddMembershipOfferComponent } from './components/add-membership-offer/add-membership-offer.component';
 import { CouponsComponent } from './components/coupons/coupons.component';
+import { DiscountOffersComponent } from './components/discount-offers/discount-offers.component';
+import { CouponTypesComponent } from './components/coupon-types/coupon-types.component';
+import { MembershipComponent } from './components/membership/membership.component';
 
 export const PROMOTION_ROUTES: Routes = [
   {
@@ -46,5 +49,17 @@ export const PROMOTION_ROUTES: Routes = [
   {
     path: 'add-membership-offer',
     component: AddMembershipOfferComponent,
+  },
+  {
+    path: 'discount-offers',
+    component: DiscountOffersComponent,
+  },
+  {
+    path: 'coupon-types',
+    component: CouponTypesComponent,
+  },
+  {
+    path: 'membership',
+    component: MembershipComponent,
   },
 ];

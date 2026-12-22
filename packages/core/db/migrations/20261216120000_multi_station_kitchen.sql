@@ -97,9 +97,7 @@ FROM menu_items mi
 JOIN kitchen_stations ks ON ks.store_id = mi.store_id AND ks.code = 'GENERAL'
 ON CONFLICT (station_id, menu_item_id) DO NOTHING;
 
--- +goose Down
-DROP TABLE IF EXISTS kitchen_print_jobs;
-DROP TABLE IF EXISTS kitchen_station_task_events;
-DROP TABLE IF EXISTS kitchen_station_tasks;
-DROP TABLE IF EXISTS kitchen_station_menu_items;
-DROP TABLE IF EXISTS kitchen_stations;
+
+-- NOTE: no -- +goose Down section here on purpose: Atlas executes every
+-- statement in this file, so a Down block would drop the tables right after
+-- creating them. 20261222010000_qa_schema_parity.sql restores drifted DBs.

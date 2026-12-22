@@ -100,21 +100,7 @@ func (h *ProductVariantAxesHandler) Replace(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "tenant database not available", nil))
 		return
 	}
-	tx, err := pool.Begin(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "could not begin axes transaction", err.Error()))
-		return
-	}
-	defer tx.Rollback(c.Request.Context())
-	h.useCase.SetRepository(repo.WithTx(tx))
-	resp := h.useCase.Replace(c.Request.Context(), int32(productID), req.Axes)
-	if resp.StatusCode >= http.StatusBadRequest {
-		c.JSON(resp.StatusCode, resp)
-		return
-	}
-	if err := tx.Commit(c.Request.Context()); err != nil {
-		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to commit axes replacement", err.Error()))
-		return
-	}
+	h.useCase.SetRepository(repo)
+	resp := h.useCase.ReplaceAtomic(c.Request.Context(), pool, int32(productID), req.Axes)
 	c.JSON(resp.StatusCode, resp)
 }

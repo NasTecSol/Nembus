@@ -1,7 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { GeneralSettingsComponent } from './components/general-settings/general-settings.component';
-import { TaxConfigComponent } from './components/tax-config/tax-config.component';
 import { ModuleListComponent } from './components/module-list/module-list.component';
 import { MenueManageComponent } from './components/menue-manage/menue-manage.component';
 
@@ -15,10 +14,6 @@ export const ADMIN_ROUTES: Routes = [
        {
          path: "general",
          component: GeneralSettingsComponent,
-       },
-       {
-         path: "tax",
-         component: TaxConfigComponent,
        },
         {
          path: "list",
@@ -46,13 +41,6 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import("./components/general-settings/general-settings.component").then(
             (m) => m.GeneralSettingsComponent
-          ),
-      },
-      {
-        path: "tax",
-        loadComponent: () =>
-          import("./components/tax-config/tax-config.component").then(
-            (m) => m.TaxConfigComponent
           ),
       },
    

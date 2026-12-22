@@ -33,6 +33,14 @@ func (uc *CartUseCase) SetRepository(repo *repository.Queries) {
 	uc.repo = repo
 }
 
+// WithRepository returns a request-scoped use case bound to repo. Pool and ZATCA
+// configuration are immutable and shared; repository state is not.
+func (uc *CartUseCase) WithRepository(repo *repository.Queries) *CartUseCase {
+	cp := *uc
+	cp.repo = repo
+	return &cp
+}
+
 func (uc *CartUseCase) SetPool(pool *pgxpool.Pool) {
 	uc.pool = pool
 }

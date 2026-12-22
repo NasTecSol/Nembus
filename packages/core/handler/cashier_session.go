@@ -339,3 +339,22 @@ func (h *CashierSessionHandler) GetCashierSessions(c *gin.Context) {
 	resp := h.useCase.GetCashierSessions(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
+
+// GetStoreSessionHistory handles GET /api/cashier-sessions/store/:store_id.
+// Returns 200 with an empty list when the store has no sessions (never 404).
+func (h *CashierSessionHandler) GetStoreSessionHistory(c *gin.Context) {
+	storeID, err := strconv.ParseInt(c.Param("store_id"), 10, 32)
+	if err != nil || storeID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid store_id", nil))
+		return
+	}
+
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+
+	resp := h.useCase.GetCashierSessionsByStore(c.Request.Context(), int32(storeID))
+	c.JSON(resp.StatusCode, resp)
+}

@@ -105,13 +105,15 @@
     <div *ngIf="!isSelectOffer" class="space-y-2">
       <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Available Offers</p>
 
-      <div *ngIf="dummyData.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-medium text-slate-400">
+      <div *ngIf="isLoadingPromotions" class="py-6 text-center text-xs text-slate-400 font-medium">Loading discount offers...</div>
+      <div *ngIf="!isLoadingPromotions && promotionsLoadFailed" class="py-6 text-center text-xs text-rose-500 font-medium">Couldn't load discount offers. Please try again.</div>
+      <div *ngIf="!isLoadingPromotions && !promotionsLoadFailed && availableDiscountOffers.length === 0" class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs font-medium text-slate-400">
         No discount offers available. You can enter a discount manually.
       </div>
-      
+
       <div 
-        *ngFor="let discount of dummyData"
-        (click)="applyDiscount(discount.discountPercent)"
+        *ngFor="let offer of availableDiscountOffers"
+        (click)="applyDiscount(offer.discount_value)"
         class="flex items-center justify-between p-3.5 border border-slate-200 hover:border-[#009689] rounded-xl hover:bg-emerald-50/10 cursor-pointer transition-all bg-white shadow-sm hover:shadow group"
       >
         <div class="flex items-center gap-3">
@@ -119,8 +121,8 @@
             <i class="fas fa-percent text-emerald-600 text-xs"></i>
           </div>
           <div>
-            <p class="font-bold text-xs text-slate-800">Code: {{ discount.id }}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">{{ discount.description }}</p>
+            <p class="font-bold text-xs text-slate-800">{{ offer.name }} ({{ offer.discount_value }}% off)</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">{{ offer.description }}</p>
           </div>
         </div>
         <i class="fas fa-plus-circle text-slate-300 group-hover:text-[#009689] text-xl transition-all"></i>

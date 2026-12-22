@@ -8,6 +8,7 @@ import (
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProductVariantAxisInput struct {
@@ -42,7 +43,35 @@ func (uc *ProductVariantAxesUseCase) List(ctx context.Context, productID int32) 
 }
 
 func (uc *ProductVariantAxesUseCase) Replace(ctx context.Context, productID int32, axes []ProductVariantAxisInput) *repository.Response {
+	return replaceVariantAxes(ctx, uc.repo, productID, axes)
+}
+
+// ReplaceAtomic runs Replace inside a transaction owned by the use case, so the
+// HTTP handler never touches the database directly.
+func (uc *ProductVariantAxesUseCase) ReplaceAtomic(ctx context.Context, pool *pgxpool.Pool, productID int32, axes []ProductVariantAxisInput) *repository.Response {
 	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	if pool == nil {
+		return utils.NewResponse(utils.CodeError, "tenant database not available", nil)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, "could not begin axes transaction", err.Error())
+	}
+	defer tx.Rollback(ctx)
+	resp := replaceVariantAxes(ctx, uc.repo.WithTx(tx), productID, axes)
+	if resp.StatusCode >= 400 {
+		return resp
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to commit axes replacement", err.Error())
+	}
+	return resp
+}
+
+func replaceVariantAxes(ctx context.Context, repo *repository.Queries, productID int32, axes []ProductVariantAxisInput) *repository.Response {
+	if repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)
 	}
 	if productID <= 0 {
@@ -51,7 +80,7 @@ func (uc *ProductVariantAxesUseCase) Replace(ctx context.Context, productID int3
 	if len(axes) > 6 {
 		return utils.NewResponse(utils.CodeBadReq, "at most 6 variant axes are allowed", nil)
 	}
-	if _, err := uc.repo.GetProduct(ctx, productID); err != nil {
+	if _, err := repo.GetProduct(ctx, productID); err != nil {
 		return utils.NewResponse(utils.CodeNotFound, "product not found", nil)
 	}
 
@@ -95,7 +124,7 @@ func (uc *ProductVariantAxesUseCase) Replace(ctx context.Context, productID int3
 	for i := range axes {
 		names[i] = axes[i].Name
 	}
-	if err := uc.repo.DeleteProductVariantAxesExcept(ctx, repository.DeleteProductVariantAxesExceptParams{ProductID: productID, Column2: names}); err != nil {
+	if err := repo.DeleteProductVariantAxesExcept(ctx, repository.DeleteProductVariantAxesExceptParams{ProductID: productID, Column2: names}); err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to replace product variant axes", err.Error())
 	}
 	for i, axis := range axes {
@@ -103,7 +132,7 @@ func (uc *ProductVariantAxesUseCase) Replace(ctx context.Context, productID int3
 		if err != nil {
 			return utils.NewResponse(utils.CodeBadReq, fmt.Sprintf("invalid values for axis %q", axis.Name), nil)
 		}
-		if _, err := uc.repo.UpsertProductVariantAxis(ctx, repository.UpsertProductVariantAxisParams{
+		if _, err := repo.UpsertProductVariantAxis(ctx, repository.UpsertProductVariantAxisParams{
 			ProductID: productID,
 			Name:      axis.Name,
 			SortOrder: int32(i),
@@ -112,7 +141,7 @@ func (uc *ProductVariantAxesUseCase) Replace(ctx context.Context, productID int3
 			return utils.NewResponse(utils.CodeError, "failed to replace product variant axes", err.Error())
 		}
 	}
-	rows, err := uc.repo.ListProductVariantAxes(ctx, productID)
+	rows, err := repo.ListProductVariantAxes(ctx, productID)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to load replaced product variant axes", err.Error())
 	}

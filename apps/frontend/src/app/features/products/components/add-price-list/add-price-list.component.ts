@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { ToastyService } from "../../../../core/services/toasty.service";
 import { environment } from "../../../../../environments/environment";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 interface MetadataRow {
   key: string;
@@ -22,7 +23,7 @@ interface PriceListFormErrors {
 @Component({
   selector: "app-add-price-list",
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: "./add-price-list.component.html",
   styleUrl: "./add-price-list.component.scss",
 })

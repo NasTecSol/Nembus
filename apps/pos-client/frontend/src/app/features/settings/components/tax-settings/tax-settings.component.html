@@ -1,0 +1,159 @@
+<div class="space-y-4">
+  <!-- Header -->
+  <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <div>
+      <h3 class="text-lg font-semibold text-gray-900">
+        {{ 'TAX_SETTINGS.TITLE' | translate }}
+      </h3>
+      <p class="mt-1 text-sm text-gray-600">{{ 'TAX_SETTINGS.SUBTITLE' | translate }}</p>
+    </div>
+    <button type="button" (click)="startCreate()" class="btn-submit flex items-center gap-2">
+      <i class="fa fa-plus"></i>
+      <span>{{ 'TAX_SETTINGS.ADD' | translate }}</span>
+    </button>
+  </div>
+
+  <!-- Create / edit form -->
+  <div *ngIf="formOpen" class="dashboard-card custom-shadow bg-white">
+    <h4 class="mb-4 text-md font-semibold text-gray-900">
+      {{ (form.id === null ? 'TAX_SETTINGS.CREATE_TITLE' : 'TAX_SETTINGS.EDIT_TITLE') | translate }}
+    </h4>
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label class="mb-1 block text-sm font-medium text-gray-700">{{ 'TAX_SETTINGS.NAME' | translate }}</label>
+        <input
+          type="text"
+          [(ngModel)]="form.name"
+          class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium text-gray-700">{{ 'TAX_SETTINGS.CODE' | translate }}</label>
+        <input
+          type="text"
+          [(ngModel)]="form.code"
+          [disabled]="form.id !== null"
+          class="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-gray-100 disabled:text-gray-500" />
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium text-gray-700">{{ 'TAX_SETTINGS.RATE' | translate }}</label>
+        <input
+          type="number"
+          min="0"
+          max="100"
+          step="0.01"
+          [(ngModel)]="form.taxRate"
+          class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
+      </div>
+      <div class="flex flex-col justify-center gap-2 pt-5">
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" [(ngModel)]="form.isInclusive" class="form-checkbox" />
+          <span>{{ 'TAX_SETTINGS.INCLUSIVE' | translate }}</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" [(ngModel)]="form.isActive" class="form-checkbox" />
+          <span>{{ 'TAX_SETTINGS.ACTIVE' | translate }}</span>
+        </label>
+      </div>
+    </div>
+    <div class="mt-4 flex justify-end gap-2">
+      <button
+        type="button"
+        (click)="cancelForm()"
+        [disabled]="isSaving"
+        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        {{ 'TAX_SETTINGS.CANCEL' | translate }}
+      </button>
+      <button type="button" (click)="save()" [disabled]="isSaving" class="btn-submit flex items-center gap-2 disabled:opacity-50">
+        <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+        <span>{{ 'TAX_SETTINGS.SAVE' | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="isLoading" class="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
+    <i class="fa fa-spinner fa-spin"></i>
+    <span>{{ 'TAX_SETTINGS.LOADING' | translate }}</span>
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="!isLoading && loadError" class="rounded-lg border border-red-200 bg-red-50 px-5 py-4">
+    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <p class="flex items-center gap-2 text-sm text-red-700">
+        <i class="fa fa-triangle-exclamation"></i>
+        <span>{{ loadError }}</span>
+      </p>
+      <button
+        type="button"
+        (click)="fetchTaxCategories()"
+        class="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100">
+        {{ 'TAX_SETTINGS.RETRY' | translate }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Empty -->
+  <div
+    *ngIf="!isLoading && !loadError && taxCategories.length === 0"
+    class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 py-12 text-sm text-gray-500">
+    <i class="fa fa-percent text-2xl text-gray-300"></i>
+    <span>{{ 'TAX_SETTINGS.EMPTY' | translate }}</span>
+  </div>
+
+  <!-- List -->
+  <div *ngIf="!isLoading && !loadError && taxCategories.length > 0" class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr class="border-b border-slate-200 text-xs uppercase text-gray-500">
+          <th class="px-4 py-3">{{ 'TAX_SETTINGS.NAME' | translate }}</th>
+          <th class="px-4 py-3">{{ 'TAX_SETTINGS.CODE' | translate }}</th>
+          <th class="px-4 py-3 text-right">{{ 'TAX_SETTINGS.RATE' | translate }}</th>
+          <th class="px-4 py-3">{{ 'TAX_SETTINGS.INCLUSIVE' | translate }}</th>
+          <th class="px-4 py-3">{{ 'TAX_SETTINGS.STATUS' | translate }}</th>
+          <th class="px-4 py-3 text-right">{{ 'TAX_SETTINGS.ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          *ngFor="let category of taxCategories"
+          class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50">
+          <td class="px-4 py-3 font-medium text-gray-900">{{ category.name }}</td>
+          <td class="px-4 py-3 text-gray-600">{{ category.code }}</td>
+          <td class="px-4 py-3 text-right font-medium text-gray-900">{{ formatRate(category.taxRate) }}</td>
+          <td class="px-4 py-3 text-gray-600">
+            {{ (category.isInclusive ? 'TAX_SETTINGS.INCLUSIVE' : 'TAX_SETTINGS.EXCLUSIVE') | translate }}
+          </td>
+          <td class="px-4 py-3">
+            <span
+              class="rounded-full px-2 py-0.5 text-xs font-medium"
+              [ngClass]="category.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'">
+              {{ (category.isActive ? 'TAX_SETTINGS.ACTIVE' : 'TAX_SETTINGS.INACTIVE') | translate }}
+            </span>
+          </td>
+          <td class="px-4 py-3">
+            <div class="flex justify-end gap-1">
+              <button
+                type="button"
+                (click)="startEdit(category)"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                <i class="fa fa-pen"></i>
+              </button>
+              <button
+                type="button"
+                (click)="toggleActive(category)"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                <i class="fa" [ngClass]="category.isActive ? 'fa-toggle-on' : 'fa-toggle-off'"></i>
+              </button>
+              <button
+                type="button"
+                (click)="deleteCategory(category)"
+                class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

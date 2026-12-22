@@ -32,8 +32,7 @@ func (h *OrderHandler) respondWithOrderZatca(c *gin.Context, resp *repository.Re
 		c.JSON(resp.StatusCode, resp)
 		return
 	}
-	uc := usecase.NewZatcaUseCase(h.zatcaCfg)
-	uc.SetRepository(repo)
+	uc := usecase.NewZatcaUseCase(h.zatcaCfg).WithRepository(repo)
 	entry, err := uc.EnsureSalesOrderDocument(c.Request.Context(), id)
 	result := gin.H{"sales_order_id": id.String(), "generated": false}
 	if err != nil {
@@ -88,7 +87,7 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -97,7 +96,7 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrder(c.Request.Context(), id)
+	resp := uc.GetOrder(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -122,7 +121,7 @@ func (h *OrderHandler) ListOrders(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orgIDStr := c.Query("organization_id")
 	orgID, err := strconv.ParseInt(orgIDStr, 10, 32)
@@ -133,7 +132,7 @@ func (h *OrderHandler) ListOrders(c *gin.Context) {
 
 	status := c.Query("status")
 
-	resp := h.useCase.ListOrders(c.Request.Context(), int32(orgID), status)
+	resp := uc.ListOrders(c.Request.Context(), int32(orgID), status)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -158,7 +157,7 @@ func (h *OrderHandler) GetOrderByNumber(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderNumber := c.Param("order_number")
 	if orderNumber == "" {
@@ -166,7 +165,7 @@ func (h *OrderHandler) GetOrderByNumber(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderByNumber(c.Request.Context(), orderNumber)
+	resp := uc.GetOrderByNumber(c.Request.Context(), orderNumber)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -190,7 +189,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	var req CreateSalesOrderV2Request
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -274,7 +273,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		Metadata:             metaBytes,
 	}
 
-	resp := h.useCase.CreateOrder(c.Request.Context(), arg)
+	resp := uc.CreateOrder(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -300,7 +299,7 @@ func (h *OrderHandler) UpdateOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -355,7 +354,7 @@ func (h *OrderHandler) UpdateOrder(c *gin.Context) {
 		Metadata:             metaBytes,
 	}
 
-	resp := h.useCase.UpdateOrder(c.Request.Context(), arg)
+	resp := uc.UpdateOrder(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -381,7 +380,7 @@ func (h *OrderHandler) UpdateOrderStatus(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -400,7 +399,7 @@ func (h *OrderHandler) UpdateOrderStatus(c *gin.Context) {
 		OrderStatus: repository.OrderStatusV2(req.OrderStatus),
 	}
 
-	resp := h.useCase.UpdateOrderStatus(c.Request.Context(), arg)
+	resp := uc.UpdateOrderStatus(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -426,7 +425,7 @@ func (h *OrderHandler) UpdateOrderPaymentStatus(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -454,7 +453,7 @@ func (h *OrderHandler) UpdateOrderPaymentStatus(c *gin.Context) {
 		PaymentGateway: textPtr(req.PaymentGateway),
 	}
 
-	resp := h.useCase.UpdateOrderPaymentStatus(c.Request.Context(), arg)
+	resp := uc.UpdateOrderPaymentStatus(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -480,7 +479,7 @@ func (h *OrderHandler) UpdateOrderFulfillmentStatus(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -499,7 +498,7 @@ func (h *OrderHandler) UpdateOrderFulfillmentStatus(c *gin.Context) {
 		FulfillmentStatus: repository.FulfillmentStatus(req.FulfillmentStatus),
 	}
 
-	resp := h.useCase.UpdateOrderFulfillmentStatus(c.Request.Context(), arg)
+	resp := uc.UpdateOrderFulfillmentStatus(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -525,7 +524,7 @@ func (h *OrderHandler) UpdateOrderTotals(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -580,7 +579,7 @@ func (h *OrderHandler) UpdateOrderTotals(c *gin.Context) {
 		TotalAmount:      total,
 	}
 
-	resp := h.useCase.UpdateOrderTotals(c.Request.Context(), arg)
+	resp := uc.UpdateOrderTotals(c.Request.Context(), arg)
 	h.respondWithOrderZatca(c, resp, repo, orderID)
 }
 
@@ -606,7 +605,7 @@ func (h *OrderHandler) UpdateOrderDelivery(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -634,7 +633,7 @@ func (h *OrderHandler) UpdateOrderDelivery(c *gin.Context) {
 		ActualDeliveryDate: actualDeliveryDate,
 	}
 
-	resp := h.useCase.UpdateOrderDelivery(c.Request.Context(), arg)
+	resp := uc.UpdateOrderDelivery(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -660,7 +659,7 @@ func (h *OrderHandler) AssignOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -679,7 +678,7 @@ func (h *OrderHandler) AssignOrder(c *gin.Context) {
 		AssignedToUserID: int4Ptr(&req.AssignedToUserID),
 	}
 
-	resp := h.useCase.AssignOrder(c.Request.Context(), arg)
+	resp := uc.AssignOrder(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -704,7 +703,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -712,7 +711,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.CancelOrder(c.Request.Context(), orderID)
+	resp := uc.CancelOrder(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -737,7 +736,7 @@ func (h *OrderHandler) DeleteOrder(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -745,7 +744,7 @@ func (h *OrderHandler) DeleteOrder(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteOrder(c.Request.Context(), orderID)
+	resp := uc.DeleteOrder(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -771,7 +770,7 @@ func (h *OrderHandler) CreateOrderLine(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -895,7 +894,7 @@ func (h *OrderHandler) CreateOrderLine(c *gin.Context) {
 		Metadata:             metaBytes,
 	}
 
-	resp := h.useCase.CreateOrderLine(c.Request.Context(), arg)
+	resp := uc.CreateOrderLine(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -920,7 +919,7 @@ func (h *OrderHandler) GetOrderLine(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	lineID, err := uuid.Parse(c.Param("line_id"))
 	if err != nil {
@@ -928,7 +927,7 @@ func (h *OrderHandler) GetOrderLine(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderLine(c.Request.Context(), lineID)
+	resp := uc.GetOrderLine(c.Request.Context(), lineID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -953,7 +952,7 @@ func (h *OrderHandler) ListOrderLines(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -961,7 +960,7 @@ func (h *OrderHandler) ListOrderLines(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListOrderLines(c.Request.Context(), orderID)
+	resp := uc.ListOrderLines(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -987,7 +986,7 @@ func (h *OrderHandler) UpdateOrderLine(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	lineID, err := uuid.Parse(c.Param("line_id"))
 	if err != nil {
@@ -1049,7 +1048,7 @@ func (h *OrderHandler) UpdateOrderLine(c *gin.Context) {
 		Metadata:           metaBytes,
 	}
 
-	resp := h.useCase.UpdateOrderLine(c.Request.Context(), arg)
+	resp := uc.UpdateOrderLine(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1075,7 +1074,7 @@ func (h *OrderHandler) UpdateOrderLineFulfillment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	lineID, err := uuid.Parse(c.Param("line_id"))
 	if err != nil {
@@ -1100,7 +1099,7 @@ func (h *OrderHandler) UpdateOrderLineFulfillment(c *gin.Context) {
 		QuantityFulfilled: qtyFulfilled,
 	}
 
-	resp := h.useCase.UpdateOrderLineFulfillment(c.Request.Context(), arg)
+	resp := uc.UpdateOrderLineFulfillment(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1126,7 +1125,7 @@ func (h *OrderHandler) UpdateOrderLineStatus(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	lineID, err := uuid.Parse(c.Param("line_id"))
 	if err != nil {
@@ -1145,7 +1144,7 @@ func (h *OrderHandler) UpdateOrderLineStatus(c *gin.Context) {
 		LineStatus: textPtr(&req.LineStatus),
 	}
 
-	resp := h.useCase.UpdateOrderLineStatus(c.Request.Context(), arg)
+	resp := uc.UpdateOrderLineStatus(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1170,7 +1169,7 @@ func (h *OrderHandler) DeleteOrderLine(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	lineID, err := uuid.Parse(c.Param("line_id"))
 	if err != nil {
@@ -1178,7 +1177,7 @@ func (h *OrderHandler) DeleteOrderLine(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteOrderLine(c.Request.Context(), lineID)
+	resp := uc.DeleteOrderLine(c.Request.Context(), lineID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1203,7 +1202,7 @@ func (h *OrderHandler) GetOrderLineTotals(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1211,7 +1210,7 @@ func (h *OrderHandler) GetOrderLineTotals(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderLineTotals(c.Request.Context(), orderID)
+	resp := uc.GetOrderLineTotals(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1236,7 +1235,7 @@ func (h *OrderHandler) GetOrderLineMargin(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1244,7 +1243,7 @@ func (h *OrderHandler) GetOrderLineMargin(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderLineMargin(c.Request.Context(), orderID)
+	resp := uc.GetOrderLineMargin(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1270,7 +1269,7 @@ func (h *OrderHandler) CreateOrderStatusHistory(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1300,7 +1299,7 @@ func (h *OrderHandler) CreateOrderStatusHistory(c *gin.Context) {
 		ChangedByUserID: int4Ptr(req.ChangedByUserID),
 	}
 
-	resp := h.useCase.CreateOrderStatusHistory(c.Request.Context(), arg)
+	resp := uc.CreateOrderStatusHistory(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1325,7 +1324,7 @@ func (h *OrderHandler) ListOrderStatusHistory(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1333,7 +1332,7 @@ func (h *OrderHandler) ListOrderStatusHistory(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListOrderStatusHistory(c.Request.Context(), orderID)
+	resp := uc.ListOrderStatusHistory(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1359,7 +1358,7 @@ func (h *OrderHandler) CreateOrderFulfillment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1401,7 +1400,7 @@ func (h *OrderHandler) CreateOrderFulfillment(c *gin.Context) {
 		Metadata:              metaBytes,
 	}
 
-	resp := h.useCase.CreateOrderFulfillment(c.Request.Context(), arg)
+	resp := uc.CreateOrderFulfillment(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1426,7 +1425,7 @@ func (h *OrderHandler) GetOrderFulfillment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1434,7 +1433,7 @@ func (h *OrderHandler) GetOrderFulfillment(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderFulfillment(c.Request.Context(), fulfillmentID)
+	resp := uc.GetOrderFulfillment(c.Request.Context(), fulfillmentID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1459,7 +1458,7 @@ func (h *OrderHandler) GetOrderFulfillmentByNumber(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	number := c.Param("fulfillment_number")
 	if number == "" {
@@ -1467,7 +1466,7 @@ func (h *OrderHandler) GetOrderFulfillmentByNumber(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetOrderFulfillmentByNumber(c.Request.Context(), number)
+	resp := uc.GetOrderFulfillmentByNumber(c.Request.Context(), number)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1492,7 +1491,7 @@ func (h *OrderHandler) ListOrderFulfillments(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1500,7 +1499,7 @@ func (h *OrderHandler) ListOrderFulfillments(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListOrderFulfillments(c.Request.Context(), orderID)
+	resp := uc.ListOrderFulfillments(c.Request.Context(), orderID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1526,7 +1525,7 @@ func (h *OrderHandler) UpdateOrderFulfillment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1570,7 +1569,7 @@ func (h *OrderHandler) UpdateOrderFulfillment(c *gin.Context) {
 		Metadata:              metaBytes,
 	}
 
-	resp := h.useCase.UpdateOrderFulfillment(c.Request.Context(), arg)
+	resp := uc.UpdateOrderFulfillment(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1596,7 +1595,7 @@ func (h *OrderHandler) UpdateFulfillmentShipment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1615,7 +1614,7 @@ func (h *OrderHandler) UpdateFulfillmentShipment(c *gin.Context) {
 		ShipmentStatus: textPtr(&req.ShipmentStatus),
 	}
 
-	resp := h.useCase.UpdateFulfillmentShipment(c.Request.Context(), arg)
+	resp := uc.UpdateFulfillmentShipment(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1641,7 +1640,7 @@ func (h *OrderHandler) UpdateFulfillmentPickPack(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1674,7 +1673,7 @@ func (h *OrderHandler) UpdateFulfillmentPickPack(c *gin.Context) {
 		PackedByUserID: int4Ptr(req.PackedByUserID),
 	}
 
-	resp := h.useCase.UpdateFulfillmentPickPack(c.Request.Context(), arg)
+	resp := uc.UpdateFulfillmentPickPack(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1699,7 +1698,7 @@ func (h *OrderHandler) DeleteOrderFulfillment(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1707,7 +1706,7 @@ func (h *OrderHandler) DeleteOrderFulfillment(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteOrderFulfillment(c.Request.Context(), fulfillmentID)
+	resp := uc.DeleteOrderFulfillment(c.Request.Context(), fulfillmentID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1733,7 +1732,7 @@ func (h *OrderHandler) CreateOrderFulfillmentItem(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1768,7 +1767,7 @@ func (h *OrderHandler) CreateOrderFulfillmentItem(c *gin.Context) {
 		SerialNumbers:     req.SerialNumbers,
 	}
 
-	resp := h.useCase.CreateOrderFulfillmentItem(c.Request.Context(), arg)
+	resp := uc.CreateOrderFulfillmentItem(c.Request.Context(), arg)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1793,7 +1792,7 @@ func (h *OrderHandler) ListOrderFulfillmentItems(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	fulfillmentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1801,7 +1800,7 @@ func (h *OrderHandler) ListOrderFulfillmentItems(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListOrderFulfillmentItems(c.Request.Context(), fulfillmentID)
+	resp := uc.ListOrderFulfillmentItems(c.Request.Context(), fulfillmentID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1826,7 +1825,7 @@ func (h *OrderHandler) DeleteOrderFulfillmentItem(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	itemID, err := uuid.Parse(c.Param("item_id"))
 	if err != nil {
@@ -1834,7 +1833,7 @@ func (h *OrderHandler) DeleteOrderFulfillmentItem(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.DeleteOrderFulfillmentItem(c.Request.Context(), itemID)
+	resp := uc.DeleteOrderFulfillmentItem(c.Request.Context(), itemID)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -1844,7 +1843,7 @@ func (h *OrderHandler) ListUnpostedSalesOrdersForSAP(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orgID := int64(1)
 	if orgIDStr := c.Query("organization_id"); orgIDStr != "" {
@@ -1859,9 +1858,9 @@ func (h *OrderHandler) ListUnpostedSalesOrdersForSAP(c *gin.Context) {
 	approvedOnly := c.Query("approved_only") == "true" || c.Query("approved_only") == "1"
 	var resp *repository.Response
 	if approvedOnly {
-		resp = h.useCase.ListApprovedPendingSalesOrdersForSAP(c.Request.Context(), int32(orgID), int32(limit))
+		resp = uc.ListApprovedPendingSalesOrdersForSAP(c.Request.Context(), int32(orgID), int32(limit))
 	} else {
-		resp = h.useCase.ListUnpostedSalesOrdersForSAP(c.Request.Context(), int32(orgID), int32(limit))
+		resp = uc.ListUnpostedSalesOrdersForSAP(c.Request.Context(), int32(orgID), int32(limit))
 	}
 	c.JSON(resp.StatusCode, resp)
 }
@@ -1872,7 +1871,7 @@ func (h *OrderHandler) MarkSalesOrderSAPSynced(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	orderID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
@@ -1887,6 +1886,6 @@ func (h *OrderHandler) MarkSalesOrderSAPSynced(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
 		return
 	}
-	resp := h.useCase.MarkSalesOrderSAPSynced(c.Request.Context(), orderID, req.SAPDocEntry, req.SAPDocNum)
+	resp := uc.MarkSalesOrderSAPSynced(c.Request.Context(), orderID, req.SAPDocEntry, req.SAPDocNum)
 	c.JSON(resp.StatusCode, resp)
 }

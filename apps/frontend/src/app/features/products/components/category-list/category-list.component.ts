@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { ProductService } from "../../../../core/services/product.service";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 type CategoryLevelFilter = "All Levels" | "Parents Only";
 
@@ -47,7 +48,7 @@ interface CategoryParentView extends CategoryParent {
 
 @Component({
   selector: "app-category-list",
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: "./category-list.component.html",
   styleUrl: "./category-list.component.scss",
 })

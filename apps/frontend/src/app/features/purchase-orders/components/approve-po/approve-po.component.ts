@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { PurchaseOrderService } from '../../../../core/services/purchase-order.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 export interface ApprovalLineItem {
   id?: number;
@@ -60,7 +61,7 @@ export interface ApprovalPORecord {
 @Component({
   selector: 'app-approve-po',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './approve-po.component.html',
   styleUrl: './approve-po.component.scss'
 })

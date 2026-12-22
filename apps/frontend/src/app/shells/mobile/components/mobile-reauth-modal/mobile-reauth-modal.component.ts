@@ -83,8 +83,8 @@ export class MobileReauthModalComponent {
 
     try {
       const response = await firstValueFrom(
-        this.http.post<ReauthResponsePayload>('/api/auth/reauth', {
-          username: username.trim(),
+        this.http.post<ReauthResponsePayload>('/api/auth/login', {
+          user_login: username.trim(),
           password,
         })
       );

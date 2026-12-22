@@ -299,7 +299,7 @@ export class CashierListComponent implements OnInit, OnDestroy {
       this.isLoadingActiveSession = false;
     }
 
-    // 2. Fetch/Generate mock session history for this cashier via centralized service
+    // 2. Live session history (same CashierSessionService as session-history / Z-report)
     const rawHistory = await this.cashierSessionService.getCashierSessionHistory(cashier.id);
     const historyRows = rawHistory.map((s: any) => {
       let meta: any = {};

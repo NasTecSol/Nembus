@@ -120,7 +120,7 @@ export class PoDetailComponent implements OnInit, OnDestroy {
 
     this.routeSub = this.route.paramMap.subscribe(params => {
       const idParam = params.get('id');
-      if (idParam) {
+      if (idParam && idParam !== ':id') {
         this.poId = isNaN(Number(idParam)) ? idParam : Number(idParam);
         this.loadMasterDataAndPo();
       } else {
@@ -205,6 +205,10 @@ export class PoDetailComponent implements OnInit, OnDestroy {
   }
 
   private fetchPurchaseOrder(): void {
+    if (String(this.poId) === ':id') {
+      this.isLoading = false;
+      return;
+    }
     const numericId = Number(this.poId);
 
     // Try fetching single PO first
@@ -514,12 +518,8 @@ export class PoDetailComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isApproving = false;
         console.error('Approval failed:', err);
-        // Optimistically update if backend endpoint succeeds or mock
-        if (this.po) {
-          this.po.status = 'approved';
-          this.po.status_label = 'Approved';
-        }
-        this.toasty.success(`Purchase Order ${this.po?.po_number} approved.`, 'Success');
+        const msg = err?.error?.message || 'Failed to approve purchase order.';
+        this.toasty.error(msg, 'Approval Failed');
       }
     });
   }

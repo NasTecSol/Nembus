@@ -12,6 +12,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 export interface UserStore {
   id: number;
@@ -37,7 +38,7 @@ export interface UserStore {
 
 @Component({
   selector: 'user-stores',
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './user-stores.component.html',
 })
 export class UserStoresComponent implements OnInit, OnChanges {

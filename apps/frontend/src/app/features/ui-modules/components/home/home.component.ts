@@ -154,12 +154,6 @@ export class HomeComponent {
     this.closeOverlay();
   }
 
-  saveChanges() {
-    console.log('Changes saved');
-    // Add your save logic here
-    this.closeOverlay();
-  }
-
   // Helper methods to get empty form objects
   private getEmptyModule(): Module {
     return {

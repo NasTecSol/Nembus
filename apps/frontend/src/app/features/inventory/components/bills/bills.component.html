@@ -1,121 +1,85 @@
-<div class="grid grid-cols-1 gap-3 py-2 md:grid-cols-4">
-  <!-- Left: Bill Table (3/4 width) -->
-  <div class="flex md:col-span-3">
-    <div
-      class="dashboard-card flex-grow overflow-x-auto rounded-2xl border-0 bg-[#F2F4F7] p-4 shadow-none"
-    >
-      <div>
-        <table class="data-table">
-          <thead>
-            <tr class="text-dark-bold-lg">
-              <th translate>INVENTORY.BILL_NO</th>
-              <th translate>INVENTORY.AMOUNT</th>
-              <th translate>INVENTORY.USER</th>
-              <th translate>INVENTORY.PAYMENT_METHOD</th>
-              <th translate>INVENTORY.DATE_TIME</th>
-              <th translate>INVENTORY.DESCRIPTION</th>
+<app-erp-page-shell [title]="'INVENTORY.BILLS' | translate">
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-8">
+      <app-erp-table-card [empty]="bills.length === 0" [emptyTitle]="'INVENTORY.BILLS' | translate">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3" translate>INVENTORY.BILL_NO</th>
+              <th class="px-4 py-3" translate>INVENTORY.AMOUNT</th>
+              <th class="px-4 py-3" translate>INVENTORY.USER</th>
+              <th class="px-4 py-3" translate>INVENTORY.PAYMENT_METHOD</th>
+              <th class="px-4 py-3" translate>INVENTORY.DATE_TIME</th>
+              <th class="px-4 py-3" translate>INVENTORY.DESCRIPTION</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-slate-100 bg-white">
             <tr
               *ngFor="let bill of bills"
               (click)="selectUser(bill)"
-              [class.selected-row]="selectedBill === bill"
-              [class.hoverable-row]="selectedBill !== bill"
+              [ngClass]="selectedBill === bill ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'"
+              class="cursor-pointer transition-colors"
             >
-              <td
-                class="font-bold"
-                [ngClass]="{ 'rounded-s-lg': selectedBill === bill }"
-              >
-                {{ bill.billNo }}
+              <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">{{ bill.billNo }}</td>
+              <td class="whitespace-nowrap px-4 py-3 font-mono">{{ bill.amount }}</td>
+              <td class="px-4 py-3">{{ bill.user }}</td>
+              <td class="px-4 py-3">
+                <app-erp-status-pill [label]="bill.paymentMethod" tone="neutral"></app-erp-status-pill>
               </td>
-              <td>{{ bill.amount }}</td>
-              <td>{{ bill.user }}</td>
-              <td>{{ bill.paymentMethod }}</td>
-              <td>{{ bill.dateTime }}</td>
-              <td
-                class="max-w-[200px] truncate"
-                [ngClass]="{ 'rounded-e-lg': selectedBill === bill }"
-              >
-                {{ bill.description }}
-              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ bill.dateTime }}</td>
+              <td class="max-w-[200px] truncate px-4 py-3 text-slate-600">{{ bill.description }}</td>
             </tr>
           </tbody>
         </table>
-      </div>
+      </app-erp-table-card>
     </div>
-  </div>
 
-  <!-- Right: Bill Details (1/4 width) -->
-  <div class="flex md:col-span-1">
-    <div
-      class="dashboard-card flex-grow rounded-2xl border-0 bg-[#F2F4F7] p-4 shadow-none"
-    >
-      <div class="flex h-full flex-col justify-between">
-        <!-- Customer Info & Items -->
-        <div>
-          <div class="flex items-center gap-3">
-            <img
-              src="https://i.pravatar.cc/300"
-              alt="Avatar Bottom"
-              class="mt-auto block w-10 rounded-full object-cover"
-            />
-            <div>
-              <h3 class="text-dark-bold-lg">{{ 'INVENTORY.DUMMY_CUSTOMER_NAME' | translate }}</h3>
-              <p translate>INVENTORY.CUSTOMER</p>
-            </div>
+    <div class="lg:col-span-4">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
+        <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+          <img src="https://i.pravatar.cc/300" alt="Customer Avatar" class="h-10 w-10 rounded-full object-cover" />
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">{{ 'INVENTORY.DUMMY_CUSTOMER_NAME' | translate }}</h3>
+            <p class="text-xs text-slate-500" translate>INVENTORY.CUSTOMER</p>
           </div>
+        </div>
 
-          <h3 class="text-dark-bold-lg my-5" translate>INVENTORY.BILL_ITEMS</h3>
-
-          <!-- Bill Items List -->
-          <ul>
-            <li
-              *ngFor="let item of items"
-              class="my-6 flex items-center justify-between"
-            >
-              <div class="flex gap-5">
-                <img
-                  [src]="item.avatar"
-                  alt="Avatar"
-                  class="mt-auto block h-10 w-10 rounded-full object-cover"
-                />
+        <div>
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500" translate>INVENTORY.BILL_ITEMS</h3>
+          <ul class="divide-y divide-slate-100">
+            <li *ngFor="let item of items" class="flex items-center justify-between py-2.5 text-sm">
+              <div class="flex items-center gap-3">
+                <img [src]="item.avatar" alt="Item Avatar" class="h-9 w-9 rounded-full object-cover" />
                 <div>
-                  <p class="font-bold">{{ item.name }}</p>
-                  <p>&times; {{ item.quantity }}</p>
+                  <p class="font-medium text-slate-900">{{ item.name }}</p>
+                  <p class="text-xs text-slate-500">&times; {{ item.quantity }}</p>
                 </div>
               </div>
-              <p class="font-bold">{{ item.price }}</p>
+              <p class="font-mono font-semibold text-slate-800">{{ item.price }}</p>
             </li>
           </ul>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="mb-10">
-          <h3 class="text-dark-bold-lg my-5" translate>INVENTORY.ACTIONS</h3>
-          <div class="flex w-full items-center justify-center gap-10">
-            <!-- Log Bill -->
+        <div class="border-t border-slate-100 pt-4">
+          <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500" translate>INVENTORY.ACTIONS</h3>
+          <div class="grid grid-cols-2 gap-3">
             <button
-              class="bg-secondary text-primary hover:bg-secondary/50 h-28 w-28 rounded-lg font-bold shadow-lg"
+              type="button"
+              class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              <span class="block">
-                <i class="fa fa-microscope text-lg"></i>
-              </span>
-              <span class="block" translate>INVENTORY.LOG_BILL</span>
+              <i class="fa fa-microscope text-xs"></i>
+              <span translate>INVENTORY.LOG_BILL</span>
             </button>
-
-            <!-- Edit Bill -->
             <button
-              class="bg-secondary text-primary hover:bg-secondary/50 h-28 w-28 rounded-lg font-bold shadow-lg"
+              type="button"
+              class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
             >
-              <span class="block">
-                <i class="fa fa-edit text-lg"></i>
-              </span>
-              <span class="block" translate>INVENTORY.EDIT_BILL</span>
+              <i class="fa fa-edit text-xs"></i>
+              <span translate>INVENTORY.EDIT_BILL</span>
             </button>
           </div>
         </div>
       </div>
     </div>
   </div>
-</div>
+</app-erp-page-shell>
