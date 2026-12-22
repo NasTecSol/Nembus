@@ -21,6 +21,7 @@ import (
 	"github.com/NasTecSol/nembus-core/repository"
 	router "github.com/NasTecSol/nembus-core/routing"
 	"github.com/NasTecSol/nembus-core/telemetry"
+	"github.com/NasTecSol/nembus-core/tenantprovision"
 	"github.com/NasTecSol/nembus-core/usecase"
 	cloudzatca "github.com/NasTecSol/nembus-core/zatca"
 	"github.com/NasTecSol/nembus-server/internal/appclip"
@@ -92,7 +93,7 @@ func setupDatabase(ctx context.Context, cfg *config.Config) (*pgxpool.Pool, *rep
 }
 
 // setupRouter initializes handlers, use cases, middleware, and routes, then returns the configured router
-func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, masterRepo *repository.Queries, userUC *usecase.UserUseCase, orgUC *usecase.OrganizationUseCase, authUC *usecase.AuthUseCase, moduleUC *usecase.ModuleUseCase, imageUC *usecase.ImageUseCase, navigationUC *usecase.NavigationUseCase, permissionUC *usecase.PermissionUseCase, roleUC *usecase.RoleUseCase, menuUC *usecase.MenuUseCase, submenuUC *usecase.SubmenuUseCase, posUC *usecase.PosUseCase, posPaymentUC *usecase.PosPaymentUseCase, salesReturnUC *usecase.SalesReturnUseCase, posTerminalsUC *usecase.PosTerminalsUseCase, storageLocationsUC *usecase.StorageLocationsUseCase, tenantUC *usecase.TenantUseCase, storesUC *usecase.StoreUseCase, cartUC *usecase.CartUseCase, orderUC *usecase.OrderUseCase, invoiceUC *usecase.InvoiceUseCase, restaurantUC *usecase.RestaurantUseCase, customerUC *usecase.CustomerUseCase, uomUC *usecase.UOMUseCase, uomPackagingTemplateUC *usecase.UomPackagingTemplateUseCase, priceListsUC *usecase.PriceListsUseCase, taxCategoriesUC *usecase.TaxCategoriesUseCase, cashierSessionUC *usecase.CashierSessionUseCase, brandUC *usecase.BrandUseCase, cashierUC *usecase.CashierUseCase, productBarcodeUC *usecase.ProductBarcodeUseCase, productPricingUC *usecase.ProductPricingUseCase, inventoryStockUC *usecase.InventoryStockUseCase, stockMovementsUC *usecase.StockMovementsUseCase, stockCountsUC *usecase.StockCountsUseCase, productVariantUC *usecase.ProductVariantUseCase, promotionUC *usecase.PromotionUseCase, loyaltyUC *usecase.LoyaltyUseCase, productCatalogUC *usecase.ProductCatalogUseCase, productCategoryUC *usecase.ProductCategoryUseCase, backupUC *usecase.BackupUseCase, transferRequestsUC *usecase.TransferRequestsUseCase, goodsReceiptNotesUC *usecase.GoodsReceiptNotesUseCase, purchaseOrdersUC *usecase.PurchaseOrdersUseCase, businessPartnerUC *usecase.BusinessPartnerUseCase, bpPriceContractUC *usecase.BPPriceContractUseCase, paymentTermsUC *usecase.PaymentTermsUseCase, wsHub *notification.WebSocketHub, cfg *config.Config) *gin.Engine {
+func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, masterRepo *repository.Queries, userUC *usecase.UserUseCase, orgUC *usecase.OrganizationUseCase, authUC *usecase.AuthUseCase, moduleUC *usecase.ModuleUseCase, imageUC *usecase.ImageUseCase, navigationUC *usecase.NavigationUseCase, permissionUC *usecase.PermissionUseCase, roleUC *usecase.RoleUseCase, menuUC *usecase.MenuUseCase, submenuUC *usecase.SubmenuUseCase, posUC *usecase.PosUseCase, posPaymentUC *usecase.PosPaymentUseCase, salesReturnUC *usecase.SalesReturnUseCase, posTerminalsUC *usecase.PosTerminalsUseCase, storageLocationsUC *usecase.StorageLocationsUseCase, tenantUC *usecase.TenantUseCase, storesUC *usecase.StoreUseCase, cartUC *usecase.CartUseCase, orderUC *usecase.OrderUseCase, invoiceUC *usecase.InvoiceUseCase, restaurantUC *usecase.RestaurantUseCase, customerUC *usecase.CustomerUseCase, uomUC *usecase.UOMUseCase, uomPackagingTemplateUC *usecase.UomPackagingTemplateUseCase, priceListsUC *usecase.PriceListsUseCase, taxCategoriesUC *usecase.TaxCategoriesUseCase, cashierSessionUC *usecase.CashierSessionUseCase, brandUC *usecase.BrandUseCase, cashierUC *usecase.CashierUseCase, productBarcodeUC *usecase.ProductBarcodeUseCase, productPricingUC *usecase.ProductPricingUseCase, inventoryStockUC *usecase.InventoryStockUseCase, stockMovementsUC *usecase.StockMovementsUseCase, stockCountsUC *usecase.StockCountsUseCase, productVariantUC *usecase.ProductVariantUseCase, promotionUC *usecase.PromotionUseCase, loyaltyUC *usecase.LoyaltyUseCase, productCatalogUC *usecase.ProductCatalogUseCase, productCategoryUC *usecase.ProductCategoryUseCase, backupUC *usecase.BackupUseCase, transferRequestsUC *usecase.TransferRequestsUseCase, goodsReceiptNotesUC *usecase.GoodsReceiptNotesUseCase, purchaseOrdersUC *usecase.PurchaseOrdersUseCase, businessPartnerUC *usecase.BusinessPartnerUseCase, bpPriceContractUC *usecase.BPPriceContractUseCase, paymentTermsUC *usecase.PaymentTermsUseCase, chartOfAccountsUC *usecase.ChartOfAccountsUseCase, glAccountMappingsUC *usecase.GlAccountMappingsUseCase, journalEntriesUC *usecase.JournalEntriesUseCase, costCentersUC *usecase.CostCentersUseCase, orgPoliciesUC *usecase.OrgPoliciesUseCase, wsHub *notification.WebSocketHub, cfg *config.Config) *gin.Engine {
 	if cfg.Env == "production" || cfg.Env == "prod" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -103,11 +104,9 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		origin := c.Request.Header.Get("Origin")
 		if origin != "" {
 			c.Writer.Header().Set("Access-Control-Allow-Origin", origin)
-		} else {
-			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 		}
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, x-tenant-id, x-m2m-key, X-Storefront-Key, x-storefront-key, x-authorization-token, X-Authorization-Token, ngrok-skip-browser-warning, Accept, X-Requested-With, Cache-Control, Pragma, Access-Control-Request-Headers, Access-Control-Request-Method, traceparent, tracestate")
 		c.Writer.Header().Set("Access-Control-Expose-Headers", "Content-Length, X-Trace-ID")
 		c.Writer.Header().Set("Access-Control-Allow-Credentials", "true")
 
@@ -200,7 +199,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	apiMigration.Use(middleware.AgentAPIKeyMiddleware())
 	router.RegisterSAPMigrationRoutes(apiMigration, sapMigrationHandler)
 
-	kitchenHandler := handler.NewKitchenHandler()
+	kitchenHandler := handler.NewKitchenHandler(usecase.NewKitchenUseCase())
 	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
 	api := r.Group("/api")
 	api.Use(middleware.JWTAuthMiddleware())
@@ -238,6 +237,33 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterStorageLocationsRoutes(api, storageLocationsHandler)
 		tenantHandler := handler.NewTenantHandler(tenantUC)
 		router.RegisterTenantRoutes(api, tenantHandler)
+		migDir := os.Getenv("NEMBUS_MIGRATIONS_DIR")
+		if migDir == "" {
+			if wd, err := os.Getwd(); err == nil {
+				candidates := []string{
+					filepath.Join(wd, "packages", "core", "db", "migrations"),
+					filepath.Join(wd, "..", "..", "packages", "core", "db", "migrations"),
+					filepath.Join(wd, "migrations"),
+					"/app/migrations",
+				}
+				for _, c := range candidates {
+					if st, err := os.Stat(c); err == nil && st.IsDir() {
+						migDir, _ = filepath.Abs(c)
+						break
+					}
+				}
+			}
+		}
+		provSvc := &tenantprovision.Service{
+			MasterPool:    masterPool,
+			MasterRepo:    masterRepo,
+			MigrationsDir: migDir,
+			OnTenantCreated: func(slug string) {
+				tenantManager.InvalidateNegativeCache(slug)
+			},
+		}
+		provSvc.StartWorker(context.Background())
+		router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(provSvc))
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
@@ -259,6 +285,16 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterBPPriceContractRoutes(api, bpPriceContractHandler)
 		paymentTermsHandler := handler.NewPaymentTermsHandler(paymentTermsUC)
 		router.RegisterPaymentTermRoutes(api, paymentTermsHandler)
+		chartOfAccountsHandler := handler.NewChartOfAccountsHandler(chartOfAccountsUC)
+		router.RegisterChartOfAccountRoutes(api, chartOfAccountsHandler)
+		glAccountMappingsHandler := handler.NewGlAccountMappingsHandler(glAccountMappingsUC)
+		router.RegisterGlAccountMappingRoutes(api, glAccountMappingsHandler)
+		journalEntriesHandler := handler.NewJournalEntriesHandler(journalEntriesUC)
+		router.RegisterJournalEntryRoutes(api, journalEntriesHandler)
+		costCentersHandler := handler.NewCostCentersHandler(costCentersUC)
+		router.RegisterCostCenterRoutes(api, costCentersHandler)
+		orgPoliciesHandler := handler.NewOrgPoliciesHandler(orgPoliciesUC)
+		router.RegisterOrgPolicyRoutes(api, orgPoliciesHandler)
 
 		// [NEW] Cart and Order Modules
 		cartHandler := handler.NewCartHandler(cartUC)
@@ -389,6 +425,12 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	publicRFQHandler := handler.NewRFQHandler(usecase.NewRFQUseCase(), tenantManager)
 	publicRFQRoutes := r.Group("/api/public")
 	router.RegisterPublicRFQRoutes(publicRFQRoutes, publicRFQHandler)
+
+	storefrontHandler := handler.NewStorefrontCatalogHandler()
+	router.RegisterStorefrontRoutes(r, masterRepo, tenantManager, storefrontHandler)
+
+	storefrontAppsHandler := handler.NewStorefrontAppsHandler(usecase.NewStorefrontAppsUseCase(masterRepo))
+	router.RegisterStorefrontAppsAdminRoutes(api, storefrontAppsHandler)
 
 	return r
 }
@@ -530,6 +572,11 @@ func main() {
 	businessPartnerUC := usecase.NewBusinessPartnerUseCase()
 	bpPriceContractUC := usecase.NewBPPriceContractUseCase()
 	paymentTermsUC := usecase.NewPaymentTermsUseCase()
+	chartOfAccountsUC := usecase.NewChartOfAccountsUseCase()
+	glAccountMappingsUC := usecase.NewGlAccountMappingsUseCase()
+	journalEntriesUC := usecase.NewJournalEntriesUseCase()
+	costCentersUC := usecase.NewCostCentersUseCase()
+	orgPoliciesUC := usecase.NewOrgPoliciesUseCase()
 	uomUC := usecase.NewUOMUseCase()
 	uomPackagingTemplateUC := usecase.NewUomPackagingTemplateUseCase()
 	priceListsUC := usecase.NewPriceListsUseCase()
@@ -585,7 +632,7 @@ func main() {
 	go dispatcher.Start(ctx)
 
 	// Setup Router
-	r := setupRouter(tenantManager, masterPool, masterRepo, userUC, orgUC, authUC, moduleUC, imageUC, navigationUC, permissionUC, roleUC, menuUC, submenuUC, posUC, posPaymentUC, salesReturnUC, posTerminalsUC, storageLocationsUC, tenantUC, storesUC, cartUC, orderUC, invoiceUC, restaurantUC, customerUC, uomUC, uomPackagingTemplateUC, priceListsUC, taxCategoriesUC, cashierSessionUC, brandUC, cashierUC, productBarcodeUC, productPricingUC, inventoryStockUC, stockMovementsUC, stockCountsUC, productVariantUC, promotionUC, loyaltyUC, productCatalogUC, productCategoryUC, backupUC, transferRequestsUC, goodsReceiptNotesUC, purchaseOrdersUC, businessPartnerUC, bpPriceContractUC, paymentTermsUC, wsHub, cfg)
+	r := setupRouter(tenantManager, masterPool, masterRepo, userUC, orgUC, authUC, moduleUC, imageUC, navigationUC, permissionUC, roleUC, menuUC, submenuUC, posUC, posPaymentUC, salesReturnUC, posTerminalsUC, storageLocationsUC, tenantUC, storesUC, cartUC, orderUC, invoiceUC, restaurantUC, customerUC, uomUC, uomPackagingTemplateUC, priceListsUC, taxCategoriesUC, cashierSessionUC, brandUC, cashierUC, productBarcodeUC, productPricingUC, inventoryStockUC, stockMovementsUC, stockCountsUC, productVariantUC, promotionUC, loyaltyUC, productCatalogUC, productCategoryUC, backupUC, transferRequestsUC, goodsReceiptNotesUC, purchaseOrdersUC, businessPartnerUC, bpPriceContractUC, paymentTermsUC, chartOfAccountsUC, glAccountMappingsUC, journalEntriesUC, costCentersUC, orgPoliciesUC, wsHub, cfg)
 	// Serve the images folder under /images URL path
 	r.Static("/images", "./images") // <-- this makes /images/* accessible
 

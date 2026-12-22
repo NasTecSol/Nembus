@@ -19,7 +19,7 @@
           (click)="toggleBarcodeMode()"
           [disabled]="loading"
           [ngClass]="{'bg-primary/70':loading}"
-          class="btn-primary w-full py-[10px]"
+          class="inline-flex w-full items-center justify-center rounded-lg bg-[var(--color-selectedobj)] py-[10px] text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {{ (barcodeMode === 'scanner' ? 'POS.ITEMS_LIST.ENTER_MANUALLY' : 'POS.ITEMS_LIST.BACK_TO_SCANNER') | translate }}
         </button>
@@ -79,13 +79,13 @@
 
       <!-- Buttons -->
       <div class="flex justify-end flex-wrap gap-4 my-5">
-        <button class="btn-primary px-8" (click)="showDraftModal=true">{{ 'POS.ITEMS_LIST.DRAFT_ORDERS' | translate }}</button>
+        <button class="inline-flex items-center rounded-lg bg-[var(--color-selectedobj)] px-8 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90" (click)="showDraftModal=true">{{ 'POS.ITEMS_LIST.DRAFT_ORDERS' | translate }}</button>
         <app-draft-modal
           [data]="draftOrders"
           [isOpen]="showDraftModal"
           (close)="showDraftModal = false"
         ></app-draft-modal>
-        <button class="btn-primary px-8">{{ 'POS.ITEMS_LIST.RETURNS' | translate }}</button>
+        <button class="inline-flex items-center rounded-lg bg-[var(--color-selectedobj)] px-8 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90">{{ 'POS.ITEMS_LIST.RETURNS' | translate }}</button>
       </div>
     </div>
 

@@ -53,6 +53,10 @@
       <print-settings></print-settings>
     </ng-container>
 
+    <ng-container *ngIf="activeTab === 'Tax'">
+      <app-tax-settings></app-tax-settings>
+    </ng-container>
+
     <ng-container *ngIf="activeTab === 'Notification Channels'">
       <notification-settings></notification-settings>
     </ng-container>

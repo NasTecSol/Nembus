@@ -42,8 +42,6 @@ export class DiscountsComponent implements OnInit, OnDestroy {
     ];
     public discountActiveTab: string = this.discountTabs[0];
 
-    public dummyData: any[] = [];
-
     // Coupon properties
     public couponCodeInput: string = '';
     public isLoadingCoupons: boolean = false;
@@ -54,6 +52,14 @@ export class DiscountsComponent implements OnInit, OnDestroy {
 
     get availableCoupons(): any[] {
         return this.availablePromotions.filter(promo => !!promo?.coupon_code);
+    }
+
+    get availableDiscountOffers(): any[] {
+        return this.availablePromotions.filter(promo =>
+            promo?.promotion_type === 'percentage_discount' &&
+            !promo?.coupon_code &&
+            Number(promo?.discount_value) > 0
+        );
     }
 
     constructor(

@@ -6,10 +6,11 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../core/services/auth.service';
 import { environment } from '../../../../../environments/environment';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-coupons',
-  imports: [CommonModule, TranslateModule, RouterModule, FormsModule],
+  imports: [CommonModule, TranslateModule, RouterModule, FormsModule, ...ERP_UI_KIT],
   templateUrl: './coupons.component.html'
 })
 export class CouponsComponent implements OnInit {

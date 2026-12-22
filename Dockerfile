@@ -71,6 +71,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PG_DUMP_PATH=/usr/lib/postgresql/${PG_CLIENT_MAJOR}/bin/pg_dump
+ENV NEMBUS_MIGRATIONS_DIR=/app/migrations
 
 # Writable cache dir where the embedded biometric libraries are extracted at runtime.
 RUN mkdir -p /var/cache/nembus/Nembus/biometrics/v3.4.0/linux_amd64 && \

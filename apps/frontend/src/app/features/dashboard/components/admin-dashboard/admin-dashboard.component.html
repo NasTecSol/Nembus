@@ -1,10 +1,217 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>DASHBOARD.ADMIN_DASHBOARD</h2>
-    </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Admin Dashboard Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
-    </div>
+<app-erp-page-shell
+  title="Admin Dashboard"
+  [subtitle]="snapshot?.organization?.name ? (snapshot?.organization?.name || '') + ' · ' + (snapshot?.organization?.code || '') : 'Operational overview of the current tenant'"
+>
+  <button
+    actions
+    type="button"
+    (click)="load()"
+    [disabled]="loading"
+    class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+  >
+    <i class="fa fa-refresh" aria-hidden="true"></i>
+    Refresh
+  </button>
+
+  <div
+    *ngIf="error"
+    role="alert"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+  >
+    <span>{{ error }}</span>
+    <button
+      type="button"
+      (click)="load()"
+      class="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+    >
+      Retry
+    </button>
   </div>
-</section>
+
+  <div
+    *ngIf="loading"
+    class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm"
+  >
+    Loading admin dashboard...
+  </div>
+
+  <ng-container *ngIf="!loading && !error && snapshot">
+    <!-- Summary cards -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Organization</p>
+        <p class="mt-2 truncate text-lg font-bold text-slate-900">
+          {{ snapshot.organization?.name || '—' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          Code {{ snapshot.organization?.code || '—' }} · {{ snapshot.organization?.currency_code || '—' }}
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Stores</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.stores.length }}</p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.totalSessions }} cashier session(s) · {{ snapshot.openSessions }} open
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Users &amp; Roles</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.users.length }} / {{ snapshot.roles.length }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.customersActive }} active of {{ snapshot.customersTotal }} customer(s)
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">ZATCA</p>
+        <div class="mt-2 flex items-center gap-2">
+          <app-erp-status-pill
+            [label]="zatcaEnabledLabel()"
+            [tone]="snapshot.zatcaStatus?.enabled ? 'success' : 'warning'"
+          ></app-erp-status-pill>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.zatcaDocumentsTotal }} saved document(s)
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Invoices</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.invoiceStats.total_invoices }}</p>
+        <p class="mt-1 text-xs text-slate-500">
+          Billed {{ snapshot.invoiceStats.total_billed | number: '1.2-2' }} · Outstanding
+          {{ snapshot.invoiceStats.total_outstanding | number: '1.2-2' }}
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sales Orders</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.ordersOpen }} / {{ snapshot.ordersTotal }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.ordersValue | number: '1.2-2' }} total order value
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Low Stock</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.lowStockTotal }}</p>
+        <p class="mt-1 text-xs text-slate-500">Tracked products below reorder threshold</p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">ZATCA Documents</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.zatcaDocumentsTotal }}</p>
+        <p class="mt-1 text-xs text-slate-500">Total saved ZATCA documents</p>
+      </div>
+    </div>
+
+    <!-- Stores table -->
+    <app-erp-table-card
+      [empty]="snapshot.stores.length === 0"
+      emptyTitle="No stores configured"
+      emptyDescription="Create a store to see it here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Store</th>
+            <th class="px-4 py-3">Code</th>
+            <th class="px-4 py-3">Type</th>
+            <th class="px-4 py-3">POS</th>
+            <th class="px-4 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let store of snapshot.stores; trackBy: trackByStoreId">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ store.name }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ store.code }}</td>
+            <td class="px-4 py-3 capitalize text-slate-600">{{ store.store_type }}</td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill
+                [label]="store.is_pos_enabled ? 'Enabled' : 'Disabled'"
+                [tone]="store.is_pos_enabled ? 'success' : 'neutral'"
+              ></app-erp-status-pill>
+            </td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill
+                [label]="store.is_active ? 'Active' : 'Inactive'"
+                [tone]="store.is_active ? 'success' : 'neutral'"
+              ></app-erp-status-pill>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+
+    <!-- Users table -->
+    <app-erp-table-card
+      [empty]="snapshot.users.length === 0"
+      emptyTitle="No users found"
+      emptyDescription="Users provisioned for this tenant appear here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">User</th>
+            <th class="px-4 py-3">Username</th>
+            <th class="px-4 py-3">Email</th>
+            <th class="px-4 py-3">Roles</th>
+            <th class="px-4 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let user of snapshot.users; trackBy: trackByUserId">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ userDisplayName(user) }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ user.username }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ user.email || '—' }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ userRoles(user) }}</td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill
+                [label]="user.is_active ? 'Active' : 'Inactive'"
+                [tone]="user.is_active ? 'success' : 'neutral'"
+              ></app-erp-status-pill>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+
+    <!-- ZATCA documents -->
+    <app-erp-table-card
+      [empty]="snapshot.zatcaDocuments.length === 0"
+      emptyTitle="No ZATCA documents yet"
+      emptyDescription="Submitted e-invoices and receipts will appear here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Document</th>
+            <th class="px-4 py-3">Type</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Created</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let doc of snapshot.zatcaDocuments; trackBy: trackByDocIndex">
+            <td class="px-4 py-3 font-medium text-slate-800">
+              {{ doc.invoice_number || doc.id || '—' }}
+            </td>
+            <td class="px-4 py-3 text-slate-600">{{ doc.document_type || '—' }}</td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill [status]="doc.status || 'unknown'"></app-erp-status-pill>
+            </td>
+            <td class="px-4 py-3 text-slate-600">
+              {{ doc.created_at ? (doc.created_at | date: 'medium') : '—' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+  </ng-container>
+</app-erp-page-shell>

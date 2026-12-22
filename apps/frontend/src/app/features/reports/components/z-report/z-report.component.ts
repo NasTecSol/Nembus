@@ -505,15 +505,53 @@ export class ZReportComponent implements OnInit, OnDestroy {
   }
 
   onDownloadClick(): void {
-    this.toastyService?.info?.('Download Audit XML/CSV coming soon');
+    if (!this.zReport) {
+      this.toastyService?.warning?.('Select a closed session first to export its Z-Report.');
+      return;
+    }
+    const rows: Array<[string, string]> = [
+      ['Session Number', this.zReport.session?.number || this.selectedSession?.session_number || ''],
+      ['Status', this.zReport.session?.status || this.selectedSession?.status || ''],
+      ['Store', this.zReport.store?.name || this.storeName || ''],
+      ['Cashier', this.zReport.cashier?.name || this.selectedSession?.cashier_name || ''],
+      ['Currency', this.zReport.currency || 'SAR'],
+      ['Transactions', String(this.zReport.sales?.transaction_count ?? 0)],
+      ['Net Sales Excl. Tax', String(this.zReport.net?.sales_excluding_tax ?? this.zReport.sales?.after_discount_excluding_tax ?? '0.00')],
+      ['Tax (VAT)', String(this.zReport.net?.tax ?? this.zReport.sales?.tax ?? '0.00')],
+      ['Total Sales Incl. Tax', String(this.zReport.net?.total_including_tax ?? this.zReport.sales?.total_including_tax ?? '0.00')],
+      ['Opening Cash', String(this.zReport.drawer?.opening_cash ?? '0.00')],
+      ['Recorded Expected Cash', String(this.zReport.drawer?.recorded_expected_cash ?? '0.00')],
+      ['Counted Closing Cash', String(this.zReport.drawer?.counted_closing_cash ?? '0.00')],
+      ['Cash Variance', String(this.zReport.drawer?.variance ?? '0.00')],
+    ];
+    for (const p of this.zReport.payments ?? []) {
+      rows.push([`Payment - ${p.method} (${p.payment_count})`, String(p.net ?? p.received ?? '0.00')]);
+    }
+    const csv = ['Metric,Value', ...rows.map(([k, v]) => `"${k.replace(/"/g, '""')}","${v.replace(/"/g, '""')}"`)].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `z-report-${this.zReport.session?.number || 'session'}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    this.toastyService?.success?.('Z-Report CSV downloaded');
   }
 
   onExportPdfClick(): void {
-    this.toastyService?.info?.('Export PDF coming soon');
+    if (!this.zReport) {
+      this.toastyService?.warning?.('Select a session first to print/save PDF.');
+      return;
+    }
+    window.print();
   }
 
   onPrintClick(): void {
-    this.toastyService?.info?.('Print Thermal Slip coming soon');
+    if (!this.zReport) {
+      this.toastyService?.warning?.('Select a session first to print thermal slip.');
+      return;
+    }
+    window.print();
   }
 
   openTransactionsOverlay(session?: CashierSession): void {

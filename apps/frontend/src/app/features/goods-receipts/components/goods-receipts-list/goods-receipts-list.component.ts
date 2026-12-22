@@ -795,7 +795,31 @@ export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
   }
 
   public exportRecords(): void {
-    this.toasty.success('Exporting full goods receipt register to Excel / CSV...', 'Export Started');
+    const records = this.filteredReceipts.length > 0 ? this.filteredReceipts : this.allReceipts;
+    if (records.length === 0) {
+      this.toasty.warning('No goods receipts available to export.', 'Export Warning');
+      return;
+    }
+    const headers = ['GRN Number', 'PO Number', 'Supplier', 'Supplier Code', 'Delivery Note', 'Receipt Date', 'Receipt Time', 'Received By', 'Status', 'SKU Count', 'Received Qty', 'Rejected Qty'];
+    const rows = records.map(r => [
+      r.grn_number, r.po_number || '', r.supplier_name || '', r.supplier_code || '', r.delivery_note_number || '',
+      r.receipt_date || '', r.receipt_time || '', r.received_by_name || '', r.status_label || r.status || '',
+      r.sku_count ?? '', r.total_received_qty ?? '', r.total_rejected_qty ?? ''
+    ].map(v => this.csvCell(v)).join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `goods-receipts-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.toasty.success(`Exported ${records.length} goods receipt(s) to CSV.`, 'CSV Exported');
+  }
+
+  private csvCell(value: unknown): string {
+    return `"${String(value ?? '').replace(/"/g, '""')}"`;
   }
 
   public barcodeIntake(): void {
@@ -831,298 +855,5 @@ export class GoodsReceiptsListComponent implements OnInit, OnDestroy {
 
   get putAwayReadyCount(): number {
     return this.allReceipts.filter(r => r.status === 'posted').length;
-  }
-
-  // ═══════════════════════════════════════════════════════════════════
-  // MOCK SEED DATA (MATCHES EXACT PIXEL DESIGN)
-  // ═══════════════════════════════════════════════════════════════════
-  private getMockReceipts(): GoodsReceiptRecord[] {
-    return [
-      {
-        id: 1,
-        grn_number: 'GRN-2024-0891',
-        location_badge: 'Gate Bay 03',
-        po_number: 'PO-2024-1104',
-        is_direct: false,
-        supplier_id: 42,
-        supplier_name: 'TechLogix Global',
-        supplier_code: 'SUP-0042',
-        delivery_note_number: 'DN-8849201',
-        sku_count: 6,
-        total_received_qty: 850,
-        total_rejected_qty: 2,
-        receipt_date: 'Oct 07, 2026',
-        receipt_time: '09:42 AM',
-        received_by_name: 'Alex Johnson',
-        received_by_initials: 'AJ',
-        status: 'inspection',
-        status_label: 'Partial QC Hold',
-        qc_badge_label: 'QC Review Required',
-        ordered_units: 850,
-        accepted_units: 848,
-        rejected_units: 2,
-        staging_facility: 'Central DC (CDC-01)',
-        dock_receiver: 'Alex Johnson',
-        items: [
-          {
-            id: 101,
-            sku: 'SKU-IC-9021',
-            name: 'Optoelectronic Transceiver Module 10Gbps',
-            qc_status: 'issue',
-            qc_badge_text: 'QC ISSUE',
-            total_pcs: 200,
-            uom_name: 'Pcs',
-            batch_number: 'B-2024-X49',
-            storage_location_name: 'Staged Bin: QC-BAY-03',
-            accepted_qty: 198,
-            rejected_qty: 2,
-            rejection_reason: 'Bent Pins',
-            expiry_date: '11/2027',
-            action_recommendation: 'Return to Vendor (RTV)',
-            serial_tracked: false
-          },
-          {
-            id: 102,
-            sku: 'SKU-HD-1044',
-            name: 'High-Speed Industrial Fiber Patchcord LC-LC 5m',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 350,
-            uom_name: 'Pcs',
-            batch_number: 'B-2024-C12',
-            storage_location_name: 'Target Aisle: AISLE-04-RACK-B',
-            accepted_qty: 350,
-            rejected_qty: 0,
-            serial_tracked: false
-          },
-          {
-            id: 103,
-            sku: 'SKU-PW-3301',
-            name: 'Redundant Switching Power Supply 750W Titanium',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 300,
-            uom_name: 'Pcs',
-            batch_number: 'B-2024-P90',
-            storage_location_name: 'Target Aisle: AISLE-01-RACK-A',
-            accepted_qty: 300,
-            rejected_qty: 0,
-            serial_tracked: true
-          }
-        ]
-      },
-      {
-        id: 2,
-        grn_number: 'GRN-2024-0890',
-        location_badge: 'Gate Bay 01',
-        po_number: 'PO-2024-1098',
-        is_direct: false,
-        supplier_id: 19,
-        supplier_name: 'Precision Components Ltd',
-        supplier_code: 'SUP-0019',
-        delivery_note_number: 'DN-5510283',
-        sku_count: 12,
-        total_received_qty: 2400,
-        total_rejected_qty: 0,
-        receipt_date: 'Oct 07, 2026',
-        receipt_time: '08:15 AM',
-        received_by_name: 'M. Lin',
-        received_by_initials: 'ML',
-        status: 'posted',
-        status_label: 'Posted',
-        qc_badge_label: 'QC Passed',
-        ordered_units: 2400,
-        accepted_units: 2400,
-        rejected_units: 0,
-        staging_facility: 'Central DC (CDC-01)',
-        dock_receiver: 'M. Lin',
-        items: [
-          {
-            id: 201,
-            sku: 'SKU-BRG-2209',
-            name: 'Precision Ball Bearings 6205-2RS',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 1200,
-            uom_name: 'Pcs',
-            batch_number: 'BB-2024-101',
-            storage_location_name: 'Target Aisle: AISLE-02-BIN-04',
-            accepted_qty: 1200,
-            rejected_qty: 0
-          },
-          {
-            id: 202,
-            sku: 'SKU-VLV-4401',
-            name: 'Cast Iron Gate Valves 2-Inch 350-BAR',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 1200,
-            uom_name: 'Pcs',
-            batch_number: 'GV-2024-99',
-            storage_location_name: 'Target Aisle: AISLE-03-RACK-A',
-            accepted_qty: 1200,
-            rejected_qty: 0
-          }
-        ]
-      },
-      {
-        id: 3,
-        grn_number: 'GRN-2024-0889',
-        location_badge: 'Cold Bay 02',
-        po_number: 'PO-2024-1082',
-        is_direct: false,
-        supplier_id: 112,
-        supplier_name: 'Apex Semiconductor SA',
-        supplier_code: 'SUP-0112',
-        delivery_note_number: 'DN-4402919',
-        sku_count: 2,
-        total_received_qty: 150,
-        total_rejected_qty: 0,
-        receipt_date: 'Oct 06, 2026',
-        receipt_time: '04:30 PM',
-        received_by_name: 'Alex Johnson',
-        received_by_initials: 'AJ',
-        status: 'posted',
-        status_label: 'Posted',
-        qc_badge_label: 'QC Passed',
-        ordered_units: 150,
-        accepted_units: 150,
-        rejected_units: 0,
-        staging_facility: 'Cold Storage Vault 2',
-        dock_receiver: 'Alex Johnson',
-        items: [
-          {
-            id: 301,
-            sku: 'SKU-IC-4091',
-            name: 'Microcontroller Integrated Circuits Quad-Core',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 150,
-            uom_name: 'Pcs',
-            batch_number: 'IC-2024-912',
-            storage_location_name: 'Cold Storage Tray A-1',
-            accepted_qty: 150,
-            rejected_qty: 0,
-            serial_tracked: true
-          }
-        ]
-      },
-      {
-        id: 4,
-        grn_number: 'GRN-2024-0888',
-        location_badge: 'Gate Bay 07',
-        po_number: 'PO-2024-1100',
-        is_direct: false,
-        supplier_id: 81,
-        supplier_name: 'Global Heavy Fasteners',
-        supplier_code: 'SUP-0081',
-        delivery_note_number: 'DN-9928114',
-        sku_count: 4,
-        total_received_qty: 1200,
-        total_rejected_qty: 0,
-        receipt_date: 'Oct 06, 2026',
-        receipt_time: '02:10 PM',
-        received_by_name: 'D. Ross',
-        received_by_initials: 'DR',
-        status: 'receiving',
-        status_label: 'In Receiving',
-        qc_badge_label: 'In Inspection',
-        ordered_units: 1200,
-        accepted_units: 1200,
-        rejected_units: 0,
-        staging_facility: 'Inward Staging Dock 7',
-        dock_receiver: 'D. Ross',
-        items: [
-          {
-            id: 401,
-            sku: 'SKU-BOLT-99',
-            name: 'Grade 8 Heavy Hex Bolts M16x50',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 1200,
-            uom_name: 'Pcs',
-            batch_number: 'HEX-2024-81',
-            storage_location_name: 'Dock 7 Holding Bay',
-            accepted_qty: 1200,
-            rejected_qty: 0
-          }
-        ]
-      },
-      {
-        id: 5,
-        grn_number: 'GRN-2024-0887',
-        location_badge: 'Yard Storage A',
-        po_number: 'Direct / No PO',
-        is_direct: true,
-        supplier_id: 210,
-        supplier_name: 'Pallet Logistics GmbH',
-        supplier_code: 'SUP-0210',
-        delivery_note_number: 'DN-3310920',
-        sku_count: 1,
-        total_received_qty: 300,
-        total_rejected_qty: 0,
-        receipt_date: 'Oct 05, 2026',
-        receipt_time: '11:15 AM',
-        received_by_name: 'M. Vane',
-        received_by_initials: 'MV',
-        status: 'draft',
-        status_label: 'Draft',
-        qc_badge_label: 'Draft Staging',
-        ordered_units: 300,
-        accepted_units: 300,
-        rejected_units: 0,
-        staging_facility: 'Yard Storage Bay A',
-        dock_receiver: 'M. Vane',
-        items: [
-          {
-            id: 501,
-            sku: 'SKU-PLT-EPAL',
-            name: 'Standard Euro Wooden Pallets 1200x800',
-            qc_status: 'passed',
-            qc_badge_text: 'QC PASSED',
-            total_pcs: 300,
-            uom_name: 'Pallets',
-            batch_number: 'PLT-2024-01',
-            storage_location_name: 'Yard Storage Bay A-01',
-            accepted_qty: 300,
-            rejected_qty: 0
-          }
-        ]
-      }
-    ];
-  }
-
-  private getMockDetailLines(): GrnDetailLine[] {
-    return [
-      {
-        id: 991,
-        sku: 'SKU-IC-9021',
-        name: 'Optoelectronic Transceiver Module 10Gbps',
-        qc_status: 'issue',
-        qc_badge_text: 'QC ISSUE',
-        total_pcs: 200,
-        uom_name: 'Pcs',
-        batch_number: 'B-2024-X49',
-        storage_location_name: 'Staged Bin: QC-BAY-03',
-        accepted_qty: 198,
-        rejected_qty: 2,
-        rejection_reason: 'Bent Pins',
-        expiry_date: '11/2027',
-        action_recommendation: 'Return to Vendor (RTV)'
-      },
-      {
-        id: 992,
-        sku: 'SKU-HD-1044',
-        name: 'High-Speed Industrial Fiber Patchcord LC-LC 5m',
-        qc_status: 'passed',
-        qc_badge_text: 'QC PASSED',
-        total_pcs: 350,
-        uom_name: 'Pcs',
-        batch_number: 'B-2024-C12',
-        storage_location_name: 'Target Aisle: AISLE-04-RACK-B',
-        accepted_qty: 350,
-        rejected_qty: 0
-      }
-    ];
   }
 }

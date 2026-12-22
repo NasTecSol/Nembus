@@ -12,6 +12,7 @@ import { formatLocalTime, calculateDuration } from '../../../../core/utils/date-
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NavPermissionService } from '../../../../core/services/nav-permission.service';
 import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
+import { ProductService } from '../../../../core/services/product.service';
 import { ToastrService } from 'ngx-toastr';
 import { CurrencyService } from '../../../../core/services/currency.service';
 
@@ -80,7 +81,8 @@ export class DashboardHomeComponent implements OnInit {
   public todaysSales: number = 0;
   public transactionCount: number = 0;
   public currentCash: number = 0;
-  public totalProducts: number = 120;
+  public totalProducts: number = 0;
+  public totalCustomers: number = 0;
 
   // Recent transactions
   public recentTransactions: RecentTransaction[] = [];
@@ -100,6 +102,7 @@ export class DashboardHomeComponent implements OnInit {
   public selectedSalesMode: SalesMode = 'all';
   public isRestaurantMode: boolean = false;
 
+  private readonly productService = inject(ProductService);
   private subscriptions: Subscription[] = [];
   private durationInterval: any;
 
@@ -152,11 +155,12 @@ export class DashboardHomeComponent implements OnInit {
       // endpoint cannot leave the dashboard skeleton spinning indefinitely.
       void this.loadSessionInfo();
 
-      // 2. Initialize stats, top selling items & alerts
+      // 2. Initialize stats & load live catalog metrics asynchronously
       this.loadStatistics();
-      this.loadTopSellingItems();
-      this.loadLowStockAlerts();
+      this.topSellingItems = [];
+      this.lowStockAlerts = [];
       this.initializeQuickStats();
+      void this.loadCatalogMetrics();
 
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -254,36 +258,37 @@ export class DashboardHomeComponent implements OnInit {
    * Initialize quick stats cards
    */
   initializeQuickStats(): void {
+    const code = this.currencyService.code || 'SAR';
     this.quickStats = [
       {
         label: 'POS.DASHBOARD_HOME.TOTAL_NET_PROFIT',
-        value: `SAR ${this.todaysSales.toFixed(2)}`,
-        change: '+30%',
-        changeType: 'up',
+        value: `${code} ${this.todaysSales.toFixed(2)}`,
+        change: 'Live',
+        changeType: 'neutral',
         icon: 'fa-chart-line',
         iconBg: 'bg-blue-100 text-blue-600'
       },
       {
         label: 'POS.DASHBOARD_HOME.TOTAL_ORDERS',
         value: this.transactionCount,
-        change: '+20%',
-        changeType: 'up',
+        change: 'Today',
+        changeType: 'neutral',
         icon: 'fa-shopping-cart',
         iconBg: 'bg-orange-100 text-orange-600'
       },
       {
         label: 'POS.DASHBOARD_HOME.TOTAL_PRODUCTS',
         value: this.totalProducts,
-        change: '+10%',
-        changeType: 'up',
+        change: 'Catalog',
+        changeType: 'neutral',
         icon: 'fa-cube',
         iconBg: 'bg-green-100 text-green-600'
       },
       {
         label: 'POS.DASHBOARD_HOME.TOTAL_CUSTOMERS',
-        value: 8780,
-        change: '-5%',
-        changeType: 'down',
+        value: this.totalCustomers,
+        change: 'Session',
+        changeType: 'neutral',
         icon: 'fa-users',
         iconBg: 'bg-purple-100 text-purple-600'
       }
@@ -455,6 +460,8 @@ export class DashboardHomeComponent implements OnInit {
       );
 
       this.recentTransactions = mappedRecent;
+      this.totalCustomers = new Set(mappedRecent.map((tx) => tx.customer).filter(Boolean)).size;
+      this.initializeQuickStats();
     } catch (error) {
       console.error('Failed to load recent transactions:', error);
       this.recentTransactions = [];
@@ -466,65 +473,29 @@ export class DashboardHomeComponent implements OnInit {
     }
   }
 
-  /**
-   * Load top selling items (mock data for now)
-   */
-  loadTopSellingItems(): void {
-    this.topSellingItems = [
-      {
-        name: 'Spanish Latte',
-        price: 16.00,
-        quantity: 300,
-        image: './assets/images/products/image-1.png'
-      },
-      {
-        name: 'Cold Brew Special',
-        price: 18.50,
-        quantity: 245,
-        image: './assets/images/products/image-2.png'
-      },
-      {
-        name: 'Caramel Macchiato',
-        price: 22.00,
-        quantity: 198,
-        image: './assets/images/products/image-3.png'
-      },
-      {
-        name: 'Blueberry Muffin',
-        price: 12.00,
-        quantity: 180,
-        image: './assets/images/products/image-4.png'
-      }
-    ];
-  }
-
-  /**
-   * Load low stock alerts (mock data for now)
-   */
-  loadLowStockAlerts(): void {
-    this.lowStockAlerts = [
-      {
-        name: 'Arabic Coffee Beans',
-        sku: 'SKU-ACB-013',
-        quantity: 4,
-        threshold: 10,
-        severity: 'critical'
-      },
-      {
-        name: 'Paper Cups (12oz)',
-        sku: 'SKU-PC12-021',
-        quantity: 12,
-        threshold: 20,
-        severity: 'warning'
-      },
-      {
-        name: 'Vanilla Syrup',
-        sku: 'SKU-VSY-009',
-        quantity: 7,
-        threshold: 15,
-        severity: 'warning'
-      }
-    ];
+  async loadCatalogMetrics(): Promise<void> {
+    try {
+      const storeIdStr = localStorage.getItem('store_id');
+      if (!storeIdStr) return;
+      const storeId = parseInt(storeIdStr, 10);
+      if (!Number.isInteger(storeId) || storeId <= 0) return;
+      const products = await this.productService.getProducts(storeId, 1, 100);
+      this.totalProducts = products.length;
+      this.lowStockAlerts = products
+        .filter((p) => Number(p.stockQuantity ?? 0) <= 10)
+        .slice(0, 5)
+        .map((p) => ({
+          name: p.name,
+          sku: p.sku || p.itemNo || `#${p.id}`,
+          quantity: Number(p.stockQuantity ?? 0),
+          threshold: 10,
+          severity: Number(p.stockQuantity ?? 0) <= 3 ? 'critical' : 'warning',
+        }));
+      this.initializeQuickStats();
+    } catch {
+      this.totalProducts = 0;
+      this.lowStockAlerts = [];
+    }
   }
 
   /**

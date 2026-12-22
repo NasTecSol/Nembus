@@ -292,7 +292,7 @@ export class RestaurantApiService {
   getMenuCategory(categoryId: number): Observable<MenuCategory | null> {
     return this.http.get<any>(`${this.apiUrl}/menu-categories/${categoryId}`).pipe(
       map(res => this.extractData<MenuCategory | null>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getMenuCategory fallback:', err); return of(null); })
     );
   }
 
@@ -315,7 +315,7 @@ export class RestaurantApiService {
   getCategoryItems(categoryId: number): Observable<MenuItem[]> {
     return this.http.get<any>(`${this.apiUrl}/menu-categories/${categoryId}/items`).pipe(
       map(res => this.extractData<MenuItem[]>(res, [])),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getCategoryItems fallback:', err); return of([]); })
     );
   }
 
@@ -378,7 +378,7 @@ export class RestaurantApiService {
       mods: this.getItemModifiers(itemId),
       combos: this.getItemComboComponents(itemId),
       storeGroups: resolvedStoreId > 0
-        ? this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(() => of([])))
+        ? this.getStoreModifierGroups(resolvedStoreId).pipe(catchError(err => { console.error('restaurant-api.getItemModifiersWithGroupDetails fallback:', err); return of([]); }))
         : of([] as MenuModifierGroup[])
     }).pipe(
       switchMap(({ mods, combos, storeGroups }) => {
@@ -411,7 +411,7 @@ export class RestaurantApiService {
         if (groupIds.size > 0) {
           const groupDetailRequests = Array.from(groupIds).map(gid =>
             this.getModifierGroup(gid).pipe(
-              catchError(() => of(null))
+              catchError(err => { console.error('restaurant-api.getItemModifiersWithGroupDetails fallback:', err); return of(null); })
             )
           );
 
@@ -556,7 +556,7 @@ export class RestaurantApiService {
   getMenuItem(itemId: number): Observable<MenuItem | null> {
     return this.http.get<any>(`${this.apiUrl}/menu-items/${itemId}`).pipe(
       map(res => this.extractData<MenuItem | null>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getMenuItem fallback:', err); return of(null); })
     );
   }
 
@@ -579,7 +579,7 @@ export class RestaurantApiService {
   getItemComboComponents(itemId: number): Observable<ComboComponent[]> {
     return this.http.get<any>(`${this.apiUrl}/menu-items/${itemId}/combo-components`).pipe(
       map(res => this.extractData<ComboComponent[]>(res, [])),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getItemComboComponents fallback:', err); return of([]); })
     );
   }
 
@@ -622,7 +622,7 @@ export class RestaurantApiService {
   getModifier(modifierId: number): Observable<MenuItemModifier | null> {
     return this.http.get<any>(`${this.apiUrl}/modifiers/${modifierId}`).pipe(
       map(res => this.extractData<MenuItemModifier | null>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getModifier fallback:', err); return of(null); })
     );
   }
 
@@ -662,7 +662,7 @@ export class RestaurantApiService {
   getModifierGroup(groupId: number): Observable<MenuModifierGroup | null> {
     return this.http.get<any>(`${this.apiUrl}/menu-modifier-groups/${groupId}`).pipe(
       map(res => this.extractData<MenuModifierGroup | null>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getModifierGroup fallback:', err); return of(null); })
     );
   }
 
@@ -714,7 +714,7 @@ export class RestaurantApiService {
   getTable(tableId: number): Observable<RestaurantTable | null> {
     return this.http.get<any>(`${this.apiUrl}/tables/${tableId}`).pipe(
       map(res => this.extractData<RestaurantTable | null>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getTable fallback:', err); return of(null); })
     );
   }
 
@@ -942,7 +942,7 @@ export class RestaurantApiService {
   getPosTransactionFull(transactionId: ApiEntityId): Observable<any> {
     return this.http.get<any>(`${this.posApiUrl}/transactions/${toApiPathId(transactionId)}/full`).pipe(
       map(res => this.extractData<any>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getPosTransactionFull fallback:', err); return of(null); })
     );
   }
 
@@ -950,7 +950,7 @@ export class RestaurantApiService {
   getOrderItem(orderItemId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/order-items/${orderItemId}`).pipe(
       map(res => this.extractData<any>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getOrderItem fallback:', err); return of(null); })
     );
   }
 
@@ -974,14 +974,14 @@ export class RestaurantApiService {
       : `${this.apiUrl}/recipes`;
     return this.http.get<any>(url).pipe(
       map(res => this.extractData<any[]>(res, [])),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getRecipes fallback:', err); return of([]); })
     );
   }
 
   getRecipe(recipeId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/recipes/${recipeId}`).pipe(
       map(res => this.extractData<any>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getRecipe fallback:', err); return of(null); })
     );
   }
 
@@ -1004,7 +1004,7 @@ export class RestaurantApiService {
   getWasteLogs(): Observable<any[]> {
     return this.http.get<any>(`${this.apiUrl}/waste-logs`).pipe(
       map(res => this.extractData<any[]>(res, [])),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getWasteLogs fallback:', err); return of([]); })
     );
   }
 
@@ -1015,7 +1015,7 @@ export class RestaurantApiService {
   getWasteReport(storeId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/stores/${storeId}/waste-report`).pipe(
       map(res => this.extractData<any>(res, null)),
-      catchError(() => of(null))
+      catchError(err => { console.error('restaurant-api.getWasteReport fallback:', err); return of(null); })
     );
   }
 
@@ -1023,7 +1023,7 @@ export class RestaurantApiService {
     const base = this.apiUrl.replace('/api/restaurant', '');
     return this.http.get<any>(`${base}/api/products/catalog?organization_id=${orgId}`).pipe(
       map(res => this.extractData<any[]>(res, [])),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getProductCatalog fallback:', err); return of([]); })
     );
   }
 
@@ -1043,7 +1043,7 @@ export class RestaurantApiService {
         const data = res?.data !== undefined ? res.data : res;
         return Array.isArray(data) ? data : [];
       }),
-      catchError(() => of([]))
+      catchError(err => { console.error('restaurant-api.getUoms fallback:', err); return of([]); })
     );
   }
 

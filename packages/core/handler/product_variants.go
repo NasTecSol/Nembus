@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 	"github.com/NasTecSol/nembus-core/usecase"
 	"github.com/NasTecSol/nembus-core/utils"
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -164,37 +162,9 @@ func (h *ProductVariantHandler) BulkCreateProductVariants(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "tenant database not available", nil))
 		return
 	}
-	tx, err := pool.Begin(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "could not begin variant transaction", err.Error()))
-		return
-	}
-	defer tx.Rollback(context.Background())
-
-	txRepo := repo.WithTx(tx)
-	created := make([]repository.ProductVariant, 0, len(args))
-	for i, arg := range args {
-		row, err := txRepo.CreateProductVariant(c.Request.Context(), arg)
-		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "duplicate variant_sku: "+arg.VariantSku, nil))
-				return
-			}
-			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-				c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "product_id does not exist", nil))
-				return
-			}
-			c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to create variant "+req.Variants[i].VariantSku, err.Error()))
-			return
-		}
-		created = append(created, row)
-	}
-	if err := tx.Commit(c.Request.Context()); err != nil {
-		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, "failed to commit variant batch", err.Error()))
-		return
-	}
-	c.JSON(http.StatusCreated, utils.NewResponse(utils.CodeCreated, "product variants created successfully", created))
+	h.useCase.SetRepository(repo)
+	resp := h.useCase.BulkCreateProductVariantsAtomic(c.Request.Context(), pool, args)
+	c.JSON(resp.StatusCode, resp)
 }
 
 // ---------------- UPDATE ----------------

@@ -31,6 +31,14 @@ func (uc *ZatcaUseCase) SetRepository(repo *repository.Queries) {
 	uc.repo = repo
 }
 
+// WithRepository returns a request-scoped use case bound to repo. ZATCA
+// configuration is immutable and shared; repository state is not.
+func (uc *ZatcaUseCase) WithRepository(repo *repository.Queries) *ZatcaUseCase {
+	cp := *uc
+	cp.repo = repo
+	return &cp
+}
+
 func (uc *ZatcaUseCase) GetConfig() *ZatcaConfig {
 	return uc.cfg
 }

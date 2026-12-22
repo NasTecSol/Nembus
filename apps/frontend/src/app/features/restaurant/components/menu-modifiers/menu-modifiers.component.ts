@@ -211,8 +211,8 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
         this.filterModifiers();
       },
       error: (err) => {
-        console.error("Error loading modifiers", err);
-        this.modifiers = this.getMockModifiers();
+        console.error("Error loading modifiers:", err);
+        this.modifiers = [];
         this.filterModifiers();
       }
     });
@@ -382,16 +382,6 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
         this.catalogProducts.push(p);
       }
     }
-  }
-
-  getMockModifiers(): MenuItemModifier[] {
-    return [
-      { id: 1, menu_item_id: 101, modifier_name: "Extra Cheddar Cheese", modifier_type: "Add-on", price_adjustment: "3.00", is_active: true, display_order: 1 },
-      { id: 2, menu_item_id: 101, modifier_name: "Double Patty", modifier_type: "Add-on", price_adjustment: "10.00", is_active: true, display_order: 2 },
-      { id: 3, menu_item_id: 101, modifier_name: "Gluten-Free Bun", modifier_type: "Bun", price_adjustment: "4.00", is_active: true, display_order: 3 },
-      { id: 4, menu_item_id: 102, modifier_name: "Extra Truffle Sauce", modifier_type: "Add-on", price_adjustment: "4.00", is_active: true, display_order: 1 },
-      { id: 5, menu_item_id: 102, modifier_name: "Extra Mushrooms", modifier_type: "Add-on", price_adjustment: "3.50", is_active: true, display_order: 2 }
-    ];
   }
 
   filterModifiers(): void {
@@ -808,12 +798,7 @@ export class MenuModifiersComponent implements OnInit, OnDestroy {
       return this.restaurantService.createModifier(payload).pipe(
         catchError((err) => {
           console.error(`Error creating option ${opt.name}`, err);
-          const newId = Math.floor(Math.random() * 10000);
-          return of({
-            id: newId,
-            ...payload,
-            menu_item_name: this.getMenuItemName(Number(this.groupMenuItemId))
-          });
+          return of(null);
         })
       );
     });

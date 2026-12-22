@@ -19,7 +19,7 @@ func TestParseInventoryTotalsParams(t *testing.T) {
 		{"overflow store", "organization_id=1&store_id=2147483648", "store_id"},
 		{"negative location", "organization_id=1&storage_location_id=-1", "storage_location_id"},
 		{"location needs store", "organization_id=1&storage_location_id=3", "store_id is required"},
-		{"invalid list", "organization_id=1&price_list_id=0", "price_list_id"},
+		{"negative list", "organization_id=1&price_list_id=-1", "price_list_id"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -37,7 +37,8 @@ func TestParseInventoryTotalsParams(t *testing.T) {
 			if p.OrganizationID != 1 {
 				t.Fatalf("unexpected organization: %+v", p)
 			}
-			if tc.name == "all stores" && (p.StoreID != 0 || p.StorageLocationID != 0 || p.PriceListID != 1) {
+			// price_list_id is optional (0 = resolve the organization default in the handler).
+			if tc.name == "all stores" && (p.StoreID != 0 || p.StorageLocationID != 0 || p.PriceListID != 0) {
 				t.Fatalf("unexpected defaults: %+v", p)
 			}
 			if tc.name == "one location" && (p.StoreID != 2 || p.StorageLocationID != 3 || p.PriceListID != 4) {

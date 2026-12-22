@@ -1,10 +1,242 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>DASHBOARD.SALES_ANALYTICS</h2>
-    </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Sales Analytics Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
+<app-erp-page-shell
+  title="Sales Analytics"
+  [subtitle]="'Invoices, orders and product performance from ' + fromIso + ' to ' + toIso"
+>
+  <button
+    actions
+    type="button"
+    (click)="load()"
+    [disabled]="loading"
+    class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+  >
+    <i class="fa fa-refresh" aria-hidden="true"></i>
+    Refresh
+  </button>
+
+  <div filters class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      From
+      <input
+        type="date"
+        [value]="fromIso"
+        (change)="onFromChange($event)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-800 focus:border-sky-400 focus:outline-none"
+      />
+    </label>
+
+    <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      To
+      <input
+        type="date"
+        [value]="toIso"
+        (change)="onToChange($event)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-800 focus:border-sky-400 focus:outline-none"
+      />
+    </label>
+
+    <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      Store
+      <select
+        [value]="selectedStoreId ?? ''"
+        (change)="onStoreChange($event)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-800 focus:border-sky-400 focus:outline-none"
+      >
+        <option value="">All stores</option>
+        <option *ngFor="let store of stores; trackBy: trackByStoreId" [value]="store.id">
+          {{ store.name }} ({{ store.code }})
+        </option>
+      </select>
+    </label>
+
+    <div class="flex items-end gap-2">
+      <button
+        type="button"
+        (click)="applyPreset(0)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        Today
+      </button>
+      <button
+        type="button"
+        (click)="applyPreset(6)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        7 days
+      </button>
+      <button
+        type="button"
+        (click)="applyPreset(29)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        30 days
+      </button>
     </div>
   </div>
-</section>
+
+  <div
+    *ngIf="error"
+    role="alert"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+  >
+    <span>{{ error }}</span>
+    <button
+      type="button"
+      (click)="load()"
+      class="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+    >
+      Retry
+    </button>
+  </div>
+
+  <div
+    *ngIf="loading"
+    class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm"
+  >
+    Loading sales analytics...
+  </div>
+
+  <ng-container *ngIf="!loading && !error && snapshot">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total billed</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.stats.total_billed | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">{{ snapshot.stats.total_invoices }} invoice(s)</p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Average invoice</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ averageInvoiceValue | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          Paid {{ snapshot.stats.total_paid | number: '1.2-2' }}
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Outstanding</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.stats.total_outstanding | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.stats.overdue_count }} overdue · {{ snapshot.stats.draft_count }} draft
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sales orders</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.ordersTotal }}</p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.ordersValue | number: '1.2-2' }} value · {{ snapshot.ordersOpen }} open
+        </p>
+      </div>
+    </div>
+
+    <!-- Daily sales chart -->
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h3 class="text-base font-semibold text-slate-900">Daily sales</h3>
+      <p class="mt-0.5 text-xs text-slate-500">
+        Invoice totals per day across the selected range
+        <span *ngIf="currencyCode"> ({{ currencyCode }})</span>
+      </p>
+      <div *ngIf="hasChartData; else noChartData" class="mt-4">
+        <apx-chart
+          [series]="chartOptions.series"
+          [chart]="chartOptions.chart"
+          [xaxis]="chartOptions.xaxis"
+          [yaxis]="chartOptions.yaxis"
+          [dataLabels]="chartOptions.dataLabels"
+          [stroke]="chartOptions.stroke"
+          [grid]="chartOptions.grid"
+          [title]="chartOptions.title"
+          [tooltip]="chartOptions.tooltip"
+        ></apx-chart>
+      </div>
+      <ng-template #noChartData>
+        <div class="mt-4 rounded-lg border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500">
+          No invoices dated in the selected range.
+        </div>
+      </ng-template>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <!-- Invoice status breakdown -->
+      <app-erp-table-card
+        [empty]="snapshot.statusBreakdown.length === 0"
+        emptyTitle="No invoices in range"
+        emptyDescription="Invoice status totals appear here."
+      >
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50">
+            <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Invoice status</th>
+              <th class="px-4 py-3 text-right">Invoices</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let row of snapshot.statusBreakdown; trackBy: trackByLabel">
+              <td class="px-4 py-3">
+                <app-erp-status-pill [status]="row.label"></app-erp-status-pill>
+              </td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ row.count }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </app-erp-table-card>
+
+      <!-- Sales channel breakdown -->
+      <app-erp-table-card
+        [empty]="snapshot.channelBreakdown.length === 0"
+        emptyTitle="No sales orders in range"
+        emptyDescription="Order channels appear here once orders are recorded."
+      >
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50">
+            <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th class="px-4 py-3">Channel</th>
+              <th class="px-4 py-3 text-right">Orders</th>
+              <th class="px-4 py-3 text-right">Value</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let row of snapshot.channelBreakdown; trackBy: trackByLabel">
+              <td class="px-4 py-3 capitalize text-slate-800">{{ row.label }}</td>
+              <td class="px-4 py-3 text-right text-slate-600">{{ row.count }}</td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-900">
+                {{ row.value | number: '1.2-2' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </app-erp-table-card>
+    </div>
+
+    <!-- Top products -->
+    <app-erp-table-card
+      [empty]="snapshot.topProducts.length === 0"
+      emptyTitle="No invoiced products in range"
+      emptyDescription="Line items from the largest invoices in the range are aggregated here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Product</th>
+            <th class="px-4 py-3 text-right">Quantity</th>
+            <th class="px-4 py-3 text-right">Revenue</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let product of snapshot.topProducts; trackBy: trackByProduct">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ product.label }}</td>
+            <td class="px-4 py-3 text-right text-slate-600">{{ product.quantity | number: '1.0-2' }}</td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900">
+              {{ product.revenue | number: '1.2-2' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+  </ng-container>
+</app-erp-page-shell>

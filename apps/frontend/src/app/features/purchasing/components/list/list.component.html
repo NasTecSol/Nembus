@@ -1,143 +1,115 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3 justify-between md:flex">
-      <h2 class="mb-3" translate>PURCHASING.TITLE</h2>
-      <div class="text-lg text-white">
-        <button (click)="createNewOrder()" class="btn-add" role="tab">
-          <i class="fa fa-plus-circle plus-icon"></i>
-          <span translate>PURCHASING.CREATE_NEW_ORDER</span>
-        </button>
-      </div>
+<app-erp-page-shell [title]="'PURCHASING.TITLE' | translate">
+  <div actions>
+    <button
+      type="button"
+      (click)="createNewOrder()"
+      class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+      role="tab"
+    >
+      <i class="fa fa-plus-circle text-xs"></i>
+      <span translate>PURCHASING.CREATE_NEW_ORDER</span>
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-5">
+      <app-erp-table-card [empty]="purchasings.length === 0" [emptyTitle]="'PURCHASING.TITLE' | translate">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3" translate>PURCHASING.PURCHASE_ID</th>
+              <th class="px-4 py-3" translate>PURCHASING.SUPPLIER_NAME</th>
+              <th class="px-4 py-3" translate>PURCHASING.PRODUCTS</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white">
+            <tr
+              *ngFor="let purchasing of purchasings"
+              (click)="selectPurchasing(purchasing)"
+              [ngClass]="selectedPurchasing === purchasing ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'"
+              class="cursor-pointer transition-colors"
+            >
+              <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ purchasing.id }}</td>
+              <td class="px-4 py-2.5 font-medium">{{ purchasing.supplierName }}</td>
+              <td class="px-4 py-2.5">
+                <a class="text-xs font-semibold text-slate-900 underline hover:text-slate-700" routerLink="/purchasing/supplier-products" translate>
+                  PURCHASING.VIEW_ALL
+                </a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </app-erp-table-card>
     </div>
 
-    <div
-      class="custom-shadow border-gray/10 animate-slide-diagonal-up mb-7 grid min-h-screen grid-cols-1 gap-10 rounded-xl border-1 px-6 py-4 md:grid-cols-5"
-    >
-      <div class="dashboard-card border-0 bg-white shadow-none md:col-span-2">
-        <div class="overflow-x-auto">
-          <table class="data-table">
-            <thead>
-              <tr class="text-dark-bold">
-                <th translate>PURCHASING.PURCHASE_ID</th>
-                <th translate>PURCHASING.SUPPLIER_NAME</th>
-                <th translate>PURCHASING.PRODUCTS</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let purchasing of purchasings"
-                (click)="selectPurchasing(purchasing)"
-                [class.selected-row]="selectedPurchasing === purchasing"
-                [class.hoverable-row]="selectedPurchasing !== purchasing"
-              >
-                <td class="rounded-s-lg">
-                  {{ purchasing.id }}
-                </td>
-                <td>
-                  {{ purchasing.supplierName }}
-                </td>
-                <td class="rounded-e-lg">
-                  <a
-                    class="underline"
-                    routerLink="/purchasing/supplier-products"
-                    translate
-                  >
-                    PURCHASING.VIEW_ALL
-                  </a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div
-        class="dashboard-card custom-shadow bg-white-snow relative mx-auto h-auto w-full rounded-xl md:col-span-3"
-      >
-        <div class="tabs-container mt-2" role="tablist">
+    <div class="lg:col-span-7">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap gap-2 border-b border-slate-100 pb-3" role="tablist">
           <button
             *ngFor="let tab of tabs"
+            type="button"
             (click)="setActiveTab(tab)"
-            class="btn-tab"
-            [ngClass]="{
-              'btn-tab-active': tab === activeTab,
-              'btn-tab-not-active': tab !== activeTab,
-            }"
+            [ngClass]="tab === activeTab ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
           >
             {{ purchasingTabTranslationMap[tab] | translate }}
           </button>
         </div>
 
-        <div class="mt-3 grid grid-cols-1 overflow-x-auto">
-          <div
-            *ngIf="activeTab === 'Invoices' && filteredInvoices.length === 0"
-          >
-            <p class="text-primary my-3 text-xl font-bold" translate>
-              PURCHASING.NO_INVOICE
-            </p>
-          </div>
-
-          <div
-            *ngIf="
-              activeTab === 'List of Products' && filteredProducts.length === 0
-            "
-          >
-            <p class="text-primary my-3 text-xl font-bold" translate>
-              PURCHASING.NO_PRODUCT
-            </p>
-          </div>
-
-          <table
-            *ngIf="activeTab === 'Invoices' && filteredInvoices.length > 0"
-            class="data-table invoices-table"
-          >
-            <thead>
+        <app-erp-table-card
+          *ngIf="activeTab === 'Invoices'"
+          [empty]="filteredInvoices.length === 0"
+          [emptyTitle]="'PURCHASING.NO_INVOICE' | translate"
+        >
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                <th translate>PURCHASING.BILL_NO</th>
-                <th translate>PURCHASING.AMOUNT</th>
-                <th translate>PURCHASING.PAYMENT_METHOD</th>
-                <th translate>PURCHASING.DATE_TIME</th>
-                <th translate>PURCHASING.NO_OF_PRODUCTS</th>
-                <th translate>PURCHASING.DISCOUNT</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.BILL_NO</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.AMOUNT</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.PAYMENT_METHOD</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.DATE_TIME</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.NO_OF_PRODUCTS</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.DISCOUNT</th>
               </tr>
             </thead>
-            <tbody>
-              <tr *ngFor="let item of filteredInvoices">
-                <td>{{ item.billNo }}</td>
-                <td>{{ item.amount }}</td>
-                <td>{{ item.paymentMethod }}</td>
-                <td>{{ item.dateTime }}</td>
-                <td>{{ item.noOfProducts }}</td>
-                <td>{{ item.discount }}</td>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              <tr *ngFor="let item of filteredInvoices" class="text-slate-700 hover:bg-slate-50">
+                <td class="px-3 py-2.5 font-mono text-xs font-semibold">{{ item.billNo }}</td>
+                <td class="px-3 py-2.5 font-mono">{{ item.amount }}</td>
+                <td class="px-3 py-2.5">{{ item.paymentMethod }}</td>
+                <td class="px-3 py-2.5 text-xs text-slate-500">{{ item.dateTime }}</td>
+                <td class="px-3 py-2.5">{{ item.noOfProducts }}</td>
+                <td class="px-3 py-2.5 font-mono">{{ item.discount }}</td>
               </tr>
             </tbody>
           </table>
+        </app-erp-table-card>
 
-          <table
-            *ngIf="
-              activeTab === 'List of Products' && filteredProducts.length > 0
-            "
-            class="data-table invoices-table"
-          >
-            <thead>
+        <app-erp-table-card
+          *ngIf="activeTab === 'List of Products'"
+          [empty]="filteredProducts.length === 0"
+          [emptyTitle]="'PURCHASING.NO_PRODUCT' | translate"
+        >
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                <th translate>PURCHASING.PRODUCT_ID</th>
-                <th translate>PURCHASING.PRODUCT_NAME</th>
-                <th translate>PURCHASING.PRICE_BEFORE_DISCOUNT</th>
-                <th translate>PURCHASING.PRICE_AFTER_DISCOUNT</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.PRODUCT_ID</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.PRODUCT_NAME</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.PRICE_BEFORE_DISCOUNT</th>
+                <th class="px-3 py-2.5" translate>PURCHASING.PRICE_AFTER_DISCOUNT</th>
               </tr>
             </thead>
-            <tbody>
-              <tr *ngFor="let item of filteredProducts">
-                <td>{{ item.productId }}</td>
-                <td>{{ item.productName }}</td>
-                <td>{{ item.priceBeforeDiscount }}</td>
-                <td>{{ item.priceAfterDiscount }}</td>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              <tr *ngFor="let item of filteredProducts" class="text-slate-700 hover:bg-slate-50">
+                <td class="px-3 py-2.5 font-mono text-xs">{{ item.productId }}</td>
+                <td class="px-3 py-2.5 font-medium">{{ item.productName }}</td>
+                <td class="px-3 py-2.5 font-mono">{{ item.priceBeforeDiscount }}</td>
+                <td class="px-3 py-2.5 font-mono">{{ item.priceAfterDiscount }}</td>
               </tr>
             </tbody>
           </table>
-        </div>
+        </app-erp-table-card>
       </div>
     </div>
   </div>
-</section>
+</app-erp-page-shell>

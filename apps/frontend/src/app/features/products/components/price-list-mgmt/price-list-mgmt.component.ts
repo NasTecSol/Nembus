@@ -5,6 +5,7 @@ import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
 import { ToastyService } from "../../../../core/services/toasty.service";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 import { environment } from "../../../../../environments/environment";
 
 export type PriceListStatusFilter = "All Statuses" | "Active" | "Inactive";
@@ -28,7 +29,7 @@ export interface PriceListApiItem {
 @Component({
   selector: "app-price-list-mgmt",
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: "./price-list-mgmt.component.html",
   styleUrl: "./price-list-mgmt.component.scss",
 })

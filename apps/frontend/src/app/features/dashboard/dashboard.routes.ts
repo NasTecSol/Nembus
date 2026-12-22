@@ -17,7 +17,10 @@ export const DASHBOARD_ROUTES: Routes = [
 
   {
     path: "stores",
-    component: StoreDashboardComponent,
+    loadComponent: () =>
+      import("./components/store-dashboard/store-dashboard.component").then(
+        (m) => m.StoreDashboardComponent
+      ),
   },
   {
     path: "analytics",

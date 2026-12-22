@@ -8,6 +8,7 @@ import { environment } from '../../../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 // ── API shapes ──────────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ type UomStatusFilter = 'All Statuses' | 'Active' | 'Inactive';
 @Component({
   selector: 'app-uom',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './uom.component.html',
   styleUrl: './uom.component.scss',
 })

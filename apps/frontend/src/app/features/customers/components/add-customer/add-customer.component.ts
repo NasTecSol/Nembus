@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { countries } from '../../../../utils/country-codes';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 
 interface CustomerFormErrors {
@@ -52,7 +53,7 @@ const DEFAULT_FORM_STATE = {
 
 @Component({
   selector: 'app-add-customer',
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule, ...ERP_UI_KIT],
   templateUrl: './add-customer.component.html',
   styleUrl: './add-customer.component.scss',
 })

@@ -165,9 +165,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
         if (Array.isArray(data) && data.length > 0) {
           this.invoices = data.map((inv, idx) => this.mapApiInvoiceToRecord(inv, idx));
         } else {
-          this.invoices = this.getMockInvoices();
-          this.totalCount = this.invoices.length;
-          this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+          this.invoices = [];
         }
 
         this.updateSummaryStats();
@@ -175,10 +173,10 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         this.isLoading = false;
-        console.warn('API error fetching invoices from /api/invoices, using seed data:', err);
-        this.invoices = this.getMockInvoices();
-        this.totalCount = this.invoices.length;
-        this.totalPages = Math.ceil(this.totalCount / (this.pageSize || 1)) || 1;
+        console.error('API error fetching invoices from /api/invoices:', err);
+        this.invoices = [];
+        this.totalCount = 0;
+        this.totalPages = 1;
         this.updateSummaryStats();
         this.applyFilters(false);
       }
@@ -423,7 +421,31 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   }
 
   public exportInvoices(): void {
-    this.toasty.success('Exporting invoice ledger to CSV...', 'Export Started');
+    const records = this.filteredInvoices.length > 0 ? this.filteredInvoices : this.invoices;
+    if (records.length === 0) {
+      this.toasty.warning('No invoices available to export.', 'Export Warning');
+      return;
+    }
+    const headers = ['Invoice Number', 'Date', 'Due Date', 'Store', 'Terminal', 'Cashier', 'Customer', 'Customer Tax ID', 'Items', 'Subtotal', 'Tax', 'Discount', 'Total', 'Paid', 'Payment Method', 'Status'];
+    const rows = records.map(inv => [
+      inv.invoice_number, inv.invoice_date || '', inv.due_date || '', inv.store_name || this.storeName, inv.terminal_name || '',
+      inv.cashier_name || '', inv.customer_name || '', inv.customer_tax_id || '', inv.items_count ?? '', inv.subtotal ?? '',
+      inv.tax_amount ?? '', inv.discount_amount ?? '', inv.total_amount ?? '', inv.amount_paid ?? '', inv.payment_method || '', inv.status || ''
+    ].map(v => this.csvCell(v)).join(','));
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `invoices-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    this.toasty.success(`Exported ${records.length} invoice(s) to CSV.`, 'CSV Exported');
+  }
+
+  private csvCell(value: unknown): string {
+    return `"${String(value ?? '').replace(/"/g, '""')}"`;
   }
 
   public getStatusBadgeClass(status: string): string {
@@ -461,142 +483,4 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
     }
   }
 
-  private getMockInvoices(): InvoiceRecord[] {
-    return [
-      {
-        id: 1,
-        invoice_number: 'INV-2026-0089',
-        transaction_id: '00000000-0000-4000-8000-000000000101',
-        invoice_date: new Date().toISOString(),
-        due_date: new Date().toISOString(),
-        store_id: 1,
-        store_name: 'Central POS Store',
-        terminal_name: 'Terminal #01 (Front Desk)',
-        cashier_name: 'Ahmed Al-Mansoor',
-        customer_name: 'Al-Madina Hypermarket Co.',
-        customer_phone: '+966 50 892 1144',
-        customer_tax_id: '310928374600003',
-        items_count: 4,
-        total_quantity: 12,
-        subtotal: 1250.00,
-        tax_amount: 187.50,
-        discount_amount: 0.00,
-        total_amount: 1437.50,
-        amount_paid: 1437.50,
-        payment_method: 'Credit Card (MADA)',
-        status: 'paid',
-        lines: [
-          {
-            id: '00000000-0000-4000-8000-000000001001',
-            transaction_id: '00000000-0000-4000-8000-000000000101',
-            product_id: 101,
-            product_name: 'Optoelectronic Transceiver Module 10Gbps',
-            product_sku: 'SKU-IC-9021',
-            product_variant_id: null,
-            quantity: 4,
-            unit_price: 250.00,
-            subtotal: 1000.00,
-            discount_amount: 0,
-            tax_amount: 150.00,
-            line_total: 1150.00,
-            scanned_barcode: '628100192831',
-            batch_number: 'B-2026-01',
-            serial_number: null,
-            uom_id: null,
-            line_number: 1,
-            cost_price: 180.00
-          },
-          {
-            id: '00000000-0000-4000-8000-000000001002',
-            transaction_id: '00000000-0000-4000-8000-000000000101',
-            product_id: 102,
-            product_name: 'High-Speed Industrial Fiber Patchcord LC-LC 5m',
-            product_sku: 'SKU-HD-1044',
-            product_variant_id: null,
-            quantity: 8,
-            unit_price: 31.25,
-            subtotal: 250.00,
-            discount_amount: 0,
-            tax_amount: 37.50,
-            line_total: 287.50,
-            scanned_barcode: '628100192832',
-            batch_number: 'B-2026-02',
-            serial_number: null,
-            uom_id: null,
-            line_number: 2,
-            cost_price: 20.00
-          }
-        ]
-      },
-      {
-        id: 2,
-        invoice_number: 'INV-2026-0088',
-        transaction_id: '00000000-0000-4000-8000-000000000102',
-        invoice_date: new Date(Date.now() - 3600000 * 4).toISOString(),
-        due_date: new Date(Date.now() - 3600000 * 4).toISOString(),
-        store_id: 1,
-        store_name: 'Central POS Store',
-        terminal_name: 'Terminal #02 (Express)',
-        cashier_name: 'Sara Ibrahim',
-        customer_name: 'Walk-in Retail Customer',
-        customer_phone: '+966 55 491 0022',
-        customer_tax_id: '',
-        items_count: 2,
-        total_quantity: 3,
-        subtotal: 420.00,
-        tax_amount: 63.00,
-        discount_amount: 20.00,
-        total_amount: 463.00,
-        amount_paid: 463.00,
-        payment_method: 'Cash',
-        status: 'paid',
-        lines: [
-          {
-            id: '00000000-0000-4000-8000-000000001003',
-            transaction_id: '00000000-0000-4000-8000-000000000102',
-            product_id: 103,
-            product_name: 'Precision Ball Bearings 6205-2RS',
-            product_sku: 'SKU-BRG-2209',
-            product_variant_id: null,
-            quantity: 3,
-            unit_price: 140.00,
-            subtotal: 420.00,
-            discount_amount: 20.00,
-            tax_amount: 63.00,
-            line_total: 463.00,
-            scanned_barcode: '628100192833',
-            batch_number: 'B-2026-03',
-            serial_number: null,
-            uom_id: null,
-            line_number: 1,
-            cost_price: 90.00
-          }
-        ]
-      },
-      {
-        id: 3,
-        invoice_number: 'INV-2026-0087',
-        transaction_id: '00000000-0000-4000-8000-000000000103',
-        invoice_date: new Date(Date.now() - 86400000).toISOString(),
-        due_date: new Date(Date.now() + 86400000 * 14).toISOString(),
-        store_id: 1,
-        store_name: 'Central POS Store',
-        terminal_name: 'Terminal #01 (Front Desk)',
-        cashier_name: 'Ahmed Al-Mansoor',
-        customer_name: 'National Logistics Hub',
-        customer_phone: '+966 11 209 8833',
-        customer_tax_id: '300994827100003',
-        items_count: 5,
-        total_quantity: 25,
-        subtotal: 3800.00,
-        tax_amount: 570.00,
-        discount_amount: 100.00,
-        total_amount: 4270.00,
-        amount_paid: 0.00,
-        payment_method: 'Bank Transfer / Credit Terms',
-        status: 'pending',
-        lines: []
-      }
-    ];
-  }
 }

@@ -50,10 +50,8 @@ export const ORGANIZATIONS_ROUTES: Routes = [
       },
       {
         path: "settings",
-        loadComponent: () =>
-          import("./components/template-settings/template-settings.component").then(
-            (m) => m.TemplateSettingsComponent,
-          ),
+        redirectTo: "../template-settings",
+        pathMatch: "full",
       },
     ],
   },

@@ -30,6 +30,12 @@ func (uc *RestaurantUseCase) SetRepository(repo *repository.Queries) {
 	uc.repo = repo
 }
 
+// WithRepository returns a request-scoped use case bound to repo, so concurrent
+// requests never share mutable repository state.
+func (uc *RestaurantUseCase) WithRepository(repo *repository.Queries) *RestaurantUseCase {
+	return &RestaurantUseCase{repo: repo}
+}
+
 // === Tables ===
 
 func (uc *RestaurantUseCase) GetTable(ctx context.Context, id int32) *repository.Response {
@@ -362,7 +368,6 @@ func (uc *RestaurantUseCase) ListModifiersByStore(ctx context.Context, storeID i
 	}
 	return utils.NewResponse(utils.CodeOK, "store modifiers fetched successfully", modifiers)
 }
-
 
 func (uc *RestaurantUseCase) GetModifier(ctx context.Context, id int32) *repository.Response {
 	if uc.repo == nil {
@@ -1192,22 +1197,22 @@ func bytesToMap(b []byte) map[string]interface{} {
 
 // ModifierGroupWithOptionsResponse represents a modifier group with its nested list of item modifiers.
 type ModifierGroupWithOptionsResponse struct {
-	ID            int32                       `json:"id" example:"201"`
-	StoreID       int32                       `json:"store_id" example:"6"`
-	Name          string                      `json:"name" example:"Cold Drink Flavours"`
-	Code          string                      `json:"code" example:"COLDDRINK_FLAVOUR"`
-	SelectionType string                      `json:"selection_type" example:"required"`
-	MinSelections int32                       `json:"min_selections" example:"1"`
-	MaxSelections *int32                      `json:"max_selections,omitempty" example:"1"`
-	IsActive      bool                        `json:"is_active" example:"true"`
-	DisplayOrder  int32                       `json:"display_order" example:"1"`
+	ID            int32                         `json:"id" example:"201"`
+	StoreID       int32                         `json:"store_id" example:"6"`
+	Name          string                        `json:"name" example:"Cold Drink Flavours"`
+	Code          string                        `json:"code" example:"COLDDRINK_FLAVOUR"`
+	SelectionType string                        `json:"selection_type" example:"required"`
+	MinSelections int32                         `json:"min_selections" example:"1"`
+	MaxSelections *int32                        `json:"max_selections,omitempty" example:"1"`
+	IsActive      bool                          `json:"is_active" example:"true"`
+	DisplayOrder  int32                         `json:"display_order" example:"1"`
 	Modifiers     []repository.MenuItemModifier `json:"modifiers"`
 }
 
 // ComboComponentWithDetailsResponse represents a combo component with nested details of its component item.
 type ComboComponentWithDetailsResponse struct {
 	ID                  int32                        `json:"id" example:"5"`
-	ParentMenuItemID   int32                        `json:"parent_menu_item_id" example:"99"`
+	ParentMenuItemID    int32                        `json:"parent_menu_item_id" example:"99"`
 	ComponentMenuItemID int32                        `json:"component_menu_item_id" example:"10"`
 	GroupName           string                       `json:"group_name" example:"Main Dish"`
 	MinSelection        int32                        `json:"min_selection" example:"1"`
@@ -1359,7 +1364,7 @@ func (uc *RestaurantUseCase) buildMenuItemFullDetails(ctx context.Context, id in
 				compItem, _ := uc.buildMenuItemFullDetails(ctx, c.ComponentMenuItemID, depth+1)
 				compResp := ComboComponentWithDetailsResponse{
 					ID:                  c.ID,
-					ParentMenuItemID:   c.ParentMenuItemID,
+					ParentMenuItemID:    c.ParentMenuItemID,
 					ComponentMenuItemID: c.ComponentMenuItemID,
 					GroupName:           c.GroupName,
 					MinSelection:        utils.DerefInt32(utils.Int4ToPtr(c.MinSelection)),
@@ -1470,6 +1475,3 @@ func (uc *RestaurantUseCase) DeleteRestaurantPromotion(ctx context.Context, id i
 	}
 	return utils.NewResponse(utils.CodeOK, "restaurant promotion deleted successfully", nil)
 }
-
-
-

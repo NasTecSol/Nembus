@@ -1,7 +1,7 @@
 /* Backoffice V2 layout tokens and component utilities */
 
 html.bofc-theme.bofc-layout-modern {
-  --app-color-header: #0d1520;
+  --app-color-header: var(--sidebar-bg, #0f172a);
   --app-color-surface: #f4f6f8;
   --app-color-surface-card: #ffffff;
   --app-color-nav-hover: rgba(255, 255, 255, 0.08);
@@ -29,6 +29,31 @@ html.bofc-theme.bofc-layout-modern {
     .bofc-header-shell {
       background-color: var(--app-color-header);
       @apply relative z-50 shrink-0 overflow-visible;
+    }
+
+    /* Crisp focus accents on the dark shell, driven by the profile brand. */
+    .bofc-header-shell :is(input, button, a):focus-visible,
+    .bofc-sidebar :is(a, button):focus-visible {
+      outline: 2px solid var(--brand-accent, #38bdf8);
+      outline-offset: 2px;
+    }
+
+    /* Sidebar shell: always follows --sidebar-bg, never --brand-primary. */
+    .bofc-sidebar {
+      background-color: var(--sidebar-bg, #0f172a);
+      color: #e2e8f0;
+    }
+
+    /* Active nav pill: soft glass highlight + brand-primary rail. */
+    .bofc-sidebar-item-active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      box-shadow: inset 3px 0 0 var(--brand-primary, #0f766e);
+    }
+
+    .bofc-sidebar-child-active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
     }
 
   /* Top nav module tabs */

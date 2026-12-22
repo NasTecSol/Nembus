@@ -6,11 +6,12 @@ import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-add-payment-term',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './add-payment-term.component.html',
 })
 export class AddPaymentTermComponent implements OnInit {

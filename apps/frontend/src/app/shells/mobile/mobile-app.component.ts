@@ -10,6 +10,7 @@ import { CashierSessionService } from '../../core/services/cashier-session.servi
 import { DeviceConfigService } from '../../core/services/device-config.service';
 import { MobileAnalyticsService } from '../../core/services/mobile-analytics.service';
 import { MobileEngineService } from '../../core/services/mobile-engine.service';
+import { UiProfileService } from '../../core/services/ui-profile.service';
 import { UiThemeService } from '../../core/services/ui-theme.service';
 import { PrinterErrorModalComponent } from '../../shared/printer-error-modal/printer-error-modal.component';
 import { PosPrinterConfigModalComponent } from '../../shared/pos-printer-config-modal/pos-printer-config-modal.component';
@@ -37,13 +38,22 @@ export interface MobileNavItem {
   styleUrls: ['./mobile-app.component.scss'],
 })
 export class MobileAppComponent implements OnInit, OnDestroy {
-  readonly navItems: readonly MobileNavItem[] = [
+  private readonly allNavItems: readonly MobileNavItem[] = [
     { id: 'retail', label: 'Retail', route: '/dashboard/pos', icon: 'retail' },
     { id: 'restaurant', label: 'Restaurant', route: '/dashboard/restaurant-tables', icon: 'restaurant' },
     { id: 'kds', label: 'KDS', route: '/dashboard/kitchen-orders', icon: 'kds' },
     { id: 'stock', label: 'Stock', route: '/backoffice/inventory/counts/list', icon: 'stock' },
     { id: 'more', label: 'More', route: '/dashboard', icon: 'more', exact: true },
   ];
+
+  /** Tabs filtered by the server-driven profile feature flags (ui_config). */
+  get navItems(): readonly MobileNavItem[] {
+    return this.allNavItems.filter((item) => {
+      if (item.id === 'kds') return this.uiProfile.isFeatureEnabled('mobile_kds');
+      if (item.id === 'restaurant') return this.uiProfile.isFeatureEnabled('table_service');
+      return true;
+    });
+  }
 
   readonly railCollapsed = signal<boolean>(false);
   readonly currentUrl = signal<string>('');
@@ -78,6 +88,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
     private readonly authService: AuthService,
     private readonly cashierSessionService: CashierSessionService,
     private readonly uiTheme: UiThemeService,
+    private readonly uiProfile: UiProfileService,
     private readonly bofcLayout: BofcLayoutService,
     @Inject(DOCUMENT) private readonly document: Document
   ) {
@@ -133,7 +144,7 @@ export class MobileAppComponent implements OnInit, OnDestroy {
 
       if (this.authService.isLoggedIn()) {
         if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
-          await this.router.navigate(['/dashboard/pos']);
+          await this.router.navigate([this.uiProfile.landingFor('mobile')]);
         }
       } else {
         this.authService.logout();

@@ -1498,11 +1498,8 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err: any) => {
-          console.error("Error updating menu item via API, updating locally as fallback", err);
+          console.error("Error updating menu item via API:", err);
           this.isSaving = false;
-          this.updateLocalItem(itemId);
-          this.refreshList();
-          this.closeForm();
         }
       });
     } else {
@@ -1515,46 +1512,8 @@ export class MenuItemsComponent implements OnInit, OnDestroy {
           this.closeForm();
         },
         error: (err: any) => {
-          console.error("Error creating menu item via API, pushing locally as fallback", err);
+          console.error("Error creating menu item via API:", err);
           this.isSaving = false;
-          
-          // Local fallback creation
-          const newId = this.menuItems.length ? Math.max(...this.menuItems.map(i => i.id || 0)) + 1 : 1;
-          const newItem: MenuItem = {
-            id: newId,
-            store_id: Number(this.storeId),
-            menu_category_id: Number(this.formMenuCategoryId),
-            name: this.formName,
-            shortName: this.formShortName || this.formName,
-            short_name: this.formShortName || this.formName,
-            description: this.formDescription,
-            category: this.getCategoryName(this.formMenuCategoryId),
-            taxCategory: this.getTaxCategoryName(this.formTaxCategoryId),
-            price: this.formPrice,
-            base_price: Number(this.formPrice).toFixed(2),
-            costPrice: Number(this.formCostPrice) || 0,
-            cost_price: Number(this.formCostPrice).toFixed(2),
-            prepTime: this.formPrepTime,
-            inStock: this.formInStock,
-            is_available: this.formInStock,
-            isActive: this.formIsActive,
-            is_active: this.formIsActive,
-            display_order: Number(this.formDisplayOrder) || 0,
-            recipe_id: this.formRecipeId || null,
-            recipeId: this.formRecipeId || undefined,
-            recipeName: this.getRecipeName(this.formRecipeId),
-            product_id: this.formProductId || null,
-            productId: this.formProductId || undefined,
-            product_variant_id: this.formProductVariantId || null,
-            productVariantId: this.formProductVariantId || undefined,
-            productName: this.getProductName(this.formProductId, this.formProductVariantId),
-            item_type: this.formItemType,
-            combo_components: this.formItemType === 'combo' ? JSON.parse(JSON.stringify(this.comboComponents)) : [],
-            metadata: "{}"
-          };
-          this.menuItems.push(newItem);
-          this.refreshList();
-          this.closeForm();
         }
       });
     }

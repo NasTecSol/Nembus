@@ -18,11 +18,14 @@
     </p>
 
     <div class="w-full flex-box-row-between px-10">
-      <button class="btn-primary" (click)="makeDraftOrder()">
+      <button
+        class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+        (click)="makeDraftOrder()"
+      >
         <i class="fa fa-firstdraft text-xl"></i> {{ 'POS.CONFIRM_MODAL.DRAFT_ORDER' | translate }}
       </button>
       <button
-        class="btn-primary bg-red text-white text-nowrap"
+        class="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white text-nowrap shadow-sm transition-opacity hover:opacity-90"
         (click)="emptyCart()"
       >
         <i class="fa fa-shopping-cart text-xl"></i> {{ 'POS.CONFIRM_MODAL.EMPTY_CART' | translate }}

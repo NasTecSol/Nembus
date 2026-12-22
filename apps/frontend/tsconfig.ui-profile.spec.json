@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/services/ui-profile.service.spec.ts",
+    "src/app/core/services/ui-theme.service.spec.ts",
+    "src/app/core/services/nav-data.service.spec.ts",
+    "src/app/core/pipes/domain-label.pipe.spec.ts",
+    "src/app/core/guards/module-enabled.guard.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

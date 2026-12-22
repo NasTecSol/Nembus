@@ -341,6 +341,33 @@ func GenerateJWTToken(userID string, userLogin string, orgID ...int32) (string, 
 		"exp":             expirationTime.Unix(),
 		"iat":             time.Now().Unix(),
 	}
+	return signUserClaims(claims)
+}
+
+// GenerateJWTTokenForTenant issues a user token bound to the tenant that authenticated the login.
+func GenerateJWTTokenForTenant(userID string, userLogin string, tenantID string, orgID int32) (string, error) {
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		return "", errors.New("JWT_SECRET not configured")
+	}
+
+	expirationTime := time.Now().Add(24 * time.Hour)
+	claims := jwt.MapClaims{
+		"user_id":         userID,
+		"user_login":      userLogin,
+		"organization_id": orgID,
+		"tenant_id":       strings.ToLower(strings.TrimSpace(tenantID)),
+		"exp":             expirationTime.Unix(),
+		"iat":             time.Now().Unix(),
+	}
+	return signUserClaims(claims)
+}
+
+func signUserClaims(claims jwt.MapClaims) (string, error) {
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		return "", errors.New("JWT_SECRET not configured")
+	}
 
 	// Create token
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

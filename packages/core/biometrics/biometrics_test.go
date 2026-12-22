@@ -2,13 +2,18 @@ package biometrics
 
 import (
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 )
 
 func TestInitRuntimeAndBMPConversion(t *testing.T) {
 	if err := InitRuntime(); err != nil {
-		t.Fatalf("InitRuntime failed: %v", err)
+		if errors.Is(err, ErrEngineUnavailable) {
+			t.Logf("Note: InitRuntime unavailable on host: %v", err)
+		} else {
+			t.Fatalf("InitRuntime failed: %v", err)
+		}
 	}
 	if !IsEngineAvailable() {
 		t.Logf("Warning: FingerJet engine not available on this host")

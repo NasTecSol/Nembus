@@ -100,8 +100,9 @@ export class UpdateSupplierComponent implements OnInit {
     this.loadOrganizationId();
     this.loadUsers();
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam) {
-      this.partnerId = Number(idParam);
+    const partnerId = Number(idParam);
+    if (idParam && Number.isFinite(partnerId) && partnerId > 0) {
+      this.partnerId = partnerId;
       this.loadBusinessPartner();
       this.loadContacts();
       this.loadAddresses();

@@ -284,7 +284,7 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
   // DATA LOADING & FILTERING
   // ═══════════════════════════════════════════════════════════════════════
 
-  public loadAllData(): void {
+  public loadAllData(onComplete?: () => void): void {
     this.loading = true;
     forkJoin({
       promotions: this.fetchPromotions(this.storeId),
@@ -299,11 +299,13 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
         this.modifierGroupsCatalog = res.modifierGroups || [];
         this.applyFilters();
         this.loading = false;
+        onComplete?.();
       },
       error: (err) => {
         console.error("Failed to load promotion data:", err);
         this.loading = false;
         this.toasty.error("Failed to load promotion catalog.");
+        onComplete?.();
       },
     });
   }
@@ -422,10 +424,9 @@ export class RestaurantPromotionComponent implements OnInit, OnDestroy {
 
   public refreshData(): void {
     this.isRefreshing = true;
-    this.loadAllData();
-    setTimeout(() => {
+    this.loadAllData(() => {
       this.isRefreshing = false;
-    }, 600);
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════════

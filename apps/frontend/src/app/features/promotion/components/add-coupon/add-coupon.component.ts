@@ -2,10 +2,11 @@ import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-add-coupon',
-  imports: [TranslateModule],
+  imports: [TranslateModule, ...ERP_UI_KIT],
   templateUrl: './add-coupon.component.html',
 })
 export class AddCouponComponent {

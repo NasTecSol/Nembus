@@ -181,16 +181,28 @@ export class CreatePromotionComponent implements OnInit, OnDestroy {
     });
   }
 
+  private handleCatalogError(label: string, err: unknown): Observable<any[]> {
+    console.error(`Failed to load ${label} for promotion form`, err);
+    if (!this.catalogLoadFailed) {
+      this.catalogLoadFailed = true;
+      this.toasty.error("Failed to load promotion catalog data. Please retry.");
+    }
+    return of([]);
+  }
+
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
   }
 
+  private catalogLoadFailed = false;
+
   private loadCatalogData(): void {
     this.loading = true;
+    this.catalogLoadFailed = false;
     forkJoin({
-      items: this.restaurantService.getStoreMenu(this.storeId).pipe(catchError(() => of([]))),
-      categories: this.restaurantService.getMenuCategories(this.storeId).pipe(catchError(() => of([]))),
-      modifiers: this.restaurantService.getModifierGroupsByStore(this.storeId).pipe(catchError(() => of([]))),
+      items: this.restaurantService.getStoreMenu(this.storeId).pipe(catchError((err) => this.handleCatalogError('menu items', err))),
+      categories: this.restaurantService.getMenuCategories(this.storeId).pipe(catchError((err) => this.handleCatalogError('categories', err))),
+      modifiers: this.restaurantService.getModifierGroupsByStore(this.storeId).pipe(catchError((err) => this.handleCatalogError('modifier groups', err))),
     }).subscribe({
       next: (res) => {
         this.menuItems = res.items || [];

@@ -18,10 +18,6 @@ export const SUPPLIERS_ROUTES: Routes = [
       component: AddSupplierComponent,
     },
     {
-      path: "new",
-      component: AddSupplierComponent,
-    },
-    {
       path: "update-supplier/:id",
       loadComponent: () =>
         import("./components/update-supplier/update-supplier.component").then(
@@ -65,26 +61,17 @@ export const SUPPLIERS_ROUTES: Routes = [
     },
     {
       path: "suppliers",
-      children: [
-        {
-          path: "",
-          redirectTo: "list",
-          pathMatch: "full",
-        },
-        {
-          path: "list",
-          loadComponent: () =>
-            import("./components/supplier-list/supplier-list.component").then(
-              (m) => m.SupplierListComponent
-            ),
-        },
-        {
-          path: "new",
-          loadComponent: () =>
-            import("./components/add-supplier/add-supplier.component").then(
-              (m) => m.AddSupplierComponent
-            ),
-        },
-      ],
+      redirectTo: "list",
+      pathMatch: "full",
+    },
+    {
+      path: "suppliers/list",
+      redirectTo: "list",
+      pathMatch: "full",
+    },
+    {
+      path: "suppliers/new",
+      redirectTo: "new",
+      pathMatch: "full",
     },
 ];

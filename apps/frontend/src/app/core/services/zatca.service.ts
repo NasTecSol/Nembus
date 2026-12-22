@@ -315,6 +315,22 @@ export class ZatcaService {
   }
 
   /**
+   * Re-submit an existing sales order ZATCA document (POST /api/zatca/orders/{id}/submit)
+   */
+  async submitSalesOrderDocument(orderId: string): Promise<void> {
+    const url = `${this.apiUrl}/api/zatca/orders/${encodeURIComponent(orderId)}/submit`;
+    await firstValueFrom(this.http.post(url, null, { headers: this.getHeaders() }));
+  }
+
+  /**
+   * Re-submit a legacy POS transaction ZATCA document (POST /api/zatca/transactions/{id}/submit)
+   */
+  async submitPosTransactionDocument(transactionId: string): Promise<void> {
+    const url = `${this.apiUrl}/api/zatca/transactions/${encodeURIComponent(transactionId)}/submit`;
+    await firstValueFrom(this.http.post(url, null, { headers: this.getHeaders() }));
+  }
+
+  /**
    * Fetch registered ZATCA devices by store and optional terminal (GET /api/zatca/devices)
    */
   async getDevices(storeId: number, posTerminalId?: number): Promise<ZatcaDeviceItem[]> {

@@ -109,19 +109,17 @@ func (a *SAPInvoiceStockAccommodator) accommodate(ctx context.Context, repo *rep
 			ID:       payload.TransactionID,
 			Metadata: rawMeta,
 		})
-	} else {
-		meta := map[string]any{
-			"sap_sync_state": "approved_pending_upload",
-			"approved_at":    time.Now().Format(time.RFC3339),
-		}
-		setSAPApprovalActor(meta, reviewerID)
-		rawMeta, _ := json.Marshal(meta)
-		return repo.PatchPosTransactionMetadata(ctx, repository.PatchPosTransactionMetadataParams{
-			ID:      payload.TransactionID,
-			Column2: rawMeta,
-		})
 	}
-	return nil
+	meta := map[string]any{
+		"sap_sync_state": "approved_pending_upload",
+		"approved_at":    time.Now().Format(time.RFC3339),
+	}
+	setSAPApprovalActor(meta, reviewerID)
+	rawMeta, _ := json.Marshal(meta)
+	return repo.PatchPosTransactionMetadata(ctx, repository.PatchPosTransactionMetadataParams{
+		ID:      payload.TransactionID,
+		Column2: rawMeta,
+	})
 }
 
 func setSAPApprovalActor(meta map[string]any, reviewerID *int32) {

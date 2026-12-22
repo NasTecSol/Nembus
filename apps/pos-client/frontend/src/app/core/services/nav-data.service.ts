@@ -250,12 +250,47 @@ export class NavDataService {
             parentMenu: menu.menu_name,
           }));
 
+          // A menu that owns submenus must still expose its own primary listing
+          // view (e.g. `/customers/list`). Previously `menu.menu_route` was
+          // silently dropped whenever submenus existed, hiding listing pages.
+          const primaryPath = children.length > 0 ? this.primaryMenuPath(menu.menu_route) : '';
+          if (primaryPath) {
+            const normalizedPrimary = primaryPath.toLowerCase();
+            const normalizedMenuName = menu.menu_name.trim().toLowerCase();
+            const existingPrimary = children.find(child => {
+              const childPath = child.path.toLowerCase();
+              if (childPath === normalizedPrimary) return true;
+              if (child.id === `${menu.menu_code}_entry`) return true;
+              if (
+                child.name.trim().toLowerCase() === normalizedMenuName &&
+                (normalizedPrimary.startsWith(`${childPath}/`) || childPath.startsWith(`${normalizedPrimary}/`))
+              ) {
+                return true;
+              }
+              return false;
+            });
+            if (existingPrimary) {
+              if (existingPrimary.id === `${menu.menu_code}_entry` && existingPrimary.path.toLowerCase() !== normalizedPrimary) {
+                existingPrimary.path = primaryPath;
+              }
+            } else {
+              children.unshift({
+                id: `${menu.menu_code}-primary`,
+                name: menu.menu_name,
+                path: primaryPath,
+                icon: this.mapIcon(menu.menu_icon),
+                parentMenu: menu.menu_name,
+              });
+            }
+          }
+
           if (children.length > 0) {
             routes.push(...children);
             menus.push({
               id: menu.menu_code,
               name: menu.menu_name,
               icon: this.mapIcon(menu.menu_icon),
+              path: primaryPath || undefined,
               children,
             });
           } else if (menu.menu_route) {
@@ -294,5 +329,21 @@ export class NavDataService {
       return `/backoffice${path}`;
     }
     return path;
+  }
+
+  /** True for parameterized routes (`:id`, `:token`, ...) that must stay out of navigation. */
+  private isHiddenInNavRoute(path: string): boolean {
+    return /(^|\/):[A-Za-z_][A-Za-z0-9_]*/.test(path ?? '');
+  }
+
+  /**
+   * Normalized primary listing route owned by a menu, or `''` when the route
+   * must not be rendered (parameterized routes).
+   */
+  private primaryMenuPath(menuRoute: string): string {
+    if (!menuRoute || this.isHiddenInNavRoute(menuRoute)) {
+      return '';
+    }
+    return this.normalizePath(menuRoute);
   }
 }

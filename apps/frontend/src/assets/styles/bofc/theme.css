@@ -2,6 +2,12 @@ html.bofc-theme {
   --app-font-barlow: "Barlow", sans-serif;
   --app-font-mono: "Roboto Mono", monospace, sans-serif;
 
+  /* Profile brand tokens — overridden at runtime from ui_config.theme_tokens */
+  --brand-primary: #0f766e;
+  --brand-accent: #38bdf8;
+  --sidebar-bg: #0f172a;
+  --surface-tint: #f0fdfa;
+
   --app-color-primary: #0f172b;
   --app-color-secondary: #f0efeb;
   --app-color-selectedobj: #009689;
@@ -35,7 +41,7 @@ html.bofc-theme {
   --app-color-purple: #9747ff;
   --app-color-teal: #2d9596;
   --app-color-sidebar: #e6e6e6;
-  --app-color-header: #0d1520;
+  --app-color-header: var(--sidebar-bg, #0f172a);
   --app-color-surface: #f4f6f8;
   --app-color-surface-card: #ffffff;
 

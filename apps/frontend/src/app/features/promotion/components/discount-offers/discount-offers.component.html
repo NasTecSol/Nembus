@@ -1,207 +1,161 @@
-<div class="my-3 grid grid-cols-1 gap-3 py-2 md:grid-cols-3">
-  <!-- Left Column - Discount Offers Table -->
-  <div class="left-col-wrapper dashboard-card custom-shadow">
-    <table class="data-table">
-      <thead>
-        <tr class="text-dark-bold-lg">
-          <th translate>PROMOTIONS.NUMBER</th>
-          <th translate>PROMOTIONS.CODE</th>
-          <th translate>PROMOTIONS.NAME</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          *ngFor="let item of discountOffers"
-          (click)="setActiveRow(item)"
-          class="text-[#666666]"
-          [ngClass]="{ 'text-white': activeRow === item }"
-          [class.selected-row]="activeRow === item"
-          [class.hoverable-row]="activeRow !== item"
-        >
-          <td
-            class="font-bold text-black"
-            [ngClass]="{ 'rounded-l-lg text-white': activeRow === item }"
-          >
-            {{ item.number }}
-          </td>
-          <td>{{ item.code }}</td>
-          <td [ngClass]="{ 'rounded-r-lg': activeRow === item }">
-            {{ item.name }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+<app-erp-page-shell [title]="'PROMOTIONS.TITLE' | translate">
+  <div actions class="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      (click)="openAddModal()"
+      [disabled]="isSaving"
+      class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+    >
+      {{ 'PROMOTIONS.ADD_ITEM' | translate }}
+    </button>
   </div>
 
-  <!-- Right Column - Discount Offer Form -->
-  <div class="right-col-wrapper dashboard-card custom-shadow md:col-span-2">
-    <div class="flex min-h-screen flex-col justify-between">
-      <div>
-        <h3 class="text-primary-lg" translate>PROMOTIONS.TITLE</h3>
-        <form class="mb-2 flex-grow">
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.NAME</label>
-              <input
-                class="input general-input"
-                type="number"
-                [placeholder]="'PROMOTIONS.ID_OR_CODE' | translate"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.NUMBER</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.STORE_NAME' | translate"
-                required
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.TYPE</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT_DISCOUNT_TYPE" | translate }}
-                </option>
-                <option translate>PROMOTIONS.DISCOUNT_FOR_BILL</option>
-              </select>
+  <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div class="lg:col-span-5">
+      <app-erp-table-card
+        [loading]="isLoading"
+        [empty]="discountOffers.length === 0"
+        [error]="errorMessage"
+        [emptyTitle]="'PROMOTIONS.TITLE' | translate"
+        (retry)="loadOffers()"
+      >
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.NUMBER' | translate }}</th>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.CODE' | translate }}</th>
+              <th class="px-4 py-3">{{ 'PROMOTIONS.NAME' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white">
+            <tr
+              *ngFor="let item of discountOffers"
+              (click)="setActiveRow(item)"
+              [ngClass]="activeRow === item ? 'bg-slate-100 text-slate-900' : 'text-slate-700 hover:bg-slate-50'"
+              class="cursor-pointer transition-colors"
+            >
+              <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-600">{{ item.number }}</td>
+              <td class="whitespace-nowrap px-4 py-2.5 font-medium">{{ item.code }}</td>
+              <td class="px-4 py-2.5">{{ item.name }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </app-erp-table-card>
+    </div>
+
+    <div class="lg:col-span-7">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 class="text-base font-semibold text-slate-900">{{ activeRow?.name || ('PROMOTIONS.TITLE' | translate) }}</h2>
+          <app-erp-status-pill *ngIf="activeRow" [label]="activeRow.code" tone="info"></app-erp-status-pill>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.NAME' | translate }}</label>
+            <input type="text" [value]="activeRow?.name || ''" readonly class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.ID_OR_CODE' | translate }}</label>
+            <input type="text" [value]="activeRow?.code || ''" readonly class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.NUMBER' | translate }}</label>
+            <input type="text" [value]="activeRow?.number || ''" readonly class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.STORE_NAME' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.TYPE' | translate }}</label>
+            <select class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none">
+              <option value="">{{ 'PROMOTIONS.SELECT_DISCOUNT_TYPE' | translate }}</option>
+              <option value="discount">{{ 'PROMOTIONS.DISCOUNT_FOR_BILL' | translate }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.PERCENTAGE' | translate }}</label>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" [placeholder]="'PROMOTIONS.SYMBOL' | translate" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
+              <input type="text" [placeholder]="'PROMOTIONS.AMOUNT' | translate" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
             </div>
           </div>
-
-          <div class="promotion-form-row">
-            <div class="form-group">
-              <label translate>PROMOTIONS.PERCENTAGE</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.PERCENTAGE' | translate"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.SYMBOL</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.SYMBOL' | translate"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.AMOUNT</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.AMOUNT' | translate"
-              />
-            </div>
+          <div class="sm:col-span-2">
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.DESCRIPTION' | translate }}</label>
+            <input type="text" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none" />
           </div>
-
-          <div class="promotion-form-row">
-            <div class="form-group md:col-span-2">
-              <label translate>PROMOTIONS.DESCRIPTION</label>
-              <input
-                class="input general-input"
-                type="text"
-                [placeholder]="'PROMOTIONS.DESCRIPTION' | translate"
-              />
-            </div>
-            <div class="form-group">
-              <label translate>PROMOTIONS.POS</label>
-              <select class="input general-input" required>
-                <option value="" disabled selected>
-                  {{ "PROMOTIONS.SELECT_POS" | translate }}
-                </option>
-                <option translate>PROMOTIONS.POS_1</option>
-                <option translate>PROMOTIONS.POS_2</option>
-              </select>
-            </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ 'PROMOTIONS.POS' | translate }}</label>
+            <select class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-slate-400 focus:outline-none">
+              <option value="">{{ 'PROMOTIONS.SELECT_POS' | translate }}</option>
+              <option value="pos1">{{ 'PROMOTIONS.POS_1' | translate }}</option>
+              <option value="pos2">{{ 'PROMOTIONS.POS_2' | translate }}</option>
+            </select>
           </div>
+        </div>
 
-          <div
-            class="form-group lg-gap-3 mx-1 flex flex-col flex-wrap gap-3 md:mt-11 md:flex-row md:items-center"
+        <div class="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.BLOCKED' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.IS_VOUCHER' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.IS_DISPOSABLE' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.RESTRICTED_DISCOUNT' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.WORKS_ON_PROMOTION' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.DISCOUNT_HOTEL_SPA' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.DISCOUNT_HOTEL_ALEMENATION' | translate }}</span>
+          </label>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900" />
+            <span>{{ 'PROMOTIONS.DISCOUNT_ADDITIONAL_SERVICES' | translate }}</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+          <button type="button" class="rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50">
+            {{ 'PROMOTIONS.DELETE' | translate }}
+          </button>
+          <button type="button" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            {{ 'PROMOTIONS.PRINT' | translate }}
+          </button>
+          <button
+            type="button"
+            (click)="openAddModal()"
+            [disabled]="isSaving"
+            class="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.BLOCKED
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.IS_VOUCHER
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.IS_DISPOSABLE
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.RESTRICTED_DISCOUNT
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.WORKS_ON_PROMOTION
-              </label>
-            </div>
-          </div>
-
-          <div
-            class="form-group lg-gap-3 mx-1 flex flex-col flex-wrap gap-3 md:mt-11 md:flex-row md:items-center"
-          >
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.DISCOUNT_HOTEL_SPA
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.DISCOUNT_HOTEL_ALEMENATION
-              </label>
-            </div>
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.DISCOUNT_ADDITIONAL_SERVICES
-              </label>
-            </div>
-          </div>
-
-          <div
-            class="form-group lg-gap-3 mx-1 flex flex-col flex-wrap gap-3 md:mt-11 md:flex-row md:items-center"
-          >
-            <div class="checkbox-wrapper">
-              <input class="checkbox-input" type="checkbox" />
-              <label class="text-slate-gray" translate>
-                PROMOTIONS.DISCOUNT_HOTEL_SPA
-              </label>
-            </div>
-          </div>
-        </form>
-      </div>
-
-      <div class="btn-action-wrapper">
-        <button class="btn-base btn-red">
-          <i class="fa fa-trash text-3xl"></i>
-          <span translate>PROMOTIONS.DELETE</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-print text-3xl"></i>
-          <span translate>PROMOTIONS.PRINT</span>
-        </button>
-        <button class="btn-base bg-primary">
-          <i class="fa fa-edit text-3xl"></i>
-          <span translate>PROMOTIONS.EDIT</span>
-        </button>
+            {{ 'PROMOTIONS.ADD_ITEM' | translate }}
+          </button>
+          <button type="button" class="rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-200">
+            {{ 'PROMOTIONS.EDIT' | translate }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
-</div>
+</app-erp-page-shell>
+
+<app-add-modal
+  [isOpen]="isAddModalOpen"
+  (close)="closeAddModal()"
+  (submit)="onAddModalSubmit($event)"
+></app-add-modal>
