@@ -1,5 +1,5 @@
 {
-  "content_hash": "fba0dead92aa5fc026695cbea6554321d878eb92f671496f8648b4d986ff6c68",
+  "content_hash": "0fa79c7763187378d6be4cb890823716b8d0674504dbe98d9b087f8f551f8310",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "retail",
@@ -9,7 +9,8 @@
     "restaurant",
     "pharmacy",
     "clothing_garment",
-    "enterprise"
+    "enterprise",
+    "saudia_full_enterprise"
   ],
   "schema_version": 1
 }

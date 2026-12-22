@@ -33,6 +33,15 @@ type TemplateSummary struct {
 	DefaultIntegrations map[string]bool           `json:"default_integrations"`
 	ReleaseVersion      int32                     `json:"release_version"`
 	ContentHash         string                    `json:"content_hash"`
+	// UI envelope summary so the Master Catalog Studio cards can render the
+	// profile palette and localization badge without opening each profile.
+	ThemePreset        string            `json:"theme_preset,omitempty"`
+	ThemeTokens        map[string]string `json:"theme_tokens,omitempty"`
+	PrimaryLanguage    string            `json:"primary_language,omitempty"`
+	SupportedLanguages []string          `json:"supported_languages,omitempty"`
+	TextDirection      string            `json:"text_direction,omitempty"`
+	DefaultLocale      string            `json:"default_locale,omitempty"`
+	DefaultCurrency    string            `json:"default_currency,omitempty"`
 }
 
 // LoadedTemplate holds the published release snapshot and template row read from master DB.
@@ -233,7 +242,7 @@ func (s *Service) ListTemplatesFromMaster(ctx context.Context) ([]TemplateSummar
 	}
 	rows, err := s.MasterPool.Query(ctx, `
 		SELECT t.code, t.label, t.description, t.module_codes, t.store_types,
-		       t.default_integrations, r.version, t.content_hash
+		       t.default_integrations, r.version, t.content_hash, t.ui_customization
 		FROM tenant_templates t
 		JOIN catalog_releases r ON r.id = t.release_id
 		WHERE r.id = (
@@ -249,13 +258,23 @@ func (s *Service) ListTemplatesFromMaster(ctx context.Context) ([]TemplateSummar
 	var out []TemplateSummary
 	for rows.Next() {
 		var item TemplateSummary
-		var modRaw, stRaw, intRaw []byte
-		if err := rows.Scan(&item.Code, &item.Label, &item.Description, &modRaw, &stRaw, &intRaw, &item.ReleaseVersion, &item.ContentHash); err != nil {
+		var modRaw, stRaw, intRaw, uiRaw []byte
+		if err := rows.Scan(&item.Code, &item.Label, &item.Description, &modRaw, &stRaw, &intRaw, &item.ReleaseVersion, &item.ContentHash, &uiRaw); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(modRaw, &item.ModuleCodes)
 		_ = json.Unmarshal(stRaw, &item.StoreTypes)
 		_ = json.Unmarshal(intRaw, &item.DefaultIntegrations)
+		var ui tenantcatalog.ProfileUICustomization
+		if len(uiRaw) > 0 && json.Unmarshal(uiRaw, &ui) == nil {
+			item.ThemePreset = ui.ThemePreset
+			item.ThemeTokens = ui.ThemeTokens
+			item.PrimaryLanguage = ui.PrimaryLanguage
+			item.SupportedLanguages = ui.SupportedLanguages
+			item.TextDirection = ui.TextDirection
+			item.DefaultLocale = ui.DefaultLocale
+			item.DefaultCurrency = ui.DefaultCurrency
+		}
 		out = append(out, item)
 	}
 	if err := rows.Err(); err != nil {

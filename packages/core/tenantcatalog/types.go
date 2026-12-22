@@ -12,6 +12,10 @@ const (
 	ProfilePharmacy        ProfileCode = "pharmacy"
 	ProfileClothingGarment ProfileCode = "clothing_garment"
 	ProfileEnterprise      ProfileCode = "enterprise"
+	// ProfileSaudiaFullEnterprise is the Saudi Arabia full enterprise suite
+	// (retail + wholesale + warehouse + restaurant) with SAP ERP and ZATCA
+	// Phase 2 e-invoicing enabled by default and Arabic/RTL first.
+	ProfileSaudiaFullEnterprise ProfileCode = "saudia_full_enterprise"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:
@@ -65,20 +69,28 @@ type GoldenSubmenu struct {
 // /admin/ui-modules so tenants can further toggle, reorder or rename menus per
 // role without code changes.
 type ProfileUICustomization struct {
-	EnabledSurfaces     []Surface           `json:"enabled_surfaces"`
-	DefaultLandingRoute map[Surface]string  `json:"default_landing_route"`
-	SidebarDensity      string              `json:"sidebar_density"`
-	ThemePreset         string              `json:"theme_preset"`
-	ThemeTokens         map[string]string   `json:"theme_tokens,omitempty"`
-	FeatureFlags        map[string]bool     `json:"feature_flags,omitempty"`
-	RolePermissions     map[string][]string `json:"role_permissions,omitempty"`
-	PinnedShortcuts     []string            `json:"pinned_shortcuts,omitempty"`
-	LabelOverrides      map[string]string   `json:"label_overrides,omitempty"`
-	ExcludeMenus        []string            `json:"exclude_menus,omitempty"`
-	ExcludeSubmenus     []string            `json:"exclude_submenus,omitempty"`
-	AllowTenantToggle   bool                `json:"allow_tenant_toggle"`
-	AllowTenantReorder  bool                `json:"allow_tenant_reorder"`
-	AllowTenantRename   bool                `json:"allow_tenant_rename"`
+	EnabledSurfaces     []Surface          `json:"enabled_surfaces"`
+	DefaultLandingRoute map[Surface]string `json:"default_landing_route"`
+	SidebarDensity      string             `json:"sidebar_density"`
+	ThemePreset         string             `json:"theme_preset"`
+	ThemeTokens         map[string]string  `json:"theme_tokens,omitempty"`
+	// Localization envelope: the profile's first language, the languages the
+	// tenant may switch to, the writing direction the shell must render with,
+	// and the default locale/currency stamped into new tenant records.
+	PrimaryLanguage    string              `json:"primary_language,omitempty"`
+	SupportedLanguages []string            `json:"supported_languages,omitempty"`
+	TextDirection      string              `json:"text_direction,omitempty"`
+	DefaultLocale      string              `json:"default_locale,omitempty"`
+	DefaultCurrency    string              `json:"default_currency,omitempty"`
+	FeatureFlags       map[string]bool     `json:"feature_flags,omitempty"`
+	RolePermissions    map[string][]string `json:"role_permissions,omitempty"`
+	PinnedShortcuts    []string            `json:"pinned_shortcuts,omitempty"`
+	LabelOverrides     map[string]string   `json:"label_overrides,omitempty"`
+	ExcludeMenus       []string            `json:"exclude_menus,omitempty"`
+	ExcludeSubmenus    []string            `json:"exclude_submenus,omitempty"`
+	AllowTenantToggle  bool                `json:"allow_tenant_toggle"`
+	AllowTenantReorder bool                `json:"allow_tenant_reorder"`
+	AllowTenantRename  bool                `json:"allow_tenant_rename"`
 }
 
 // StorefrontCapabilities describes the profile defaults for headless storefront

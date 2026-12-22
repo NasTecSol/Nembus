@@ -7,7 +7,7 @@ import { Component, Input } from '@angular/core';
   imports: [CommonModule],
   template: `
     <section class="min-h-screen bg-slate-50/70 p-4 sm:p-6">
-      <div class="mx-auto max-w-7xl space-y-5">
+      <div class="mx-auto space-y-5" [ngClass]="widthClass">
         <header class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ title }}</h1>
@@ -28,4 +28,6 @@ import { Component, Input } from '@angular/core';
 export class ErpPageShellComponent {
   @Input() title = '';
   @Input() subtitle = '';
+  /** Max-width utility for the content column; defaults to the classic 7xl page width. */
+  @Input() widthClass = 'max-w-7xl';
 }

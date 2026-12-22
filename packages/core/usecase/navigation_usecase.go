@@ -216,6 +216,8 @@ func buildUIConfig(orgMeta map[string]json.RawMessage, profile tenantcatalog.Pro
 	for _, key := range []string{
 		"theme_preset", "theme_tokens", "sidebar_density", "pinned_shortcuts",
 		"label_overrides", "feature_flags", "enabled_surfaces",
+		"primary_language", "supported_languages", "text_direction",
+		"default_locale", "default_currency",
 	} {
 		if v, ok := cfg[key]; ok && v != nil {
 			out[key] = v

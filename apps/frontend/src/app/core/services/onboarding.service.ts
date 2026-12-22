@@ -12,6 +12,14 @@ export interface TenantProfile {
   default_integrations?: Record<string, boolean>;
   release_version?: number;
   content_hash?: string;
+  // UI envelope summary (theme + localization) surfaced by the master catalog list.
+  theme_preset?: string;
+  theme_tokens?: Record<string, string>;
+  primary_language?: string;
+  supported_languages?: string[];
+  text_direction?: string;
+  default_locale?: string;
+  default_currency?: string;
 }
 
 export interface SAPStoreMapping {
@@ -118,6 +126,12 @@ export interface CatalogStudioUIConfig {
   feature_flags?: Record<string, boolean>;
   role_permissions?: Record<string, string[]>;
   enabled_surfaces?: string[];
+  // Localization envelope (mirrors tenantcatalog.ProfileUICustomization).
+  primary_language?: string;
+  supported_languages?: string[];
+  text_direction?: string;
+  default_locale?: string;
+  default_currency?: string;
 }
 
 export interface CatalogStudioSubmenu {
@@ -180,6 +194,11 @@ export interface CatalogProfilePatch {
   label_overrides?: Record<string, string>;
   feature_flags?: Record<string, boolean>;
   role_permissions?: Record<string, string[]>;
+  primary_language?: string;
+  supported_languages?: string[];
+  text_direction?: string;
+  default_locale?: string;
+  default_currency?: string;
 }
 
 export interface UpgradeDryRunReport {

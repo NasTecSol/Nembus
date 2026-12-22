@@ -45,6 +45,13 @@ type StudioUIConfig struct {
 	FeatureFlags        map[string]bool     `json:"feature_flags,omitempty"`
 	RolePermissions     map[string][]string `json:"role_permissions,omitempty"`
 	EnabledSurfaces     []string            `json:"enabled_surfaces,omitempty"`
+	// Localization envelope editable from the studio (mirrors
+	// tenantcatalog.ProfileUICustomization).
+	PrimaryLanguage    string   `json:"primary_language,omitempty"`
+	SupportedLanguages []string `json:"supported_languages,omitempty"`
+	TextDirection      string   `json:"text_direction,omitempty"`
+	DefaultLocale      string   `json:"default_locale,omitempty"`
+	DefaultCurrency    string   `json:"default_currency,omitempty"`
 }
 
 // StudioModule is one module of a profile's navigation tree with its menus and
@@ -99,6 +106,11 @@ type CatalogProfilePatch struct {
 	LabelOverrides      *map[string]string   `json:"label_overrides,omitempty"`
 	FeatureFlags        *map[string]bool     `json:"feature_flags,omitempty"`
 	RolePermissions     *map[string][]string `json:"role_permissions,omitempty"`
+	PrimaryLanguage     *string              `json:"primary_language,omitempty"`
+	SupportedLanguages  *[]string            `json:"supported_languages,omitempty"`
+	TextDirection       *string              `json:"text_direction,omitempty"`
+	DefaultLocale       *string              `json:"default_locale,omitempty"`
+	DefaultCurrency     *string              `json:"default_currency,omitempty"`
 }
 
 // RolloutReport summarizes an additive-only catalog rollout to a tenant.
@@ -194,6 +206,9 @@ var (
 	featureFlagRegex   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	labelKeyRegex      = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,120}$`)
 	permissionRegex    = regexp.MustCompile(`^[a-z0-9][a-z0-9_.:-]{0,119}$`)
+	languageRegex      = regexp.MustCompile(`^[a-z]{2,8}$`)
+	localeRegex        = regexp.MustCompile(`^[a-z]{2,8}(-[A-Za-z]{2,8}){0,2}$`)
+	currencyRegex      = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
 // surfaceOrDefault returns the effective surface of a catalog node: the node's
@@ -208,13 +223,18 @@ func surfaceOrDefault(s, parent tenantcatalog.Surface) tenantcatalog.Surface {
 // studioUIConfigFromProfile flattens a ProfileUICustomization for the studio.
 func studioUIConfigFromProfile(ui tenantcatalog.ProfileUICustomization) StudioUIConfig {
 	out := StudioUIConfig{
-		ThemePreset:     ui.ThemePreset,
-		ThemeTokens:     ui.ThemeTokens,
-		SidebarDensity:  ui.SidebarDensity,
-		PinnedShortcuts: ui.PinnedShortcuts,
-		LabelOverrides:  ui.LabelOverrides,
-		FeatureFlags:    ui.FeatureFlags,
-		RolePermissions: ui.RolePermissions,
+		ThemePreset:        ui.ThemePreset,
+		ThemeTokens:        ui.ThemeTokens,
+		SidebarDensity:     ui.SidebarDensity,
+		PinnedShortcuts:    ui.PinnedShortcuts,
+		LabelOverrides:     ui.LabelOverrides,
+		FeatureFlags:       ui.FeatureFlags,
+		RolePermissions:    ui.RolePermissions,
+		PrimaryLanguage:    ui.PrimaryLanguage,
+		SupportedLanguages: ui.SupportedLanguages,
+		TextDirection:      ui.TextDirection,
+		DefaultLocale:      ui.DefaultLocale,
+		DefaultCurrency:    ui.DefaultCurrency,
 	}
 	if len(ui.DefaultLandingRoute) > 0 {
 		out.DefaultLandingRoute = make(map[string]string, len(ui.DefaultLandingRoute))
@@ -239,6 +259,11 @@ func (c StudioUIConfig) toProfileUICustomization() tenantcatalog.ProfileUICustom
 		LabelOverrides:      c.LabelOverrides,
 		FeatureFlags:        c.FeatureFlags,
 		RolePermissions:     c.RolePermissions,
+		PrimaryLanguage:     c.PrimaryLanguage,
+		SupportedLanguages:  c.SupportedLanguages,
+		TextDirection:       c.TextDirection,
+		DefaultLocale:       c.DefaultLocale,
+		DefaultCurrency:     c.DefaultCurrency,
 		DefaultLandingRoute: map[tenantcatalog.Surface]string{},
 	}
 	for surface, route := range c.DefaultLandingRoute {
@@ -461,6 +486,55 @@ func applyStudioUIConfigPatch(detail *ProfileTemplateDetail, patch CatalogProfil
 		}
 		detail.UIConfig.RolePermissions = matrix
 	}
+	if patch.PrimaryLanguage != nil {
+		v := strings.ToLower(strings.TrimSpace(*patch.PrimaryLanguage))
+		if !languageRegex.MatchString(v) {
+			return fmt.Errorf("%w: primary_language must be a 2-8 letter language code", ErrValidation)
+		}
+		detail.UIConfig.PrimaryLanguage = v
+	}
+	if patch.SupportedLanguages != nil {
+		if len(*patch.SupportedLanguages) > 16 {
+			return fmt.Errorf("%w: at most 16 supported languages are allowed", ErrValidation)
+		}
+		langs := make([]string, 0, len(*patch.SupportedLanguages))
+		seen := map[string]struct{}{}
+		for _, raw := range *patch.SupportedLanguages {
+			lang := strings.ToLower(strings.TrimSpace(raw))
+			if !languageRegex.MatchString(lang) {
+				return fmt.Errorf("%w: invalid supported language %q", ErrValidation, raw)
+			}
+			if _, dup := seen[lang]; dup {
+				continue
+			}
+			seen[lang] = struct{}{}
+			langs = append(langs, lang)
+		}
+		detail.UIConfig.SupportedLanguages = langs
+	}
+	if patch.TextDirection != nil {
+		v := strings.ToLower(strings.TrimSpace(*patch.TextDirection))
+		switch v {
+		case "ltr", "rtl":
+			detail.UIConfig.TextDirection = v
+		default:
+			return fmt.Errorf("%w: text_direction must be ltr or rtl", ErrValidation)
+		}
+	}
+	if patch.DefaultLocale != nil {
+		v := strings.TrimSpace(*patch.DefaultLocale)
+		if !localeRegex.MatchString(v) {
+			return fmt.Errorf("%w: default_locale must look like en-US or ar-SA", ErrValidation)
+		}
+		detail.UIConfig.DefaultLocale = v
+	}
+	if patch.DefaultCurrency != nil {
+		v := strings.ToUpper(strings.TrimSpace(*patch.DefaultCurrency))
+		if !currencyRegex.MatchString(v) {
+			return fmt.Errorf("%w: default_currency must be a 3-letter ISO code", ErrValidation)
+		}
+		detail.UIConfig.DefaultCurrency = v
+	}
 	detail.ContentHash = catalogTemplateHash(detail)
 	return nil
 }
@@ -468,7 +542,9 @@ func applyStudioUIConfigPatch(detail *ProfileTemplateDetail, patch CatalogProfil
 func applyCatalogProfilePatch(detail *ProfileTemplateDetail, patch CatalogProfilePatch) error {
 	if patch.Label == nil && patch.Description == nil && patch.StoreTypes == nil && patch.DefaultIntegrations == nil &&
 		patch.ThemePreset == nil && patch.ThemeTokens == nil && patch.SidebarDensity == nil &&
-		patch.DefaultLandingRoute == nil && patch.LabelOverrides == nil && patch.FeatureFlags == nil && patch.RolePermissions == nil {
+		patch.DefaultLandingRoute == nil && patch.LabelOverrides == nil && patch.FeatureFlags == nil && patch.RolePermissions == nil &&
+		patch.PrimaryLanguage == nil && patch.SupportedLanguages == nil && patch.TextDirection == nil &&
+		patch.DefaultLocale == nil && patch.DefaultCurrency == nil {
 		return fmt.Errorf("%w: at least one profile field is required", ErrValidation)
 	}
 	if err := applyStudioUIConfigPatch(detail, patch); err != nil {

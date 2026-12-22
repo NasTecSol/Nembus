@@ -15,7 +15,7 @@ import {
 import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 type CatalogTab = 'releases' | 'profiles' | 'rollout';
-type EditorSection = 'identity' | 'theme' | 'navigation' | 'rbac' | 'labels' | 'flags' | 'landing';
+type EditorSection = 'identity' | 'theme' | 'localization' | 'navigation' | 'rbac' | 'labels' | 'flags' | 'landing';
 
 interface OverrideRow {
   code: string;
@@ -35,6 +35,15 @@ interface BrandToken {
   fallback: string;
 }
 
+interface ThemePalette {
+  name: string;
+  label: string;
+  sidebar: string;
+  primary: string;
+  accent: string;
+  surface: string;
+}
+
 @Component({
   selector: 'app-catalog-control-panel',
   standalone: true,
@@ -42,7 +51,8 @@ interface BrandToken {
   template: `
     <app-erp-page-shell
       title="Master Catalog Studio"
-      subtitle="Golden Catalog v7 control plane: publish releases, design all 8 profile envelopes (theme, navigation, RBAC, labels, flags, landing) and roll out additively to tenants"
+      subtitle="Golden Catalog control plane: {{ profiles.length }} profile envelopes (theme, localization, navigation, RBAC, labels, flags, landing) with additive tenant rollout"
+      widthClass="max-w-none"
     >
       <div actions class="flex flex-wrap items-center gap-2">
         <a
@@ -76,7 +86,7 @@ interface BrandToken {
               "
               class="rounded-full px-3.5 py-1.5 text-xs font-semibold"
             >
-              {{ tab.label }}
+              {{ tab.id === 'profiles' ? 'Profile Studio (' + profiles.length + ')' : tab.label }}
             </button>
           }
         </div>
@@ -161,8 +171,8 @@ interface BrandToken {
 
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <p class="text-xs text-slate-500">
-            Publishing snapshots the current Go catalog (8 profiles, 4 surfaces) into the master database. Existing releases stay
-            untouched.
+            Publishing snapshots the current Go catalog ({{ profiles.length }} profiles, 4 surfaces) into the master database.
+            Existing releases stay untouched.
           </p>
           <button
             type="button"
@@ -176,74 +186,132 @@ interface BrandToken {
         </div>
       }
 
-      <!-- 8-Profile Studio -->
+      <!-- Profile Studio -->
       @if (activeTab === 'profiles') {
-        <app-erp-table-card
-          [loading]="profilesLoading"
-          [empty]="!profilesLoading && profiles.length === 0"
-          [error]="profilesError"
-          loadingText="Loading catalog profiles..."
-          emptyTitle="No published profiles"
-          emptyDescription="Publish a catalog release first to populate profile templates."
-          (retry)="loadProfiles()"
-        >
-          <div class="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
-            @for (prof of profiles; track prof.code) {
-              <article
-                [attr.data-testid]="'catalog-profile-card-' + prof.code"
-                class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div class="space-y-2">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 class="text-base font-bold text-slate-900">{{ prof.label }}</h2>
-                      <div class="font-mono text-xs text-slate-500">{{ prof.code }}</div>
-                    </div>
-                    @if (prof.release_version) {
-                      <app-erp-status-pill
-                        [status]="'published'"
-                        [label]="'v' + prof.release_version"
-                        tone="info"
-                      ></app-erp-status-pill>
-                    }
-                  </div>
-                  <p class="text-xs text-slate-600">{{ prof.description }}</p>
-                  <div class="flex flex-wrap gap-1">
-                    @for (st of prof.store_types; track st) {
-                      <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ st }}</span>
-                    }
-                  </div>
-                  <p class="text-[11px] text-slate-500">
-                    {{ prof.module_codes.length }} modules ·
-                    @if (prof.default_integrations?.['sap']) {
-                      <span>SAP</span>
-                    }
-                    @if (prof.default_integrations?.['sap'] && prof.default_integrations?.['zatca']) {
-                      <span> · </span>
-                    }
-                    @if (prof.default_integrations?.['zatca']) {
-                      <span>ZATCA</span>
-                    }
-                    @if (!prof.default_integrations?.['sap'] && !prof.default_integrations?.['zatca']) {
-                      <span>no default integrations</span>
-                    }
-                  </p>
-                </div>
-                <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span class="font-mono text-[11px] text-slate-400">{{ shortHash(prof.content_hash) }}</span>
-                  <button
-                    type="button"
-                    [attr.data-testid]="'catalog-profile-edit-' + prof.code"
-                    (click)="openEditor(prof.code)"
-                    class="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+        <div class="w-full max-w-full min-w-0 overflow-x-hidden">
+          <app-erp-table-card
+            [loading]="profilesLoading"
+            [empty]="!profilesLoading && profiles.length === 0"
+            [error]="profilesError"
+            loadingText="Loading catalog profiles..."
+            emptyTitle="No published profiles"
+            emptyDescription="Publish a catalog release first to populate profile templates."
+            (retry)="loadProfiles()"
+          >
+            <div class="space-y-4 p-4">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="relative block w-full sm:w-80">
+                  <span class="sr-only">Filter profiles</span>
+                  <input
+                    type="search"
+                    name="profileSearch"
+                    data-testid="catalog-profile-search"
+                    [ngModel]="profileSearch"
+                    (ngModelChange)="profileSearch = $event"
+                    placeholder="Filter by name, integration, language, store type…"
+                    class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                  />
+                </label>
+                <span class="text-xs text-slate-500">
+                  {{ filteredProfiles.length }} of {{ profiles.length }} profiles
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                @for (prof of filteredProfiles; track prof.code) {
+                  <article
+                    [attr.data-testid]="'catalog-profile-card-' + prof.code"
+                    class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
                   >
-                    Open studio
-                  </button>
-                </div>
-              </article>
-            }
-          </div>
-        </app-erp-table-card>
+                    <div class="h-1.5 w-full" [style.background]="profileAccentGradient(prof)"></div>
+                    <div class="flex flex-1 flex-col justify-between p-4">
+                      <div class="min-w-0 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <h2 class="truncate text-base font-bold text-slate-900" [title]="prof.label">{{ prof.label }}</h2>
+                            <div class="truncate font-mono text-xs text-slate-500">{{ prof.code }}</div>
+                          </div>
+                          @if (prof.release_version) {
+                            <app-erp-status-pill
+                              [status]="'published'"
+                              [label]="'v' + prof.release_version"
+                              tone="info"
+                            ></app-erp-status-pill>
+                          }
+                        </div>
+                        <p class="line-clamp-2 text-xs text-slate-600" [title]="prof.description">{{ prof.description }}</p>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                          <div class="flex items-center gap-1">
+                            <span
+                              class="h-4 w-4 rounded-full ring-1 ring-slate-200"
+                              [style.background]="profileSidebar(prof)"
+                              [title]="'Sidebar ' + profileSidebar(prof)"
+                            ></span>
+                            <span
+                              class="h-4 w-4 rounded-full ring-1 ring-slate-200"
+                              [style.background]="profilePrimary(prof)"
+                              [title]="'Primary ' + profilePrimary(prof)"
+                            ></span>
+                            <span
+                              class="h-4 w-4 rounded-full ring-1 ring-slate-200"
+                              [style.background]="profileAccent(prof)"
+                              [title]="'Accent ' + profileAccent(prof)"
+                            ></span>
+                          </div>
+                          <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                            {{ prof.theme_preset || 'default' }}
+                          </span>
+                          @if (profileLocalizationBadge(prof); as loc) {
+                            <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700" [title]="prof.default_locale || ''">
+                              {{ loc }}
+                            </span>
+                          }
+                        </div>
+
+                        <div class="flex flex-wrap gap-1">
+                          @for (st of prof.store_types; track st) {
+                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ st }}</span>
+                          }
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span>{{ prof.module_codes.length }} modules</span>
+                          @if (prof.default_integrations?.['sap']) {
+                            <span class="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">SAP</span>
+                          }
+                          @if (prof.default_integrations?.['zatca']) {
+                            <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">ZATCA</span>
+                          }
+                          @if (!prof.default_integrations?.['sap'] && !prof.default_integrations?.['zatca']) {
+                            <span>no default integrations</span>
+                          }
+                        </div>
+                      </div>
+                      <div class="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <span class="truncate font-mono text-[11px] text-slate-400">{{ shortHash(prof.content_hash) }}</span>
+                        <button
+                          type="button"
+                          [attr.data-testid]="'catalog-profile-edit-' + prof.code"
+                          (click)="openEditor(prof.code)"
+                          class="shrink-0 rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+                        >
+                          Open studio
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                }
+              </div>
+
+              @if (!profilesLoading && profiles.length > 0 && filteredProfiles.length === 0) {
+                <p class="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                  No profiles match “{{ profileSearch }}”.
+                </p>
+              }
+            </div>
+          </app-erp-table-card>
+        </div>
       }
 
       <!-- Tenant Rollout -->
@@ -523,6 +591,36 @@ interface BrandToken {
                   </label>
                 </div>
 
+                <div class="rounded-lg border border-slate-200 p-3">
+                  <p class="text-xs font-semibold text-slate-700">Cool palette presets</p>
+                  <p class="text-[11px] text-slate-400">One click applies sidebar, primary, accent and surface tint.</p>
+                  <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    @for (palette of themePalettes; track palette.name) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'catalog-palette-' + palette.name"
+                        (click)="applyPalette(palette)"
+                        [ngClass]="
+                          isPaletteActive(palette)
+                            ? 'border-primary ring-1 ring-primary'
+                            : 'border-slate-200 hover:border-slate-300'
+                        "
+                        class="flex items-center gap-2 rounded-lg border bg-white px-2.5 py-2 text-left"
+                      >
+                        <span class="flex shrink-0 items-center gap-0.5">
+                          <span class="h-3 w-3 rounded-full" [style.background]="palette.sidebar"></span>
+                          <span class="h-3 w-3 rounded-full" [style.background]="palette.primary"></span>
+                          <span class="h-3 w-3 rounded-full" [style.background]="palette.accent"></span>
+                        </span>
+                        <span class="min-w-0">
+                          <span class="block truncate text-[11px] font-semibold text-slate-800">{{ palette.label }}</span>
+                          <span class="block truncate font-mono text-[10px] text-slate-400">{{ palette.name }}</span>
+                        </span>
+                      </button>
+                    }
+                  </div>
+                </div>
+
                 <div class="grid gap-3 sm:grid-cols-3">
                   @for (token of brandTokens; track token.key) {
                     <div class="rounded-lg border border-slate-200 p-3">
@@ -592,38 +690,163 @@ interface BrandToken {
 
                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4" data-testid="catalog-theme-preview">
                   <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Live preview</p>
-                  <div class="flex gap-3">
-                    <aside class="w-44 rounded-lg p-3 text-white" [style.background]="previewSidebar">
+                  <div class="overflow-hidden rounded-lg border border-slate-200" [style.background]="previewSurface">
+                    <header class="flex items-center justify-between px-3 py-2 text-white" [style.background]="previewSidebar">
                       <p class="text-xs font-bold">{{ editLabel || 'Profile' }}</p>
-                      <p class="mt-2 rounded px-2 py-1 text-[11px] opacity-90" [style.background]="previewPrimary">
-                        Dashboard
-                      </p>
-                      <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Point of Sale</p>
-                      <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Inventory</p>
-                    </aside>
-                    <div class="flex-1 rounded-lg border border-slate-200 bg-white p-3">
-                      <div class="flex items-center justify-between">
-                        <p class="text-sm font-semibold text-slate-900">Catalog preview</p>
-                        <span
-                          class="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
-                          [style.background]="previewAccent"
-                        >
-                          {{ editThemePreset || 'preset' }}
-                        </span>
-                      </div>
-                      <p class="mt-1 text-[11px] text-slate-500">
-                        Density: <span class="font-mono">{{ editSidebarDensity }}</span> · Surfaces:
-                        {{ enabledSurfacesLabel }}
-                      </p>
-                      <button
-                        type="button"
-                        class="mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
-                        [style.background]="previewPrimary"
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                        [style.background]="previewAccent"
                       >
-                        Primary action
-                      </button>
+                        {{ editThemePreset || 'preset' }}
+                      </span>
+                    </header>
+                    <div class="flex gap-3 p-3">
+                      <aside class="w-40 shrink-0 rounded-lg p-2 text-white" [style.background]="previewSidebar">
+                        <p class="rounded px-2 py-1 text-[11px]" [style.background]="previewPrimary">Dashboard</p>
+                        <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Point of Sale</p>
+                        <p class="mt-1 px-2 py-1 text-[11px] opacity-75">Inventory</p>
+                      </aside>
+                      <div class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <p class="text-sm font-semibold text-slate-900">Catalog preview</p>
+                          <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-600">
+                            {{ editThemePreset || 'preset' }}
+                          </span>
+                        </div>
+                        <p class="mt-1 text-[11px] text-slate-500">
+                          Density: <span class="font-mono">{{ editSidebarDensity }}</span> · Direction:
+                          <span class="font-mono">{{ editTextDirection }}</span> ·
+                          {{ editPrimaryLanguage.toUpperCase() }} · {{ editDefaultCurrency }}
+                        </p>
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            class="rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                            [style.background]="previewPrimary"
+                          >
+                            Primary action
+                          </button>
+                          <button
+                            type="button"
+                            class="rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                            [style.borderColor]="previewAccent"
+                            [style.color]="previewAccent"
+                          >
+                            Secondary
+                          </button>
+                        </div>
+                        <div class="mt-3 flex items-center gap-1">
+                          <span class="h-2.5 w-2.5 rounded-full" [style.background]="previewSidebar"></span>
+                          <span class="h-2.5 w-2.5 rounded-full" [style.background]="previewPrimary"></span>
+                          <span class="h-2.5 w-2.5 rounded-full" [style.background]="previewAccent"></span>
+                          <span class="h-2.5 w-2.5 rounded-full border border-slate-200" [style.background]="previewSurface"></span>
+                        </div>
+                      </div>
                     </div>
                   </div>
+                </div>
+              </div>
+            }
+
+            <!-- Localization -->
+            @if (editorSection === 'localization') {
+              <div class="space-y-4" data-testid="catalog-localization-section">
+                <p class="text-xs text-slate-500">
+                  Language, direction, locale and currency persisted on this profile's UI envelope. The Cloud shell applies
+                  them on sign-in (a manual user language switch always wins).
+                </p>
+
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Primary language
+                    <select
+                      name="primaryLanguage"
+                      data-testid="catalog-primary-language"
+                      [ngModel]="editPrimaryLanguage"
+                      (ngModelChange)="editPrimaryLanguage = $event"
+                      class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                    >
+                      @for (lang of languageOptions; track lang.code) {
+                        <option [value]="lang.code">{{ lang.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Text direction
+                    <select
+                      name="textDirection"
+                      data-testid="catalog-text-direction"
+                      [ngModel]="editTextDirection"
+                      (ngModelChange)="editTextDirection = $event"
+                      class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                    >
+                      @for (dir of directionOptions; track dir) {
+                        <option [value]="dir">{{ dir.toUpperCase() }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Default currency
+                    <select
+                      name="defaultCurrency"
+                      data-testid="catalog-default-currency"
+                      [ngModel]="editDefaultCurrency"
+                      (ngModelChange)="editDefaultCurrency = $event"
+                      class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none focus:border-primary"
+                    >
+                      @for (currency of currencyOptions; track currency) {
+                        <option [value]="currency">{{ currency }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+                    Default locale
+                    <input
+                      type="text"
+                      name="defaultLocale"
+                      data-testid="catalog-default-locale"
+                      list="catalog-locale-options"
+                      [ngModel]="editDefaultLocale"
+                      (ngModelChange)="editDefaultLocale = $event"
+                      placeholder="ar-SA"
+                      class="rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm text-slate-900 outline-none focus:border-primary"
+                    />
+                    <datalist id="catalog-locale-options">
+                      @for (locale of localeOptions; track locale) {
+                        <option [value]="locale"></option>
+                      }
+                    </datalist>
+                  </label>
+                </div>
+
+                <fieldset class="rounded-lg border border-slate-200 p-3">
+                  <legend class="px-1 text-xs font-semibold text-slate-600">Supported languages</legend>
+                  <div class="flex flex-wrap gap-4">
+                    @for (lang of languageOptions; track lang.code) {
+                      <label class="flex items-center gap-2 text-sm text-slate-800">
+                        <input
+                          type="checkbox"
+                          [attr.data-testid]="'catalog-supported-language-' + lang.code"
+                          [checked]="isLanguageSupported(lang.code)"
+                          (change)="toggleSupportedLanguage(lang.code, $any($event.target).checked)"
+                          class="h-4 w-4 rounded border-slate-300"
+                        />
+                        {{ lang.label }}
+                      </label>
+                    }
+                  </div>
+                </fieldset>
+
+                <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                  <span class="font-semibold text-slate-700">Envelope preview:</span>
+                  <span class="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] ring-1 ring-slate-200">
+                    {{ editPrimaryLanguage.toUpperCase() }} · {{ editTextDirection.toUpperCase() }} ·
+                    {{ editDefaultCurrency }}
+                  </span>
+                  <span class="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] ring-1 ring-slate-200">
+                    {{ editDefaultLocale || 'locale unset' }}
+                  </span>
+                  <span class="text-slate-400">supported: {{ editSupportedLanguages.length ? editSupportedLanguages.join(', ') : 'none' }}</span>
                 </div>
               </div>
             }
@@ -895,13 +1118,14 @@ export class CatalogControlPanelComponent implements OnInit {
 
   readonly tabs: { id: CatalogTab; label: string }[] = [
     { id: 'releases', label: 'Releases & Publish' },
-    { id: 'profiles', label: 'Profile Studio (8)' },
+    { id: 'profiles', label: 'Profile Studio' },
     { id: 'rollout', label: 'Tenant Rollout' },
   ];
 
   readonly editorSections: { id: EditorSection; label: string }[] = [
     { id: 'identity', label: 'Identity' },
-    { id: 'theme', label: 'Theme' },
+    { id: 'theme', label: 'Theme & Colors' },
+    { id: 'localization', label: 'Localization' },
     { id: 'navigation', label: 'Modules & Menus' },
     { id: 'rbac', label: 'Roles & Permissions' },
     { id: 'labels', label: 'Label Overrides' },
@@ -910,10 +1134,34 @@ export class CatalogControlPanelComponent implements OnInit {
   ];
 
   readonly brandTokens: BrandToken[] = [
-    { key: '--brand-primary', label: 'Brand primary', fallback: '#2563eb' },
-    { key: '--brand-accent', label: 'Brand accent', fallback: '#0ea5e9' },
+    { key: '--brand-primary', label: 'Brand primary', fallback: '#0f766e' },
+    { key: '--brand-accent', label: 'Brand accent', fallback: '#38bdf8' },
     { key: '--sidebar-bg', label: 'Sidebar background', fallback: '#0f172a' },
+    { key: '--surface-tint', label: 'Surface tint', fallback: '#f0fdfa' },
   ];
+
+  readonly themePalettes: ThemePalette[] = [
+    { name: 'midnight-slate', label: 'Enterprise · Midnight Slate', sidebar: '#0f172a', primary: '#0f766e', accent: '#38bdf8', surface: '#f0fdfa' },
+    { name: 'saudia-emerald', label: 'Saudia Enterprise · Emerald', sidebar: '#052e22', primary: '#047857', accent: '#10b981', surface: '#ecfdf5' },
+    { name: 'ocean-teal', label: 'Retail · Ocean Teal', sidebar: '#0c2233', primary: '#0284c7', accent: '#06b6d4', surface: '#f0f9ff' },
+    { name: 'nordic-indigo', label: 'Wholesale · Nordic Indigo', sidebar: '#131736', primary: '#4338ca', accent: '#6366f1', surface: '#eef2ff' },
+    { name: 'cobalt-slate', label: 'Retail + Wholesale · Cobalt Slate', sidebar: '#111b33', primary: '#1d4ed8', accent: '#3b82f6', surface: '#eff6ff' },
+    { name: 'espresso-sage', label: 'Coffee Shop · Espresso Sage', sidebar: '#1f1916', primary: '#b45309', accent: '#059669', surface: '#fffbeb' },
+    { name: 'terracotta-noir', label: 'Restaurant · Terracotta Noir', sidebar: '#1c1917', primary: '#c2410c', accent: '#f59e0b', surface: '#fff7ed' },
+    { name: 'clinical-mint', label: 'Pharmacy · Clinical Mint', sidebar: '#082f49', primary: '#0891b2', accent: '#14b8a6', surface: '#ecfeff' },
+    { name: 'atelier-plum', label: 'Clothing · Atelier Plum', sidebar: '#1e1333', primary: '#7c3aed', accent: '#a855f7', surface: '#f5f3ff' },
+  ];
+
+  readonly languageOptions = [
+    { code: 'en', label: 'English' },
+    { code: 'ar', label: 'Arabic (العربية)' },
+    { code: 'ur', label: 'Urdu (اردو)' },
+    { code: 'fr', label: 'French (Français)' },
+  ];
+
+  readonly currencyOptions = ['SAR', 'USD', 'AED', 'EUR', 'GBP'];
+  readonly localeOptions = ['ar-SA', 'en-US', 'en-GB', 'ar-AE', 'ur-PK', 'fr-FR'];
+  readonly directionOptions = ['ltr', 'rtl'];
 
   readonly densities = ['compact', 'comfortable', 'spacious'];
 
@@ -944,6 +1192,7 @@ export class CatalogControlPanelComponent implements OnInit {
   profiles: TenantProfile[] = [];
   profilesLoading = false;
   profilesError = '';
+  profileSearch = '';
 
   // Studio editor state
   drawerOpen = false;
@@ -962,6 +1211,11 @@ export class CatalogControlPanelComponent implements OnInit {
   editThemePreset = '';
   editSidebarDensity = 'comfortable';
   editThemeTokens: Record<string, string> = {};
+  editPrimaryLanguage = 'en';
+  editSupportedLanguages: string[] = [];
+  editTextDirection = 'ltr';
+  editDefaultLocale = 'en-US';
+  editDefaultCurrency = 'USD';
   editLabelOverrides: Record<string, string> = {};
   editFeatureFlags: Record<string, boolean> = {};
   editLandingRoutes: Record<string, string> = {};
@@ -1013,15 +1267,69 @@ export class CatalogControlPanelComponent implements OnInit {
   }
 
   get previewPrimary(): string {
-    return this.editThemeTokens['--brand-primary'] || '#2563eb';
+    return this.editThemeTokens['--brand-primary'] || '#0f766e';
   }
 
   get previewAccent(): string {
-    return this.editThemeTokens['--brand-accent'] || '#0ea5e9';
+    return this.editThemeTokens['--brand-accent'] || '#38bdf8';
   }
 
   get previewSidebar(): string {
     return this.editThemeTokens['--sidebar-bg'] || '#0f172a';
+  }
+
+  get previewSurface(): string {
+    return this.editThemeTokens['--surface-tint'] || '#f0fdfa';
+  }
+
+  get filteredProfiles(): TenantProfile[] {
+    const q = this.profileSearch.trim().toLowerCase();
+    if (!q) return this.profiles;
+    return this.profiles.filter((prof) => {
+      const integrations = Object.entries(prof.default_integrations ?? {})
+        .filter(([, on]) => on)
+        .map(([key]) => key);
+      const haystack = [
+        prof.code,
+        prof.label,
+        prof.description,
+        prof.theme_preset ?? '',
+        prof.primary_language ?? '',
+        prof.text_direction ?? '',
+        prof.default_locale ?? '',
+        prof.default_currency ?? '',
+        ...(prof.supported_languages ?? []),
+        ...(prof.store_types ?? []),
+        ...integrations,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  profileSidebar(prof: TenantProfile): string {
+    return prof.theme_tokens?.['--sidebar-bg'] || '#0f172a';
+  }
+
+  profilePrimary(prof: TenantProfile): string {
+    return prof.theme_tokens?.['--brand-primary'] || '#0f766e';
+  }
+
+  profileAccent(prof: TenantProfile): string {
+    return prof.theme_tokens?.['--brand-accent'] || '#38bdf8';
+  }
+
+  profileAccentGradient(prof: TenantProfile): string {
+    return `linear-gradient(90deg, ${this.profilePrimary(prof)}, ${this.profileAccent(prof)})`;
+  }
+
+  profileLocalizationBadge(prof: TenantProfile): string {
+    const parts: string[] = [];
+    if (prof.primary_language) parts.push(prof.primary_language.toUpperCase());
+    if (prof.text_direction) parts.push(prof.text_direction.toUpperCase());
+    if (prof.default_currency) parts.push(prof.default_currency);
+    return parts.join(' · ');
   }
 
   get enabledSurfacesLabel(): string {
@@ -1197,6 +1505,11 @@ export class CatalogControlPanelComponent implements OnInit {
     this.editThemePreset = ui?.theme_preset ?? '';
     this.editThemeTokens = { ...(ui?.theme_tokens ?? {}) };
     this.editSidebarDensity = ui?.sidebar_density || 'comfortable';
+    this.editPrimaryLanguage = ui?.primary_language || 'en';
+    this.editSupportedLanguages = [...(ui?.supported_languages ?? [])];
+    this.editTextDirection = ui?.text_direction || 'ltr';
+    this.editDefaultLocale = ui?.default_locale || 'en-US';
+    this.editDefaultCurrency = ui?.default_currency || 'USD';
     this.editLandingRoutes = { back_office: '', pos: '', mobile: '', ...(ui?.default_landing_route ?? {}) };
     this.editLabelOverrides = { ...(ui?.label_overrides ?? {}) };
     this.editFeatureFlags = { ...(ui?.feature_flags ?? {}) };
@@ -1237,6 +1550,39 @@ export class CatalogControlPanelComponent implements OnInit {
 
   setToken(key: string, value: string): void {
     this.editThemeTokens = { ...this.editThemeTokens, [key]: value };
+  }
+
+  applyPalette(palette: ThemePalette): void {
+    this.editThemePreset = palette.name;
+    this.editThemeTokens = {
+      ...this.editThemeTokens,
+      '--sidebar-bg': palette.sidebar,
+      '--brand-primary': palette.primary,
+      '--brand-accent': palette.accent,
+      '--surface-tint': palette.surface,
+    };
+  }
+
+  isPaletteActive(palette: ThemePalette): boolean {
+    return (
+      this.editThemeTokens['--brand-primary'] === palette.primary &&
+      this.editThemeTokens['--brand-accent'] === palette.accent &&
+      this.editThemeTokens['--sidebar-bg'] === palette.sidebar
+    );
+  }
+
+  isLanguageSupported(code: string): boolean {
+    return this.editSupportedLanguages.includes(code);
+  }
+
+  toggleSupportedLanguage(code: string, checked: boolean): void {
+    const current = new Set(this.editSupportedLanguages);
+    if (checked) {
+      current.add(code);
+    } else {
+      current.delete(code);
+    }
+    this.editSupportedLanguages = [...current];
   }
 
   removeToken(key: string): void {
@@ -1348,6 +1694,11 @@ export class CatalogControlPanelComponent implements OnInit {
       theme_preset: this.editThemePreset.trim(),
       theme_tokens: cleanTokens,
       sidebar_density: this.editSidebarDensity,
+      primary_language: this.editPrimaryLanguage,
+      supported_languages: this.editSupportedLanguages,
+      text_direction: this.editTextDirection,
+      default_locale: this.editDefaultLocale.trim(),
+      default_currency: this.editDefaultCurrency,
       default_landing_route: this.editLandingRoutes,
       label_overrides: cleanLabels,
       feature_flags: this.editFeatureFlags,
@@ -1374,6 +1725,13 @@ export class CatalogControlPanelComponent implements OnInit {
               default_integrations: updated.default_integrations,
               release_version: updated.release_version,
               content_hash: updated.content_hash,
+              theme_preset: updated.ui_config?.theme_preset,
+              theme_tokens: updated.ui_config?.theme_tokens,
+              primary_language: updated.ui_config?.primary_language,
+              supported_languages: updated.ui_config?.supported_languages,
+              text_direction: updated.ui_config?.text_direction,
+              default_locale: updated.ui_config?.default_locale,
+              default_currency: updated.ui_config?.default_currency,
             }
           : p
       );

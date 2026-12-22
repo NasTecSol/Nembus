@@ -235,12 +235,33 @@ func baseNotificationRules(profile ProfileCode) []NotificationRuleTemplate {
 	return rules
 }
 
-func baseTaxCategories() []TaxCategoryTemplate {
-	return []TaxCategoryTemplate{
+// baseTaxCategories returns the §2A tax defaults. Every profile ships the
+// Saudi 15% standard VAT rate (ZATCA Phase 2 baseline); ZATCA-enabled profiles
+// additionally get the VAT-inclusive category used by B2C receipts.
+func baseTaxCategories(profile ProfileCode) []TaxCategoryTemplate {
+	cats := []TaxCategoryTemplate{
 		{Key: "tax.vat15", Code: "VAT15", Name: "Standard VAT 15%", TaxRate: 15.00, IsInclusive: false},
 		{Key: "tax.vat0", Code: "VAT0", Name: "Zero-Rated VAT 0%", TaxRate: 0.00, IsInclusive: false},
 		{Key: "tax.exempt", Code: "EXEMPT", Name: "Tax Exempt", TaxRate: 0.00, IsInclusive: false},
 	}
+	if isZatcaReady(profile) {
+		cats = append(cats, TaxCategoryTemplate{
+			Key: "tax.vat15_incl", Code: "VAT15-INCL", Name: "Standard VAT 15% (Inclusive)", TaxRate: 15.00, IsInclusive: true,
+		})
+	}
+	return cats
+}
+
+// isZatcaReady reports whether a profile ships ZATCA Phase 2 e-invoicing
+// defaults (integrations.zatca = true), which adds the VAT-inclusive tax
+// category used for B2C receipts alongside the standard 15% rate.
+func isZatcaReady(profile ProfileCode) bool {
+	p, ok := Profiles[profile]
+	if !ok {
+		return false
+	}
+	integrations, ok := p.Metadata["integrations"].(map[string]bool)
+	return ok && integrations["zatca"]
 }
 
 func basePaymentTerms() []PaymentTermTemplate {
@@ -353,6 +374,27 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 			},
 		}
 	}
+	if profile == ProfileEnterprise || profile == ProfileSaudiaFullEnterprise {
+		// Full enterprise suite (including the Saudi enterprise profile) seeds a
+		// SAR-priced retail+wholesale pair that exercises the ZATCA 15% VAT code
+		// and the wholesale price list on the same product.
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Premium Basmati Rice 5kg", Description: "Seed plain product for the full enterprise suite (SAR, ZATCA 15% VAT)",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 12, TaxCode: "VAT15",
+				CostPrice: 32.00, RetailPrice: 49.00, WholesalePrice: 41.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SEED-VARIANT", Name: "Arabic Coffee Beans 1kg", Description: "Seed variant product with roast profiles for the full enterprise suite",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 45.00, RetailPrice: 89.00, WholesalePrice: 72.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SEED-VARIANT-LIGHT", Name: "Light Roast", Attributes: map[string]any{"roast": "light"}, Retail: 89.00, Wholesale: 72.00},
+					{SKU: "SEED-VARIANT-DARK", Name: "Dark Roast", Attributes: map[string]any{"roast": "dark"}, Retail: 95.00, Wholesale: 78.00},
+				},
+			},
+		}
+	}
 	return []SampleProductTemplate{
 		{
 			Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Standard Bottled Water 500ml", Description: "Seed plain product with BOX conversion",
@@ -413,7 +455,7 @@ func DomainBundleForProfile(profile ProfileCode) DomainBundle {
 		NotificationChannels:   baseNotificationChannels(),
 		NotificationTemplates:  baseNotificationTemplates(),
 		NotificationRules:      baseNotificationRules(profile),
-		TaxCategories:          baseTaxCategories(),
+		TaxCategories:          baseTaxCategories(profile),
 		PaymentTerms:           basePaymentTerms(),
 		PaymentMethods:         []string{"cash", "card", "split", "credit"},
 		PrintTemplates:         basePrintTemplates(),

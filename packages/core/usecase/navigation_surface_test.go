@@ -86,6 +86,51 @@ func TestBuildUIConfigUnknownProfile(t *testing.T) {
 	}
 }
 
+// TestBuildUIConfigForwardsLocalization verifies the profile localization
+// envelope (primary/supported languages, text direction, locale, currency)
+// reaches metadata.ui_config for GET /api/navigation/user/:id and honour
+// tenant overrides.
+func TestBuildUIConfigForwardsLocalization(t *testing.T) {
+	cfg := buildUIConfig(map[string]json.RawMessage{
+		"profile_code": json.RawMessage(`"saudia_full_enterprise"`),
+	}, tenantcatalog.ProfileSaudiaFullEnterprise, tenantcatalog.SurfaceBackOffice)
+
+	if cfg["primary_language"] != "ar" {
+		t.Fatalf("primary_language = %v, want ar", cfg["primary_language"])
+	}
+	if cfg["text_direction"] != "rtl" {
+		t.Fatalf("text_direction = %v, want rtl", cfg["text_direction"])
+	}
+	if cfg["default_locale"] != "ar-SA" {
+		t.Fatalf("default_locale = %v, want ar-SA", cfg["default_locale"])
+	}
+	if cfg["default_currency"] != "SAR" {
+		t.Fatalf("default_currency = %v, want SAR", cfg["default_currency"])
+	}
+	langs, ok := cfg["supported_languages"].([]any)
+	if !ok || len(langs) != 2 || langs[0] != "ar" || langs[1] != "en" {
+		t.Fatalf("supported_languages = %v, want [ar en]", cfg["supported_languages"])
+	}
+	tokens, _ := cfg["theme_tokens"].(map[string]any)
+	if tokens["--brand-primary"] != "#047857" {
+		t.Fatalf("saudia brand primary = %v, want #047857", tokens["--brand-primary"])
+	}
+
+	// Tenant override wins over the profile default.
+	override := buildUIConfig(map[string]json.RawMessage{
+		"profile_code":     json.RawMessage(`"saudia_full_enterprise"`),
+		"ui_customization": json.RawMessage(`{"primary_language":"en","text_direction":"ltr","default_currency":"USD"}`),
+	}, tenantcatalog.ProfileSaudiaFullEnterprise, tenantcatalog.SurfaceBackOffice)
+	if override["primary_language"] != "en" || override["text_direction"] != "ltr" || override["default_currency"] != "USD" {
+		t.Fatalf("tenant localization override lost: %v / %v / %v",
+			override["primary_language"], override["text_direction"], override["default_currency"])
+	}
+	// Untouched localization fields still fall back to the profile.
+	if override["default_locale"] != "ar-SA" {
+		t.Fatalf("default_locale = %v, want ar-SA", override["default_locale"])
+	}
+}
+
 func TestRewriteNavigationFiltersHiddenAndSurface(t *testing.T) {
 	rows := []repository.GetCompleteNavigationByUserIDRow{
 		{ModuleCode: "purchasing", Menus: rawMenus(t, []map[string]any{

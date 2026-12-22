@@ -117,4 +117,40 @@ describe('NavDataService', () => {
 
     expect(service.getModules()).toEqual([]);
   });
+
+  it('prepends the menu listing route when submenus already exist', () => {
+    const withRoute = moduleEntry();
+    withRoute.menus[0].menu_route = '/customers/list';
+    setup({ data: [withRoute] });
+
+    const menu = service.getModules()[0].menus[0];
+
+    expect(menu.path?.endsWith('/customers/list')).toBeTrue();
+    expect(menu.children.length).toBe(2);
+    expect(menu.children[0].path.endsWith('/customers/list')).toBeTrue();
+    expect(menu.children[0].name).toBe('Products');
+  });
+
+  it('does not duplicate a submenu that already points at the menu listing route', () => {
+    const withRoute = moduleEntry();
+    withRoute.menus[0].menu_route = '/dashboard/inventory/products';
+    setup({ data: [withRoute] });
+
+    const menu = service.getModules()[0].menus[0];
+
+    expect(menu.children.length).toBe(1);
+    expect(menu.children[0].id).toBe('inventory_products');
+  });
+
+  it('never exposes a master-only menu listing route to a tenant', () => {
+    localStorage.setItem('tenantId', 'chezious');
+    const withRoute = moduleEntry();
+    withRoute.menus[0].menu_route = '/admin/tenants';
+    setup({ data: [withRoute] });
+
+    const menu = service.getModules()[0].menus[0];
+
+    expect(menu.children.length).toBe(1);
+    expect(menu.path).toBeUndefined();
+  });
 });

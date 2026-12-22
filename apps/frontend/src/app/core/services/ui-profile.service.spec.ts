@@ -22,9 +22,27 @@ describe('UiProfileService', () => {
 
   it('returns null config and shell fallbacks without a navigation payload', () => {
     expect(service.uiConfig()).toBeNull();
+    expect(service.primaryLanguage()).toBeNull();
+    expect(service.supportedLanguages()).toEqual([]);
+    expect(service.textDirection()).toBeNull();
+    expect(service.defaultLocale()).toBeNull();
+    expect(service.defaultCurrency()).toBeNull();
     expect(service.landingFor('back_office')).toBe('/dashboard');
     expect(service.landingFor('pos')).toBe('/dashboard');
     expect(service.landingFor('mobile')).toBe('/dashboard/pos');
+  });
+
+  it('rejects invalid localization values instead of leaking them', () => {
+    storeNavigation({
+      metadata: {
+        ui_config: { primary_language: '  ', supported_languages: 'ar', text_direction: 'sideways', default_currency: '' },
+      },
+    });
+
+    expect(service.primaryLanguage()).toBeNull();
+    expect(service.supportedLanguages()).toEqual([]);
+    expect(service.textDirection()).toBeNull();
+    expect(service.defaultCurrency()).toBeNull();
   });
 
   it('reads the merged ui_config envelope from response metadata', () => {
@@ -36,6 +54,11 @@ describe('UiProfileService', () => {
           theme_preset: 'emerald-light',
           theme_tokens: { '--brand-primary': '#16a34a', '--sidebar-bg': '#0f172a', empty: '' },
           sidebar_density: 'comfortable',
+          primary_language: 'AR',
+          supported_languages: ['ar', 'en', 7],
+          text_direction: 'rtl',
+          default_locale: 'ar-SA',
+          default_currency: 'sar',
           default_landing_route: '/dashboard',
           pinned_shortcuts: ['pos_dashboard', 42],
           label_overrides: { inventory_products: 'Items' },
@@ -49,6 +72,11 @@ describe('UiProfileService', () => {
     expect(service.themePreset()).toBe('emerald-light');
     expect(service.themeTokens()).toEqual({ '--brand-primary': '#16a34a', '--sidebar-bg': '#0f172a' });
     expect(service.sidebarDensity()).toBe('comfortable');
+    expect(service.primaryLanguage()).toBe('ar');
+    expect(service.supportedLanguages()).toEqual(['ar', 'en']);
+    expect(service.textDirection()).toBe('rtl');
+    expect(service.defaultLocale()).toBe('ar-SA');
+    expect(service.defaultCurrency()).toBe('SAR');
     expect(service.pinnedShortcuts()).toEqual(['pos_dashboard']);
     expect(service.featureFlags()).toEqual({ mobile_kds: false });
     expect(service.enabledSurfaces()).toEqual(['back_office', 'pos', 'mobile']);

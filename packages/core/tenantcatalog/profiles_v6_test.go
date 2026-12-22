@@ -2,9 +2,9 @@ package tenantcatalog
 
 import "testing"
 
-// TestEightOrderedProfiles locks the v6 decision: exactly the 8 vertical
+// TestNineOrderedProfiles locks the v8 decision: exactly the 9 vertical
 // profiles in canonical order, each fully populated and self-consistent.
-func TestEightOrderedProfiles(t *testing.T) {
+func TestNineOrderedProfiles(t *testing.T) {
 	want := []ProfileCode{
 		ProfileRetail,
 		ProfileWholesale,
@@ -14,6 +14,7 @@ func TestEightOrderedProfiles(t *testing.T) {
 		ProfilePharmacy,
 		ProfileClothingGarment,
 		ProfileEnterprise,
+		ProfileSaudiaFullEnterprise,
 	}
 	got := OrderedProfileCodes()
 	if len(got) != len(want) {
@@ -32,7 +33,7 @@ func TestEightOrderedProfiles(t *testing.T) {
 	}
 }
 
-// TestProfilesV6VerticalCompleteness verifies each of the 8 profiles has valid
+// TestProfilesV6VerticalCompleteness verifies each of the 9 profiles has valid
 // modules, store types, landing routes, pinned shortcuts, UI defaults and
 // storefront capabilities, and that no profile enables master-only modules.
 func TestProfilesV6VerticalCompleteness(t *testing.T) {

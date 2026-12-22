@@ -11,6 +11,11 @@ export interface UiConfig {
   theme_preset?: string;
   theme_tokens?: Record<string, string>;
   sidebar_density?: string;
+  primary_language?: string;
+  supported_languages?: string[];
+  text_direction?: string;
+  default_locale?: string;
+  default_currency?: string;
   default_landing_route?: string;
   pinned_shortcuts?: string[];
   label_overrides?: Record<string, string>;
@@ -76,6 +81,38 @@ export class UiProfileService {
   sidebarDensity(): string | null {
     const density = this.uiConfig()?.sidebar_density;
     return typeof density === 'string' && density.trim() ? density.trim() : null;
+  }
+
+  /** Profile primary language (`en`, `ar`, …) or null when the backend predates localization. */
+  primaryLanguage(): string | null {
+    const language = this.uiConfig()?.primary_language;
+    return typeof language === 'string' && language.trim() ? language.trim().toLowerCase() : null;
+  }
+
+  supportedLanguages(): string[] {
+    const languages = this.uiConfig()?.supported_languages;
+    if (!Array.isArray(languages)) return [];
+    return languages
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim().toLowerCase());
+  }
+
+  /** `rtl` / `ltr` from the profile envelope, or null when absent/invalid. */
+  textDirection(): 'ltr' | 'rtl' | null {
+    const direction = this.uiConfig()?.text_direction;
+    if (typeof direction !== 'string') return null;
+    const normalized = direction.trim().toLowerCase();
+    return normalized === 'rtl' || normalized === 'ltr' ? normalized : null;
+  }
+
+  defaultLocale(): string | null {
+    const locale = this.uiConfig()?.default_locale;
+    return typeof locale === 'string' && locale.trim() ? locale.trim() : null;
+  }
+
+  defaultCurrency(): string | null {
+    const currency = this.uiConfig()?.default_currency;
+    return typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : null;
   }
 
   pinnedShortcuts(): string[] {

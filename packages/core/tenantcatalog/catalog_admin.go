@@ -20,6 +20,7 @@ func modAdmin() GoldenModule {
 					{Code: "tax_config", Name: "Tax configuration", RoutePath: "/admin/tax", Icon: "percent", Order: 1, Surface: "both"},
 				},
 			},
+			{Code: "storefront_apps", Name: "Storefront apps", RoutePath: "/admin/storefront-apps", Icon: "smartphone", Order: 5, Surface: "both"},
 		},
 	}
 }

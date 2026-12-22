@@ -14,6 +14,11 @@ export interface NavigationUIConfig {
   theme_preset?: string;
   theme_tokens?: Record<string, string>;
   sidebar_density?: string;
+  primary_language?: string;
+  supported_languages?: string[];
+  text_direction?: string;
+  default_locale?: string;
+  default_currency?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -72,6 +77,45 @@ export class UiThemeService {
       document.body.setAttribute('data-density', config.sidebar_density.trim());
       this.appliedKeys.add('@data-density');
     }
+
+    this.applyLocalization(config);
+  }
+
+  /**
+   * Applies profile localization (language + text direction) unless the user
+   * picked a language manually (`app_language` / `preferredLanguage` in
+   * localStorage always win). Locale and currency stay available as
+   * `data-profile-locale` / `data-profile-currency` for downstream consumers.
+   */
+  private applyLocalization(config: NavigationUIConfig): void {
+    const root = document.documentElement;
+
+    const locale = typeof config.default_locale === 'string' ? config.default_locale.trim() : '';
+    if (locale) root.setAttribute('data-profile-locale', locale);
+
+    const currency =
+      typeof config.default_currency === 'string' ? config.default_currency.trim().toUpperCase() : '';
+    if (currency) root.setAttribute('data-profile-currency', currency);
+
+    const manualLanguage =
+      localStorage.getItem('app_language') ?? localStorage.getItem('preferredLanguage');
+    if (manualLanguage) return;
+
+    const primary =
+      typeof config.primary_language === 'string' ? config.primary_language.trim().toLowerCase() : '';
+    const direction =
+      typeof config.text_direction === 'string' ? config.text_direction.trim().toLowerCase() : '';
+    const resolvedDirection =
+      direction === 'rtl' || direction === 'ltr'
+        ? direction
+        : primary === 'ar'
+          ? 'rtl'
+          : primary
+            ? 'ltr'
+            : '';
+
+    if (primary) root.setAttribute('lang', primary);
+    if (resolvedDirection) root.setAttribute('dir', resolvedDirection);
   }
 
   /** Read ui_settings / ui_config from navigation session data at boot. */
@@ -107,6 +151,15 @@ export class UiThemeService {
     }
     this.appliedKeys.clear();
     root.removeAttribute('data-theme-preset');
+    root.removeAttribute('data-profile-locale');
+    root.removeAttribute('data-profile-currency');
     document.body.removeAttribute('data-density');
+
+    // Restore the user's manual language choice (shell default) after a reset.
+    const savedLanguage = localStorage.getItem('app_language');
+    if (savedLanguage === 'ar' || savedLanguage === 'en') {
+      root.setAttribute('lang', savedLanguage);
+      root.setAttribute('dir', savedLanguage === 'ar' ? 'rtl' : 'ltr');
+    }
   }
 }

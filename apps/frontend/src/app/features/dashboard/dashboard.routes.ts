@@ -17,8 +17,10 @@ export const DASHBOARD_ROUTES: Routes = [
 
   {
     path: "stores",
-    redirectTo: "../dashboard-stores",
-    pathMatch: "full",
+    loadComponent: () =>
+      import("./components/store-dashboard/store-dashboard.component").then(
+        (m) => m.StoreDashboardComponent
+      ),
   },
   {
     path: "analytics",

@@ -7,7 +7,7 @@ func modDashboard() GoldenModule {
 		Menus: []GoldenMenu{
 			{Code: "dashboard_home", Name: "Overview", RoutePath: "/dashboard", Icon: "home", Order: 1, Surface: "both",
 				Submenus: []GoldenSubmenu{
-					{Code: "store_dashboard", Name: "Store dashboard", RoutePath: "/dashboard-stores", Icon: "store", Order: 1, Surface: "both"},
+					{Code: "store_dashboard", Name: "Store dashboard", RoutePath: "/dashboard/stores", Icon: "store", Order: 1, Surface: "both"},
 				},
 			},
 			{Code: "admin_dashboard", Name: "Admin dashboard", RoutePath: "/dashboard/admin", Icon: "shield", Order: 2, Surface: "both"},
