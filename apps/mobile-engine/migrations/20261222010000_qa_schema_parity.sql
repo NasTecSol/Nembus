@@ -10,7 +10,7 @@
 ALTER TABLE cashiers ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE payment_terms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
 
--- 2) 20261216120000_multi_station_kitchen.sql carried a `-- +goose Down` block.
+-- 2) 20261216120000_multi_station_kitchen.sql carried a rollback block.
 --    Atlas (format = atlas) treats goose directives as plain comments and
 --    executes every statement in the file, so the Down drops ran immediately
 --    after the Up creates -> kitchen_stations and the kitchen_* tables were

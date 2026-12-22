@@ -1,6 +1,6 @@
 -- +goose Up
 
-CREATE TABLE kitchen_stations (
+CREATE TABLE IF NOT EXISTS kitchen_stations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     code VARCHAR(50) NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE kitchen_stations (
     UNIQUE (store_id, code)
 );
 
-CREATE TABLE kitchen_station_menu_items (
+CREATE TABLE IF NOT EXISTS kitchen_station_menu_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     station_id UUID NOT NULL REFERENCES kitchen_stations(id) ON DELETE CASCADE,
@@ -26,7 +26,7 @@ CREATE TABLE kitchen_station_menu_items (
     UNIQUE (station_id, menu_item_id)
 );
 
-CREATE TABLE kitchen_station_tasks (
+CREATE TABLE IF NOT EXISTS kitchen_station_tasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     order_id UUID NOT NULL REFERENCES restaurant_orders(id) ON DELETE CASCADE,
@@ -48,12 +48,12 @@ CREATE TABLE kitchen_station_tasks (
     UNIQUE (order_item_id, station_id, submission_id)
 );
 
-CREATE INDEX idx_kitchen_station_tasks_station_status
+CREATE INDEX IF NOT EXISTS idx_kitchen_station_tasks_station_status
     ON kitchen_station_tasks (station_id, status, queued_at);
-CREATE INDEX idx_kitchen_station_tasks_order
+CREATE INDEX IF NOT EXISTS idx_kitchen_station_tasks_order
     ON kitchen_station_tasks (order_id, created_at);
 
-CREATE TABLE kitchen_station_task_events (
+CREATE TABLE IF NOT EXISTS kitchen_station_task_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     task_id UUID NOT NULL REFERENCES kitchen_station_tasks(id) ON DELETE CASCADE,
@@ -65,7 +65,7 @@ CREATE TABLE kitchen_station_task_events (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE kitchen_print_jobs (
+CREATE TABLE IF NOT EXISTS kitchen_print_jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
     task_id UUID NOT NULL REFERENCES kitchen_station_tasks(id) ON DELETE CASCADE,
@@ -83,7 +83,7 @@ CREATE TABLE kitchen_print_jobs (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_kitchen_print_jobs_device_status
+CREATE INDEX IF NOT EXISTS idx_kitchen_print_jobs_device_status
     ON kitchen_print_jobs (device_id, status, created_at);
 
 INSERT INTO kitchen_stations (store_id, code, name, output_mode)
@@ -98,6 +98,6 @@ JOIN kitchen_stations ks ON ks.store_id = mi.store_id AND ks.code = 'GENERAL'
 ON CONFLICT (station_id, menu_item_id) DO NOTHING;
 
 
--- NOTE: no -- +goose Down section here on purpose: Atlas executes every
--- statement in this file, so a Down block would drop the tables right after
+-- NOTE: this migration intentionally has no rollback section. Atlas executes every
+-- statement in this file, so a rollback block would drop the tables right after
 -- creating them. 20261222010000_qa_schema_parity.sql restores drifted DBs.
