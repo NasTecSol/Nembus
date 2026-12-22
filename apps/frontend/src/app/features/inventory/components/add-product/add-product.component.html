@@ -89,9 +89,7 @@
         <div *ngIf="isLoading" class="py-12 text-center text-sm text-slate-500">Loading product…</div>
         <ng-container *ngIf="!isLoading">
           <div *ngIf="roleActiveTab === 'Basics'">
-            <fieldset [disabled]="isEditMode" class="min-w-0 border-0 p-0">
-              <add-item-detail [isEditMode]="isEditMode" [showActions]="!isEditMode" (stepComplete)="onStepComplete()"></add-item-detail>
-            </fieldset>
+            <add-item-detail [isEditMode]="isEditMode" [showActions]="true" [nextStepLabel]="nextStepTitle" (stepComplete)="onStepComplete()" (cancelStep)="goBack()"></add-item-detail>
           </div>
           <div *ngIf="roleActiveTab === 'Product Variants'">
             <app-packaging [isEditMode]="isEditMode" (stepComplete)="onStepComplete()" (backStep)="goToPreviousStep()"></app-packaging>

@@ -203,6 +203,12 @@ export class AddProductComponent implements OnInit, OnDestroy {
     return previous ? (this.tabMeta[previous]?.title || previous) : "previous step";
   }
 
+  get nextStepTitle(): string {
+    const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
+    const next = this.roleTabs[currentIndex + 1];
+    return next ? (this.tabMeta[next]?.title || next) : "next step";
+  }
+
   goToPreviousStep(): void {
     const currentIndex = this.roleTabs.indexOf(this.roleActiveTab);
     const previous = this.roleTabs[currentIndex - 1];

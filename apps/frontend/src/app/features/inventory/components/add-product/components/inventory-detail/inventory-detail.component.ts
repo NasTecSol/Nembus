@@ -15,6 +15,8 @@ interface VariantStockRow {
   sku: string;
   onHand: string;
   reorderLevel: string;
+  reorderQuantity: string;
+  maxStockLevel: string;
 }
 
 interface StockAdjustmentRow {
@@ -264,14 +266,14 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
           storage_location_id: Number(this.inventoryPayload.storage_location_id),
           product_id: Number(this.inventoryPayload.product_id),
           product_variant_id: row.variantId,
-          max_stock_level: String(this.inventoryPayload.max_stock_level || "0"),
+          max_stock_level: String(row.maxStockLevel || this.inventoryPayload.max_stock_level || "0"),
           quantity_allocated: String(this.inventoryPayload.quantity_allocated || "0"),
           quantity_available: String(available),
           quantity_in_transit: String(this.inventoryPayload.quantity_in_transit || "0"),
           quantity_on_hand: String(row.onHand || "0"),
           quantity_on_order: String(this.inventoryPayload.quantity_on_order || "0"),
           reorder_level: String(row.reorderLevel || this.inventoryPayload.reorder_level || "0"),
-          reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
+          reorder_quantity: String(row.reorderQuantity || this.inventoryPayload.reorder_quantity || "0"),
         };
         const request = row.stockId
           ? this.addProductService.updateInventoryStock(row.stockId, payload)
@@ -662,6 +664,8 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         sku: variant.variant_sku,
         onHand: existing?.onHand ?? "0",
         reorderLevel: existing?.reorderLevel ?? "0",
+        reorderQuantity: existing?.reorderQuantity ?? "0",
+        maxStockLevel: existing?.maxStockLevel ?? "0",
       };
     });
 
@@ -749,6 +753,8 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         sku: variant.variant_sku,
         onHand: String(row?.quantity_on_hand ?? 0),
         reorderLevel: String(row?.reorder_level ?? 0),
+        reorderQuantity: String(row?.reorder_quantity ?? 0),
+        maxStockLevel: String(row?.max_stock_level ?? 0),
       };
     });
     this.originalInventorySignature = this.getSingleInventorySignature();
