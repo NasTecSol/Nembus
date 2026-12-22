@@ -315,6 +315,22 @@ export class ZatcaService {
   }
 
   /**
+   * Re-submit a failed ZATCA document to the backend
+   * (POST /api/zatca/transactions/:id/submit or /api/zatca/orders/:id/submit)
+   */
+  async submitDocument(entityType: string, entityId: string): Promise<any> {
+    const type = (entityType || '').trim().toLowerCase();
+    const segment = type === 'sales_order_v2' ? 'orders' : type === 'pos_transaction' ? 'transactions' : '';
+    if (!segment) {
+      throw new Error(`Unsupported ZATCA document entity type: ${entityType}`);
+    }
+    const url = `${this.apiUrl}/api/zatca/${segment}/${encodeURIComponent(entityId)}/submit`;
+    return firstValueFrom(
+      this.http.post<any>(url, {}, { headers: this.getHeaders() })
+    );
+  }
+
+  /**
    * Fetch registered ZATCA devices by store and optional terminal (GET /api/zatca/devices)
    */
   async getDevices(storeId: number, posTerminalId?: number): Promise<ZatcaDeviceItem[]> {

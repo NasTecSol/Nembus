@@ -158,24 +158,11 @@ export class TableManagementComponent implements OnInit {
         this.refreshTables();
       },
       error: (err) => {
-        console.error("Error loading tables from API, falling back to mock details", err);
-        this.tables = this.getMockTables();
+        console.error("Error loading tables from API", err);
+        this.tables = [];
         this.refreshTables();
       }
     });
-  }
-
-  getMockTables(): DiningTable[] {
-    return [
-      { id: 1, storeId: this.storeId, tableNumber: "T-01", tableName: "Table 01", section: "Main Hall", capacity: 4, isActive: true, status: "OCCUPIED", waiterName: "Sarah K.", minutesSinceOrdered: 14, order: { orderId: "ORD-9021", waiter: "Sarah K.", orderTime: "12:45 PM", total: 53.50, items: [{ name: "Spicy Truffle Pasta", quantity: 1, specialInstructions: "Extra parmesan cheese" }] } },
-      { id: 2, storeId: this.storeId, tableNumber: "T-02", tableName: "Table 02", section: "Main Hall", capacity: 2, isActive: true, status: "AVAILABLE" },
-      { id: 3, storeId: this.storeId, tableNumber: "T-03", tableName: "Table 03", section: "Main Hall", capacity: 6, isActive: true, status: "RESERVED", waiterName: "Alex M.", minutesSinceOrdered: 0 },
-      { id: 4, storeId: this.storeId, tableNumber: "T-04", tableName: "Table 04", section: "Terrace", capacity: 4, isActive: true, status: "AVAILABLE" },
-      { id: 5, storeId: this.storeId, tableNumber: "T-05", tableName: "Table 05", section: "VIP Room", capacity: 8, isActive: true, status: "OCCUPIED", waiterName: "Chef David", minutesSinceOrdered: 25, order: { orderId: "ORD-9019", waiter: "Chef David", orderTime: "12:15 PM", total: 75.00, items: [{ name: "Grilled Salmon Fillet", quantity: 2 }] } },
-      { id: 6, storeId: this.storeId, tableNumber: "T-06", tableName: "Table 06", section: "Terrace", capacity: 2, isActive: true, status: "WAITING_PAYMENT", waiterName: "Alex M.", minutesSinceOrdered: 42, order: { orderId: "ORD-9015", waiter: "Alex M.", orderTime: "11:58 AM", total: 18.50, items: [{ name: "Crispy Calamari Rings", quantity: 1 }] } },
-      { id: 7, storeId: this.storeId, tableNumber: "T-07", tableName: "Table 07", section: "Terrace", capacity: 4, isActive: false, status: "INACTIVE" },
-      { id: 8, storeId: this.storeId, tableNumber: "T-20", tableName: "VIP Table 20", section: "VIP Room", capacity: 10, isActive: true, status: "AVAILABLE" }
-    ];
   }
 
   // Reload & filter

@@ -96,7 +96,7 @@ export class RecipesComponent implements OnInit {
     // 1. Load Recipes
     this.restaurantService.getRecipes(this.storeId).subscribe({
       next: (data) => {
-        const items = data && data.length > 0 ? data : this.getMockRecipes();
+        const items = data || [];
         this.recipes = items.map(r => ({
           id: r.id || Math.floor(Math.random() * 1000),
           name: r.recipe_name || r.name || "Untitled Recipe",
@@ -114,7 +114,7 @@ export class RecipesComponent implements OnInit {
       },
       error: (err) => {
         console.error("Error loading recipes", err);
-        this.recipes = this.getMockRecipes();
+        this.recipes = [];
         this.refreshRecipes();
       }
     });
@@ -126,7 +126,7 @@ export class RecipesComponent implements OnInit {
           id: p.id,
           name: p.name,
           sku: p.sku,
-          price: p.inventory?.[0]?.quantity_on_hand ? 1.20 : 0.85, // mock or price helper
+          price: Number((p as { price?: number }).price) || 0,
           uom: p.inventory?.[0]?.uom || "unit"
         })) || [];
         if (products.length > 0) {
@@ -137,15 +137,6 @@ export class RecipesComponent implements OnInit {
         console.error("Error loading product catalog", err);
       }
     });
-  }
-
-  getMockRecipes(): any[] {
-    return [
-      { id: 1, name: "Grilled Truffle Salmon", code: "RSC-MN-012", category: "Main Course", yield_quantity: "4 Portions", cooking_time_min: 15, preparation_time_min: 10, cost: 24.50, price: 35.00, is_active: true },
-      { id: 2, name: "Classic Caesar Salad", code: "RSC-AP-015", category: "Appetizers", yield_quantity: "10 Portions", cooking_time_min: 5, preparation_time_min: 8, cost: 8.20, price: 12.00, is_active: true },
-      { id: 3, name: "Wagyu Beef Wellington", code: "RSC-MN-999", category: "Main Course", yield_quantity: "2 Portions", cooking_time_min: 45, preparation_time_min: 30, cost: 45.00, price: 80.00, is_active: false, is_draft: true },
-      { id: 4, name: "Yuzu Meringue Tart", code: "RSC-DS-012", category: "Desserts", yield_quantity: "12 Portions", cooking_time_min: 25, preparation_time_min: 20, cost: 12.75, price: 18.00, is_active: true },
-    ];
   }
 
   refreshRecipes(): void {
