@@ -94,6 +94,33 @@ const inventoryStockReconcileNaturalKeySQL = `
 
 var errStreamChangesUnimplemented = errors.New("StreamChanges RPC is not implemented by cloud server")
 
+func classifyGRPCSyncError(err error) string {
+	if err == nil {
+		return "none"
+	}
+	message := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(message, "name resolver") || strings.Contains(message, "dns"):
+		return "dns_resolver"
+	case strings.Contains(message, "authentication handshake") || strings.Contains(message, "tls") || strings.Contains(message, "x509"):
+		return "tls_or_authentication"
+	case strings.Contains(message, "connection refused") || strings.Contains(message, "actively refused"):
+		return "connection_refused"
+	case strings.Contains(message, "forcibly closed") || strings.Contains(message, "reset by peer") || strings.Contains(message, "broken pipe"):
+		return "connection_dropped"
+	case strings.Contains(message, "timeout") || strings.Contains(message, "timed out") || strings.Contains(message, "deadline exceeded"):
+		return "timeout"
+	case status.Code(err) == codes.PermissionDenied:
+		return "permission_denied"
+	case status.Code(err) == codes.Unauthenticated:
+		return "unauthenticated"
+	case status.Code(err) == codes.Unavailable:
+		return "server_unavailable"
+	default:
+		return "other"
+	}
+}
+
 // fetchChangesGRPC pulls monotonic change_log events via StreamChanges (Phase 3),
 // falling back to legacy fetchDeltaGRPC only if the cloud server returns codes.Unimplemented.
 // Returns the number of applied events and whether an error occurred.
@@ -132,7 +159,7 @@ func (s *SyncService) fetchChangesGRPC() (int, bool) {
 			return 0, false
 		}
 		telemetry.RecordSyncBatch(telemetryCtx, "pull", s.tenantSlug, "change_log", "error", 0, float64(time.Since(pullStart).Microseconds())/1000.0)
-		log.Printf("[gRPC SYNC] Change-log pull failed: %v", err)
+		log.Printf("[gRPC SYNC] Change-log pull failed: class=%s error=%v", classifyGRPCSyncError(err), err)
 		metaBytes, _ := json.Marshal(map[string]any{
 			"direction":       "pull",
 			"status":          "error",

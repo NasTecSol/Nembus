@@ -38,12 +38,11 @@ func NewAuditEngine(mssql *db.MSSQLClient, cloudClient *transport.CloudClient, s
 // Reconcile runs count and financial-sum checks across all migration domains.
 // runID may be empty — in that case it fetches the latest completed run from SQLite.
 func (a *AuditEngine) Reconcile(ctx context.Context, runID string, orgID int) (*contracts.ReconciliationReport, error) {
-	// Resolve runID to the latest completed full migration run if not supplied,
-	// falling back to GetLatestRun only when no full migration exists yet.
+	// A reconciliation baseline must be a completed full migration run. Falling
+	// back to an arbitrary/latest run makes an absent or partial baseline look
+	// like a source/target mismatch.
 	if runID == "" && a.sqlite != nil {
 		if run, err := a.sqlite.GetLatestCompletedFullRun(ctx); err == nil && run != nil {
-			runID = run.ID
-		} else if run, err := a.sqlite.GetLatestRun(ctx); err == nil && run != nil {
 			runID = run.ID
 		}
 	}
@@ -80,6 +79,24 @@ func (a *AuditEngine) Reconcile(ctx context.Context, runID string, orgID int) (*
 		{contracts.DomainStockMovements, schema.TableOINM, "TransNum"},
 		{contracts.DomainSalesOrders, schema.TableORDR, "DocEntry"},
 		{contracts.DomainIncomingPayments, schema.TableORCT, "DocEntry"},
+	}
+
+	if runID == "" {
+		for _, spec := range countChecks {
+			report.Domains = append(report.Domains, contracts.DomainReconciliation{
+				Domain: spec.domain,
+				Status: "SKIPPED",
+				Notes:  "No completed full-migration baseline is available.",
+			})
+		}
+		report.Domains = append(report.Domains,
+			contracts.DomainReconciliation{Domain: contracts.DomainInventory, Status: "SKIPPED", Notes: "No completed full-migration baseline is available."},
+			contracts.DomainReconciliation{Domain: contracts.DomainInvoices, Status: "SKIPPED", Notes: "No completed full-migration baseline is available."},
+			contracts.DomainReconciliation{Domain: contracts.DomainOutgoingPayments, Status: "SKIPPED", Notes: "No completed full-migration baseline is available."},
+		)
+		report.TotalDomains = len(report.Domains)
+		report.AuditSummary = "Audit skipped: no completed full-migration baseline is available."
+		return report, nil
 	}
 
 	for _, spec := range countChecks {
@@ -252,7 +269,7 @@ func (a *AuditEngine) auditInventorySum(ctx context.Context, runID string) (cont
 
 	sumDiff := 0.0
 	if targetSumVal > 0 {
-		sumDiff = math.Round((targetSumVal - sapSumVal)*100) / 100
+		sumDiff = math.Round((targetSumVal-sapSumVal)*100) / 100
 	}
 
 	return contracts.DomainReconciliation{
@@ -310,7 +327,7 @@ func (a *AuditEngine) auditInvoicesSum(ctx context.Context, runID string, orgID 
 
 	sumDiff := 0.0
 	if targetSumVal > 0 {
-		sumDiff = math.Round((targetSumVal - sapSumVal)*100) / 100
+		sumDiff = math.Round((targetSumVal-sapSumVal)*100) / 100
 	}
 
 	return contracts.DomainReconciliation{
@@ -371,7 +388,7 @@ func (a *AuditEngine) auditVendorPaymentsSum(ctx context.Context, runID string, 
 
 	sumDiff := 0.0
 	if targetSumVal > 0 {
-		sumDiff = math.Round((targetSumVal - sapSumVal)*100) / 100
+		sumDiff = math.Round((targetSumVal-sapSumVal)*100) / 100
 	}
 
 	return contracts.DomainReconciliation{

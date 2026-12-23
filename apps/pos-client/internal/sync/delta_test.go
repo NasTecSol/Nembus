@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -18,6 +19,26 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func TestClassifyGRPCSyncError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "dns", err: errors.New("name resolver error: produced zero addresses"), want: "dns_resolver"},
+		{name: "tls", err: errors.New("authentication handshake failed: context deadline exceeded"), want: "tls_or_authentication"},
+		{name: "timeout", err: errors.New("connection attempt timed out"), want: "timeout"},
+		{name: "dropped", err: errors.New("transport: server forcibly closed"), want: "connection_dropped"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := classifyGRPCSyncError(tt.err); got != tt.want {
+				t.Fatalf("classifyGRPCSyncError()=%q want %q", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestDeltaDataAndWatermarkCommitTogether(t *testing.T) {
 	dsn := os.Getenv("NEMBUS_SYNC_TEST_DATABASE_URL")

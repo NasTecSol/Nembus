@@ -148,6 +148,9 @@ func (s *Server) setupRoutes() {
 		api.POST("/onboarding/sap-entities", s.handleOnboardingSAPEntities)
 		api.POST("/onboarding/login", s.handleOnboardingLogin)
 		api.POST("/onboarding/complete", s.handleOnboardingComplete)
+		api.POST("/onboarding/change-store", s.handleOnboardingChangeStore)
+		api.POST("/onboarding/reset/clean", s.handleCleanReset)
+		api.POST("/onboarding/reset/hard", s.handleHardReset)
 		api.GET("/sap/price-lists", s.handleGetSAPPriceLists)
 
 		// Connection & Schema Discovery
@@ -158,6 +161,7 @@ func (s *Server) setupRoutes() {
 
 		// Upstream & Downstream Sync Management
 		api.GET("/sync/status", s.handleGetSyncStatus)
+		api.GET("/operations/dashboard", s.handleOperationsDashboard)
 		api.POST("/sync/downstream/run", s.handleRunDownstreamSync)
 		api.POST("/sync/upstream/run", s.handleRunUpstreamSync)
 		api.GET("/sync/upstream/outbox", s.handleGetUpstreamOutbox)
@@ -1154,6 +1158,126 @@ func (s *Server) handleOnboardingLogin(c *gin.Context) {
 	})
 }
 
+func (s *Server) handleOnboardingChangeStore(c *gin.Context) {
+	var req struct {
+		TenantSlug          string `json:"tenant_slug"`
+		SAPStoreCode        string `json:"sap_store_code"`
+		NembusStoreID       int    `json:"nembus_store_id"`
+		DefaultCustomerCode string `json:"default_customer_code"`
+		PriceListNum        int64  `json:"default_price_list_num"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "Invalid change-store payload: " + err.Error()})
+		return
+	}
+	req.SAPStoreCode = strings.TrimSpace(req.SAPStoreCode)
+	req.TenantSlug = strings.TrimSpace(req.TenantSlug)
+	if req.SAPStoreCode == "" || req.NembusStoreID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "sap_store_code and nembus_store_id are required"})
+		return
+	}
+
+	current := config.Get()
+	previous := *current
+	if req.TenantSlug != "" {
+		current.TenantSlug = req.TenantSlug
+	}
+	current.DefaultStoreCode = req.SAPStoreCode
+	current.NembusStoreID = req.NembusStoreID
+	if req.DefaultCustomerCode != "" {
+		current.DefaultCustomerCode = strings.TrimSpace(req.DefaultCustomerCode)
+	}
+	if req.PriceListNum > 0 {
+		current.DefaultPriceListNum = req.PriceListNum
+	}
+	if err := config.SaveConfig(current); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": "Failed to save store mapping: " + err.Error()})
+		return
+	}
+	s.cfg = current
+	if s.engine != nil {
+		s.engine.UpdateCloudConfig(current.Cloud)
+		s.engine.UpdateMSSQLConfig(current.MSSQL)
+	}
+	if s.cloudClient != nil {
+		s.cloudClient.UpdateConfig(current.Cloud)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Store mapping updated",
+		"previous": gin.H{
+			"default_store_code": previous.DefaultStoreCode,
+			"nembus_store_id":    previous.NembusStoreID,
+		},
+		"config": current.Sanitized(),
+	})
+}
+
+func (s *Server) resetLocalOnboardingState(c *gin.Context, hard bool) {
+	s.setDownstreamAutoActive(false)
+	s.setUpstreamAutoActive(false)
+
+	s.upstreamMu.Lock()
+	if s.upstreamSync != nil {
+		_ = s.upstreamSync.Close()
+		s.upstreamSync = nil
+	}
+	s.upstreamMu.Unlock()
+
+	if s.sqlite == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": "Local state store is unavailable"})
+		return
+	}
+	if err := s.sqlite.ClearRuntimeState(c.Request.Context()); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": "Failed to clear local runtime state: " + err.Error()})
+		return
+	}
+
+	reset, err := config.ResetToDefaults(true)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "error": "Failed to reset local configuration: " + err.Error()})
+		return
+	}
+	s.cfg = reset
+	if s.engine != nil {
+		s.engine.UpdateCloudConfig(reset.Cloud)
+		s.engine.UpdateMSSQLConfig(reset.MSSQL)
+	}
+	if s.cloudClient != nil {
+		s.cloudClient.UpdateConfig(reset.Cloud)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"mode":    map[bool]string{true: "hard", false: "clean"}[hard],
+		"message": "Local SAP Agent state cleared. Start the onboarding wizard again.",
+		"preserved": gin.H{
+			"cloud_base_url": reset.Cloud.BaseURL,
+		},
+		"config": reset.Sanitized(),
+	})
+}
+
+func (s *Server) handleCleanReset(c *gin.Context) {
+	s.resetLocalOnboardingState(c, false)
+}
+
+func (s *Server) handleHardReset(c *gin.Context) {
+	var req struct {
+		Confirmation string `json:"confirmation"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "Invalid hard-reset payload"})
+		return
+	}
+	if strings.TrimSpace(req.Confirmation) != "HARD RESET" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "confirmation must equal HARD RESET"})
+		return
+	}
+	s.resetLocalOnboardingState(c, true)
+}
+
 func (s *Server) handleOnboardingComplete(c *gin.Context) {
 	var req struct {
 		MSSQL                     config.MSSQLConfig        `json:"mssql"`
@@ -1444,6 +1568,10 @@ func (s *Server) handleGetDomains(c *gin.Context) {
 }
 
 func (s *Server) handleGetSyncStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, s.buildSyncStatusSnapshot(c))
+}
+
+func (s *Server) buildSyncStatusSnapshot(c *gin.Context) gin.H {
 	cfg := config.Get()
 
 	posted, held, errors, lastFlush, _ := s.sqlite.GetUpstreamStats(c.Request.Context())
@@ -1514,7 +1642,7 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 	}
 
 	// Compute sync state
-	c.JSON(http.StatusOK, gin.H{
+	return gin.H{
 		"downstream": gin.H{
 			"status":            downstreamStatus,
 			"interval_seconds":  cfg.DownstreamIntervalSec,
@@ -1544,6 +1672,67 @@ func (s *Server) handleGetSyncStatus(c *gin.Context) {
 			"last_audit_score":  reconcileScore,
 			"last_audit_status": reconcileStatus,
 			"last_audit_time":   reconcileTime,
+		},
+	}
+}
+
+func (s *Server) handleOperationsDashboard(c *gin.Context) {
+	cfg := config.Get()
+
+	mssqlHealth := "unconfigured"
+	if cfg.MSSQL.Host != "" {
+		mssqlHealth = "unreachable"
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+		client, err := db.NewMSSQLClient(cfg.MSSQL)
+		if err == nil {
+			if err := client.Ping(ctx); err == nil {
+				mssqlHealth = "connected"
+			}
+			client.Close()
+		}
+		cancel()
+	}
+
+	cloudHealth := "unconfigured"
+	if cfg.Cloud.BaseURL != "" {
+		cloudHealth = "unreachable"
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+		ok, _, err := transport.NewCloudClient(cfg.Cloud).PingCloud(ctx)
+		if err == nil && ok {
+			cloudHealth = "connected"
+		}
+		cancel()
+	}
+
+	s.statusMu.RLock()
+	reconciliationReport := s.lastReconcileReport
+	s.statusMu.RUnlock()
+
+	var reconciliationDomains interface{} = []interface{}{}
+	if reconciliationReport != nil {
+		reconciliationDomains = reconciliationReport.Domains
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"generated_at": time.Now().UTC(),
+		"tenant": gin.H{
+			"slug":         cfg.TenantSlug,
+			"name":         cfg.TenantName,
+			"sap_company":  cfg.SAPCompanyDB,
+			"nembus_store": cfg.NembusStoreID,
+			"onboarding":   cfg.OnboardingCompleted,
+		},
+		"health": gin.H{
+			"mssql":        cfg.MSSQL.Host != "",
+			"cloud":        cfg.Cloud.BaseURL != "",
+			"mssql_status": mssqlHealth,
+			"cloud_status": cloudHealth,
+			"agent":        "online",
+		},
+		"sync": s.buildSyncStatusSnapshot(c),
+		"reconciliation": gin.H{
+			"report":  reconciliationReport,
+			"domains": reconciliationDomains,
 		},
 	})
 }

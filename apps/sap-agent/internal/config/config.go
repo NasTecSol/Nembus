@@ -41,37 +41,37 @@ type CloudConfig struct {
 }
 
 type AgentConfig struct {
-	Version              string      `json:"version,omitempty"`
-	Port                 int         `json:"port"`
-	SQLitePath           string      `json:"sqlite_path"`
-	BatchSize            int         `json:"batch_size"`
-	MaxConcurrency       int         `json:"max_concurrency"`
+	Version        string `json:"version,omitempty"`
+	Port           int    `json:"port"`
+	SQLitePath     string `json:"sqlite_path"`
+	BatchSize      int    `json:"batch_size"`
+	MaxConcurrency int    `json:"max_concurrency"`
 	// DefaultStoreCode is assigned to imported cashiers when SAP has no store mapping.
 	// Defaults to "01" if empty.
-	DefaultStoreCode     string      `json:"default_store_code"`
+	DefaultStoreCode string `json:"default_store_code"`
 	// DefaultCustomerCode is the fallback SAP CardCode used for walk-in or unmapped customers.
 	// Must be configured per tenant (no hardcoded default).
-	DefaultCustomerCode  string      `json:"default_customer_code"`
+	DefaultCustomerCode string `json:"default_customer_code"`
 	// NembusStoreID identifies the Nembus retail store polled for POS upstream transactions.
 	// Defaults to 1 if unset.
-	NembusStoreID        int         `json:"nembus_store_id"`
+	NembusStoreID int `json:"nembus_store_id"`
 	// DefaultPriceListNum is the SAP OPLN.ListNum marked as is_default = true in Nembus
 	// and used as the default selling price list for POS/Service Layer sync.
 	// Must map to a selling type ("retail", "wholesale", "promotional"), never "base" or "purchase".
-	DefaultPriceListNum  int64            `json:"default_price_list_num,omitempty"`
+	DefaultPriceListNum int64 `json:"default_price_list_num,omitempty"`
 	// PriceListMappings maps SAP OPLN.ListNum -> Nembus price_list_type
 	// ("base", "purchase", "retail", "wholesale", "promotional").
-	PriceListMappings    map[int64]string `json:"price_list_mappings,omitempty"`
+	PriceListMappings map[int64]string `json:"price_list_mappings,omitempty"`
 	// CashierDrawerLimit is the default cash drawer limit for imported cashiers. Defaults to 5000.
-	CashierDrawerLimit   float64     `json:"cashier_drawer_limit"`
+	CashierDrawerLimit float64 `json:"cashier_drawer_limit"`
 	// CashierDiscountLimit is the default max discount % for imported cashiers. Defaults to 20.
-	CashierDiscountLimit float64     `json:"cashier_discount_limit"`
+	CashierDiscountLimit float64 `json:"cashier_discount_limit"`
 	// InvoiceStartDate is the starting date for the invoice window loop (format "YYYY-MM-DD").
 	// If empty, defaults to "2000-01-01". Set e.g. to "2023-01-01" to resume an interrupted migration.
-	InvoiceStartDate       string      `json:"invoice_start_date,omitempty"`
+	InvoiceStartDate string `json:"invoice_start_date,omitempty"`
 	// StockMovementStartDate is the starting date for the stock movement window loop (format "YYYY-MM-DD").
 	// If empty, defaults to "2024-01-01". Set e.g. to "2024-03-01" to resume an interrupted migration.
-	StockMovementStartDate string      `json:"stock_movement_start_date,omitempty"`
+	StockMovementStartDate string `json:"stock_movement_start_date,omitempty"`
 
 	// Onboarding & Multi-Tenant Setup
 	OnboardingCompleted bool   `json:"onboarding_completed"`
@@ -80,31 +80,31 @@ type AgentConfig struct {
 	SAPCompanyDB        string `json:"sap_company_db"`
 
 	// Security & System User Mapping
-	MigratorUser     string `json:"migrator_user"`     // Default: "Migrator"
-	MigratorPassword string `json:"migrator_password"` // Default: "Migrator"
-	MigratorRole     string `json:"migrator_role"`     // Default: "auto-user"
-	MigratorToken    string `json:"migrator_token"`    // JWT or API Key token
-	SAPUserMapping      string `json:"sap_user_mapping"`       // SAP Operator mapped to Migrator
-	SAPPassword         string `json:"sap_password,omitempty"` // SAP Service Layer password (falls back to MSSQL password if empty)
+	MigratorUser           string `json:"migrator_user"`          // Default: "Migrator"
+	MigratorPassword       string `json:"migrator_password"`      // Default: "Migrator"
+	MigratorRole           string `json:"migrator_role"`          // Default: "auto-user"
+	MigratorToken          string `json:"migrator_token"`         // JWT or API Key token
+	SAPUserMapping         string `json:"sap_user_mapping"`       // SAP Operator mapped to Migrator
+	SAPPassword            string `json:"sap_password,omitempty"` // SAP Service Layer password (falls back to MSSQL password if empty)
 	SAPBranchID            int    `json:"sap_branch_id,omitempty"`
 	SAPInvoiceSeries       int    `json:"sap_invoice_series,omitempty"`
 	SAPCreditMemoSeries    int    `json:"sap_credit_memo_series,omitempty"`
 	SAPPaymentSeries       int    `json:"sap_payment_series,omitempty"`
-	SAPCashAccount         string            `json:"sap_cash_account,omitempty"`
-	SAPCardAccount         string            `json:"sap_card_account,omitempty"`
-	SAPBankTransferAccount string            `json:"sap_bank_transfer_account,omitempty"`
-	SAPCreditCardCode      int               `json:"sap_credit_card_code,omitempty"`
-	SAPPaymentMethodCode   int               `json:"sap_payment_method_code,omitempty"`
+	SAPCashAccount         string `json:"sap_cash_account,omitempty"`
+	SAPCardAccount         string `json:"sap_card_account,omitempty"`
+	SAPBankTransferAccount string `json:"sap_bank_transfer_account,omitempty"`
+	SAPCreditCardCode      int    `json:"sap_credit_card_code,omitempty"`
+	SAPPaymentMethodCode   int    `json:"sap_payment_method_code,omitempty"`
 
 	// Business Partner auto-provisioning for customers created in Nembus/POS.
-	SAPBPAutoCreate       bool    `json:"sap_bp_auto_create,omitempty"`
-	SAPBPGroupCode        int     `json:"sap_bp_group_code,omitempty"`
-	SAPBPSeries           int     `json:"sap_bp_series,omitempty"`
-	SAPBPCurrency         string  `json:"sap_bp_currency,omitempty"`
-	SAPBPPaymentTermsCode int     `json:"sap_bp_payment_terms_code,omitempty"`
-	SAPBPCreditLimit      float64 `json:"sap_bp_credit_limit,omitempty"`
-	SAPBPTaxGroup         string  `json:"sap_bp_tax_group,omitempty"`
-	SAPPaymentAccounts     map[string]string `json:"sap_payment_accounts,omitempty"`
+	SAPBPAutoCreate       bool              `json:"sap_bp_auto_create,omitempty"`
+	SAPBPGroupCode        int               `json:"sap_bp_group_code,omitempty"`
+	SAPBPSeries           int               `json:"sap_bp_series,omitempty"`
+	SAPBPCurrency         string            `json:"sap_bp_currency,omitempty"`
+	SAPBPPaymentTermsCode int               `json:"sap_bp_payment_terms_code,omitempty"`
+	SAPBPCreditLimit      float64           `json:"sap_bp_credit_limit,omitempty"`
+	SAPBPTaxGroup         string            `json:"sap_bp_tax_group,omitempty"`
+	SAPPaymentAccounts    map[string]string `json:"sap_payment_accounts,omitempty"`
 
 	// Pipeline Scheduling & Automation
 	DownstreamIntervalSec     int  `json:"downstream_interval_sec"`     // Default 300s (5m)
@@ -127,27 +127,27 @@ var (
 
 func DefaultConfig() *AgentConfig {
 	return &AgentConfig{
-		Port:                 17890,
-		SQLitePath:           "agent.db",
-		BatchSize:            500,
-		MaxConcurrency:       4,
-		DefaultStoreCode:     "01",
-		DefaultCustomerCode:  "",
-		NembusStoreID:        1,
-		DefaultPriceListNum:  0,
-		PriceListMappings:    map[int64]string{},
-		CashierDrawerLimit:   5000,
-		CashierDiscountLimit: 20,
-		InvoiceStartDate:     "2000-01-01",
-		OnboardingCompleted:  false,
-		TenantSlug:          "default",
-		TenantName:          "Default Tenant",
-		SAPCompanyDB:        "",
-		MigratorUser:        "Migrator",
-		MigratorPassword:    "Migrator",
-		MigratorRole:        "auto-user",
-		MigratorToken:       "",
-		SAPUserMapping:      "manager",
+		Port:                      17890,
+		SQLitePath:                "agent.db",
+		BatchSize:                 500,
+		MaxConcurrency:            4,
+		DefaultStoreCode:          "01",
+		DefaultCustomerCode:       "",
+		NembusStoreID:             1,
+		DefaultPriceListNum:       0,
+		PriceListMappings:         map[int64]string{},
+		CashierDrawerLimit:        5000,
+		CashierDiscountLimit:      20,
+		InvoiceStartDate:          "2000-01-01",
+		OnboardingCompleted:       false,
+		TenantSlug:                "default",
+		TenantName:                "Default Tenant",
+		SAPCompanyDB:              "",
+		MigratorUser:              "Migrator",
+		MigratorPassword:          "Migrator",
+		MigratorRole:              "auto-user",
+		MigratorToken:             "",
+		SAPUserMapping:            "manager",
 		DownstreamIntervalSec:     300,
 		UpstreamIntervalSec:       60,
 		ReconciliationIntervalSec: 3600,
@@ -308,6 +308,25 @@ func SaveConfig(cfg *AgentConfig) error {
 
 	globalConfig = cfg
 	return nil
+}
+
+// ResetToDefaults clears tenant and integration state. preserveCloudEndpoint keeps
+// only the operator-selected Cloud base URL and timeout so a new wizard run can
+// resume without guessing the deployment endpoint.
+func ResetToDefaults(preserveCloudEndpoint bool) (*AgentConfig, error) {
+	current := Get()
+	reset := DefaultConfig()
+	if preserveCloudEndpoint {
+		reset.Cloud.BaseURL = current.Cloud.BaseURL
+		reset.Cloud.TimeoutSeconds = current.Cloud.TimeoutSeconds
+		if reset.Cloud.TimeoutSeconds <= 0 {
+			reset.Cloud.TimeoutSeconds = 60
+		}
+	}
+	if err := SaveConfig(reset); err != nil {
+		return nil, err
+	}
+	return reset, nil
 }
 
 // MaskedSecret is the sentinel value returned by Sanitized() for configured secrets.
