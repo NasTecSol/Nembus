@@ -47,7 +47,14 @@ export function toApprovalPolicyPayload(
 
 @Injectable({ providedIn: 'root' })
 export class ApprovalPolicyService {
-  private readonly url = `${environment.baseUrl}/api/approvals/policies`;
+  private readonly baseUrl =
+    !environment.production &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '9876'
+      ? ''
+      : environment.baseUrl;
+  private readonly url = `${this.baseUrl}/api/approvals/policies`;
   constructor(private readonly http: HttpClient) {}
 
   list(): Observable<ApiApprovalPolicy[]> {

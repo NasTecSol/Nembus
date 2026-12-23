@@ -5,8 +5,10 @@
   <section class="pb-5">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
       <div>
-        <h3 class="text-base font-semibold text-slate-900">1. Packaging &amp; units</h3>
-        <p class="mt-0.5 text-sm text-slate-500">Build each pack from the unit before it.</p>
+        <h3 class="text-base font-semibold text-slate-900">1. UOM conversion</h3>
+        <p class="mt-0.5 text-sm text-slate-500">
+          {{ isEditMode ? 'Add packaging units or update their conversion factors.' : 'Build each pack from the unit before it.' }}
+        </p>
       </div>
       <span class="text-xs font-medium text-slate-500">
         <span translate>PRICING.BASE_UNIT_LABEL</span>:
@@ -16,7 +18,7 @@
 
     <div class="mt-4 space-y-3">
       <!-- Packaging Templates (Searchable Dropdown) + Add Pack Unit Button -->
-      <div class="flex flex-wrap items-center justify-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
+      <div *ngIf="!isEditMode" class="flex flex-wrap items-center justify-start gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
         <span class="shrink-0 text-xs font-medium text-slate-600">Apply a packaging template:</span>
         <div class="flex w-full max-w-md items-center gap-2">
           <div class="relative flex-1">
@@ -87,14 +89,14 @@
                 <th class="px-3.5 py-2">Pack unit</th>
                 <th class="w-56 px-3.5 py-2">Conversion</th>
                 <th class="px-3.5 py-2">Parent unit</th>
-                <th *ngIf="!selectedPackagingTemplate" class="w-12 px-3.5 py-2 text-right"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr *ngFor="let row of uomRows; let i = index">
                 <td class="px-3.5 py-2">
                   <select class="input w-full border-slate-200" [(ngModel)]="row.uomId"
-                    [name]="'uom_' + i" (ngModelChange)="onUomChange(i)">
+                    [name]="'uom_' + i" (ngModelChange)="onUomChange(i)"
+                    [disabled]="isEditMode && !!row.conversionId">
                     <option value="" translate>PRICING.SELECT_UOM</option>
                     <option *ngFor="let u of uomOptions" [value]="u.value">{{ u.label }}</option>
                   </select>
@@ -109,16 +111,10 @@
                 </td>
                 <td class="px-3.5 py-2">
                   <select class="input w-full border-slate-200" [(ngModel)]="row.convUnit" [name]="'convUnit_' + i"
-                    (ngModelChange)="syncPackPricesFromBase(false, false)" [disabled]="i === 0">
+                    (ngModelChange)="syncPackPricesFromBase(false, false)"
+                    [disabled]="i === 0 || (isEditMode && !!row.conversionId)">
                     <option *ngFor="let opt of getConvUnitOptions(i)" [value]="opt">{{ opt }}</option>
                   </select>
-                </td>
-                <td *ngIf="!selectedPackagingTemplate" class="px-3.5 py-2 text-right">
-                  <button type="button"
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                    (click)="removeUomRow(i)" aria-label="Remove pack">
-                    <i class="fa fa-trash"></i>
-                  </button>
                 </td>
               </tr>
             </tbody>
@@ -126,15 +122,24 @@
         </div>
       </div>
 
-      <div *ngIf="uomRows.length > 0 && !selectedPackagingTemplate" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <button type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-selectedobj/30 bg-white px-3 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/10"
-          (click)="addUomRow()">
-          <i class="fa fa-plus text-[10px]"></i>
-          <span>Add level</span>
-        </button>
+      <div *ngIf="(uomRows.length > 0 || isEditMode) && !selectedPackagingTemplate" class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-selectedobj/30 bg-white px-3 text-xs font-semibold text-selectedobj transition hover:bg-selectedobj/10"
+            (click)="addUomRow()">
+            <i class="fa fa-plus text-[10px]"></i>
+            <span>{{ isEditMode ? 'Add packaging unit' : 'Add level' }}</span>
+          </button>
+          <button *ngIf="isEditMode" type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-selectedobj px-3 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="isUpdatingUomConversions || !hasUomConversionChanges"
+            (click)="updateUomConversionsOnly()">
+            <i class="fa fa-balance-scale text-[10px]" aria-hidden="true"></i>
+            {{ isUpdatingUomConversions ? 'Updating…' : 'Update UOM conversions' }}
+          </button>
+        </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div *ngIf="!isEditMode" class="flex flex-wrap items-center gap-3">
           <label class="m-0 inline-flex h-8 cursor-pointer items-center gap-2 text-xs font-medium leading-none text-slate-600">
             <input type="checkbox" class="peer sr-only" [(ngModel)]="saveAsTemplate" [ngModelOptions]="{ standalone: true }" />
             <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-selectedobj after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition peer-checked:after:translate-x-4"></span>
@@ -228,8 +233,9 @@
                     [name]="'baseBarcode_' + i" [placeholder]="'INVENTORY.ENTER' | translate" />
                 </td>
                 <td class="px-3.5 py-2.5 text-right">
-                  <button *ngIf="pricingRows.length > 1" type="button"
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                  <button *ngIf="pricingRows.length > 1 || (isEditMode && row.id)" type="button"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    [disabled]="row.isDeleting"
                     (click)="removePricingRow(i)" aria-label="Remove price row" title="Remove price row">
                     <i class="fa fa-trash" aria-hidden="true"></i>
                   </button>
@@ -261,15 +267,11 @@
   ══════════════════════════════════════════════════════════════════════════ -->
   <div class="mt-6 flex min-h-10 flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
     <ng-container *ngIf="isEditMode; else createPricingAction">
-      <button class="wizard-edit-action wizard-edit-action-secondary" type="button" (click)="updateUomConversionsOnly()">
-        <i class="fa fa-exchange-alt" aria-hidden="true"></i>
-        Update UOM conversions
-      </button>
-      <button class="wizard-edit-action wizard-edit-action-secondary" type="button" (click)="updateBarcodesOnly()">
+      <button class="wizard-edit-action wizard-edit-action-secondary" type="button" [disabled]="!hasBarcodeChanges" (click)="updateBarcodesOnly()">
         <i class="fa fa-barcode" aria-hidden="true"></i>
         Update barcodes
       </button>
-      <button class="wizard-edit-action wizard-edit-action-primary" type="button" (click)="updatePricesOnly()">
+      <button class="wizard-edit-action wizard-edit-action-primary" type="button" [disabled]="!hasPriceChanges" (click)="updatePricesOnly()">
         <i class="fa fa-save" aria-hidden="true"></i>
         Update prices
       </button>
@@ -277,5 +279,47 @@
     <ng-template #createPricingAction>
       <button class="btn-primary h-10 !w-auto px-6" type="button" (click)="onSubmit()" translate>INVENTORY.SUBMIT</button>
     </ng-template>
+  </div>
+
+  <div
+    *ngIf="pendingPriceDelete as priceToDelete"
+    class="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+    (click)="cancelPriceDelete()"
+  >
+    <div
+      class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-price-title"
+      aria-describedby="delete-price-description"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+        <i class="fa fa-trash" aria-hidden="true"></i>
+      </div>
+      <h3 id="delete-price-title" class="text-lg font-semibold text-slate-900">Delete price?</h3>
+      <p id="delete-price-description" class="mt-2 text-sm text-slate-600">
+        This price will be permanently deleted. This action cannot be undone.
+      </p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          [disabled]="priceToDelete.isDeleting"
+          (click)="cancelPriceDelete()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+          [disabled]="priceToDelete.isDeleting"
+          (click)="confirmPriceDelete()"
+        >
+          <i *ngIf="priceToDelete.isDeleting" class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+          {{ priceToDelete.isDeleting ? 'Deleting…' : 'Delete price' }}
+        </button>
+      </div>
+    </div>
   </div>
 </div>

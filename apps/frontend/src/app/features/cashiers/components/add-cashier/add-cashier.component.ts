@@ -8,11 +8,12 @@ import { Subscription } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 @Component({
   selector: 'app-add-cashier',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './add-cashier.component.html',
   styleUrl: './add-cashier.component.scss'
 })

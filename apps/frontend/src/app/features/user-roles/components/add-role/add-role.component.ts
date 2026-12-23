@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { forkJoin } from 'rxjs';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 interface Module {
   id: string;
@@ -47,7 +48,7 @@ interface RoleTemplate {
 @Component({
   selector: 'app-add-role',
   standalone: true,
-  imports: [CommonModule, TranslateModule, FormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule, ...ERP_UI_KIT],
   templateUrl: './add-role.component.html',
   styleUrl: './add-role.component.scss'
 })

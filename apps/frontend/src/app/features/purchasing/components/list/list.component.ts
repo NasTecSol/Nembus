@@ -3,10 +3,11 @@ import { Component, OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 @Component({
   selector: "app-list",
-  imports: [CommonModule, TranslateModule, FormsModule, RouterLink],
+  imports: [CommonModule, TranslateModule, FormsModule, RouterLink, ...ERP_UI_KIT],
   templateUrl: "./list.component.html",
 })
 export class ListComponent implements OnInit {

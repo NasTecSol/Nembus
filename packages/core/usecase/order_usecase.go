@@ -25,6 +25,12 @@ func (uc *OrderUseCase) SetRepository(repo *repository.Queries) {
 	uc.repo = repo
 }
 
+// WithRepository returns a request-scoped use case bound to repo, so concurrent
+// requests never share mutable repository state.
+func (uc *OrderUseCase) WithRepository(repo *repository.Queries) *OrderUseCase {
+	return &OrderUseCase{repo: repo}
+}
+
 func (uc *OrderUseCase) repoOrErr() *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)

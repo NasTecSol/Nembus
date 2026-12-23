@@ -19,7 +19,7 @@
         <button
           (click)="handleReset()"
           [disabled]="!hasChanges || isSaving"
-          class="btn-secondary flex items-center gap-2"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           [ngClass]="{ 'opacity-50 cursor-not-allowed': !hasChanges || isSaving }">
           <i class="fa fa-rotate-left"></i>
           <span>{{ 'PERMISSION_MATRIX.RESET' | translate }}</span>
@@ -81,7 +81,7 @@
             </option>
           </select>
           <button (click)="exportPermissions()"
-            class="btn-secondary flex items-center gap-2">
+            class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
             <i class="fa fa-download"></i>
             <span>{{ 'PERMISSION_MATRIX.EXPORT' | translate }}</span>
           </button>

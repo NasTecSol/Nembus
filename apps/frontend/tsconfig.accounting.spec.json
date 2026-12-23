@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/services/accounting-v1.service.spec.ts",
+    "src/app/core/services/org-policies.service.spec.ts",
+    "src/app/core/services/rfq.service.spec.ts",
+    "src/app/shared/ui-kit/erp-ui-kit.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

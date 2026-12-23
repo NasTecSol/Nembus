@@ -1,10 +1,205 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>DASHBOARD.STORE_DASHBOARD</h2>
-    </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Store Dashboard Component - Submenu ID: {{ submenuId }}, Code: {{ submenuCode }}</p>
-    </div>
+<app-erp-page-shell
+  title="Store Dashboard"
+  [subtitle]="selectedStore ? selectedStore.name + ' (' + selectedStore.code + ')' : 'Select a store to inspect its performance'"
+>
+  <button
+    actions
+    type="button"
+    (click)="reload()"
+    [disabled]="loading || selectedStoreId === null"
+    class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+  >
+    <i class="fa fa-refresh" aria-hidden="true"></i>
+    Refresh
+  </button>
+
+  <div filters class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      Store
+      <select
+        [value]="selectedStoreId ?? ''"
+        (change)="onStoreChange($event)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-800 focus:border-sky-400 focus:outline-none"
+      >
+        <option *ngIf="!stores.length" value="">No stores available</option>
+        <option *ngFor="let store of stores; trackBy: trackByStoreId" [value]="store.id">
+          {{ store.name }} ({{ store.code }})
+        </option>
+      </select>
+    </label>
+
+    <label class="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      Business date
+      <input
+        type="date"
+        [value]="selectedDate"
+        (change)="onDateChange($event)"
+        class="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-800 focus:border-sky-400 focus:outline-none"
+      />
+    </label>
   </div>
-</section>
+
+  <div
+    *ngIf="error"
+    role="alert"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700"
+  >
+    <span>{{ error }}</span>
+    <button
+      type="button"
+      (click)="reload()"
+      class="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+    >
+      Retry
+    </button>
+  </div>
+
+  <div
+    *ngIf="loading"
+    class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm"
+  >
+    Loading store dashboard...
+  </div>
+
+  <ng-container *ngIf="!loading && !error && snapshot">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sales ({{ snapshot.dateIso }})</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.invoiceStats.total_billed | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.invoiceStats.total_invoices }} invoice(s)
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Collected / Outstanding</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">
+          {{ snapshot.invoiceStats.total_paid | number: '1.2-2' }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          Outstanding {{ snapshot.invoiceStats.total_outstanding | number: '1.2-2' }}
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cashier Sessions</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.openSessions.length }} open</p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.todayClosedSessions.length }} closed on {{ snapshot.dateIso }} ·
+          {{ snapshot.todayClosingsTotal | number: '1.2-2' }}
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Orders &amp; Stock</p>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ snapshot.orders.length }}</p>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ snapshot.ordersValue | number: '1.2-2' }} order value ·
+          {{ snapshot.lowStockTotal }} low stock of {{ snapshot.trackedStockTotal }} tracked
+        </p>
+      </div>
+    </div>
+
+    <!-- Active cashier sessions -->
+    <app-erp-table-card
+      [empty]="snapshot.openSessions.length === 0"
+      emptyTitle="No open cashier sessions"
+      emptyDescription="Sessions opened on this store's POS terminals will appear here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Session</th>
+            <th class="px-4 py-3">Cashier</th>
+            <th class="px-4 py-3">Opened</th>
+            <th class="px-4 py-3 text-right">Opening balance</th>
+            <th class="px-4 py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let session of snapshot.openSessions; trackBy: trackBySessionId">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ session.session_number }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ sessionCashierLabel(session) }}</td>
+            <td class="px-4 py-3 text-slate-600">
+              {{ session.opening_time ? (session.opening_time | date: 'medium') : '—' }}
+            </td>
+            <td class="px-4 py-3 text-right text-slate-600">
+              {{ session.opening_balance ?? 0 | number: '1.2-2' }}
+            </td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill [status]="session.status || 'open'"></app-erp-status-pill>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+
+    <!-- Low stock -->
+    <app-erp-table-card
+      [empty]="snapshot.lowStockItems.length === 0"
+      emptyTitle="No low-stock products"
+      emptyDescription="Products below the reorder threshold for this store appear here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Product</th>
+            <th class="px-4 py-3">SKU</th>
+            <th class="px-4 py-3 text-right">Available</th>
+            <th class="px-4 py-3">UOM</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let item of snapshot.lowStockItems; trackBy: trackBySku">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ item.name }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ item.sku }}</td>
+            <td class="px-4 py-3 text-right font-semibold text-rose-600">
+              {{ item.available_stock ?? 0 }}
+            </td>
+            <td class="px-4 py-3 text-slate-600">{{ item.base_uom_code || item.base_uom_name || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+
+    <!-- Recent orders -->
+    <app-erp-table-card
+      [empty]="recentOrders.length === 0"
+      emptyTitle="No sales orders for this store"
+      emptyDescription="Orders assigned to this store will appear here."
+    >
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">Order</th>
+            <th class="px-4 py-3">Customer</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Payment</th>
+            <th class="px-4 py-3">Date</th>
+            <th class="px-4 py-3 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let order of recentOrders; trackBy: trackByOrderId">
+            <td class="px-4 py-3 font-medium text-slate-800">{{ order.order_number }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ order.customer_name || '—' }}</td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill [status]="order.order_status || 'unknown'"></app-erp-status-pill>
+            </td>
+            <td class="px-4 py-3">
+              <app-erp-status-pill [status]="order.payment_status || 'unknown'"></app-erp-status-pill>
+            </td>
+            <td class="px-4 py-3 text-slate-600">
+              {{ order.order_date ? (order.order_date | date: 'mediumDate') : '—' }}
+            </td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900">
+              {{ order.total_amount ?? 0 | number: '1.2-2' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </app-erp-table-card>
+  </ng-container>
+</app-erp-page-shell>

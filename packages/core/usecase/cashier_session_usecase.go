@@ -113,6 +113,25 @@ func (uc *CashierSessionUseCase) GetCashierSessions(ctx context.Context, arg rep
 	return utils.NewResponse(utils.CodeOK, "cashier sessions fetched successfully", sessions)
 }
 
+// GetCashierSessionsByStore returns every cashier session for a store, newest first.
+// Empty stores return 200 with an empty list (never 404).
+func (uc *CashierSessionUseCase) GetCashierSessionsByStore(ctx context.Context, storeID int32) *repository.Response {
+	if resp := uc.repoOrErr(); resp != nil {
+		return resp
+	}
+	if storeID <= 0 {
+		return utils.NewResponse(utils.CodeBadReq, "invalid store_id", nil)
+	}
+	sessions, err := uc.repo.GetCashierSessionsByStore(ctx, storeID)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to get cashier sessions for store", err.Error())
+	}
+	if sessions == nil {
+		sessions = []repository.GetCashierSessionsByStoreRow{}
+	}
+	return utils.NewResponse(utils.CodeOK, "cashier sessions fetched successfully", sessions)
+}
+
 func (uc *CashierSessionUseCase) SetSessionOpenedSupervisor(ctx context.Context, sessionID uuid.UUID, supervisorUserID int32) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp

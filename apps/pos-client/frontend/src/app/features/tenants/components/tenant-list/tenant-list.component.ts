@@ -48,60 +48,11 @@ export class TenantListComponent implements OnInit {
     } catch (error) {
       console.error('❌ Error loading tenants:', error);
       this.toasty.error('Failed to load tenants');
-      
-      // Fallback to mock data on error
-      this.loadMockTenants();
+      this.tenants = [];
+      this.filteredTenants = [];
     } finally {
       this.isLoading = false;
     }
-  }
-
-  loadMockTenants(): void {
-    // Mock data fallback
-    this.tenants = [
-      {
-        id: "550e8400-e29b-41d4-a716-446655440001",
-        tenant_name: "Northstar Retail Group",
-        slug: "northstar",
-        db_conn_str: "postgresql://user:pass@localhost:5432/northstar_db",
-        is_active: true,
-        settings: {
-          theme: "default",
-          features: ["pos", "inventory", "reports"],
-        },
-        created_at: new Date("2024-01-15"),
-        updated_at: new Date("2024-12-20"),
-      },
-      {
-        id: "550e8400-e29b-41d4-a716-446655440002",
-        tenant_name: "Urban Outfitters Local",
-        slug: "urban-outfitters",
-        db_conn_str: "postgresql://user:pass@localhost:5432/urban_db",
-        is_active: true,
-        settings: {
-          theme: "modern",
-          features: ["pos", "inventory"],
-        },
-        created_at: new Date("2024-02-10"),
-        updated_at: new Date("2025-01-10"),
-      },
-      {
-        id: "550e8400-e29b-41d4-a716-446655440003",
-        tenant_name: "Mom & Pop Corner Store",
-        slug: "mompop",
-        db_conn_str: "postgresql://user:pass@localhost:5432/mompop_db",
-        is_active: false,
-        settings: {
-          theme: "classic",
-          features: ["pos"],
-        },
-        created_at: new Date("2023-11-05"),
-        updated_at: new Date("2024-06-15"),
-      },
-    ];
-
-    this.filteredTenants = [...this.tenants];
-    this.toasty.warning('Using demo data. API not available.', 'Demo Mode');
   }
 
   filterTenants(): void {

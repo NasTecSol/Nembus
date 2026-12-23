@@ -1,11 +1,16 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { ActivatedRoute } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
+import { firstValueFrom } from 'rxjs';
+import { RfqService } from '../../../../core/services/rfq.service';
 
 export interface RFQItem {
+  rfqItemId: string;
+  productId: number;
+  uomId: number;
   sku: string;
   productName: string;
   qty: number;
@@ -39,10 +44,13 @@ export interface RFQ {
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './public-quotation.component.html',
-  styleUrl: './public-quotation.component.scss'
+  styleUrl: './public-quotation.component.scss',
 })
 export class PublicQuotationComponent implements OnInit {
+  private readonly rfqService = inject(RfqService);
+
   rfqId: string | null = null;
+  tenantSlug: string = '';
   rfq: RFQ | null = null;
 
   vendorDetails = {
@@ -50,13 +58,13 @@ export class PublicQuotationComponent implements OnInit {
     contactEmail: '',
     contactPhone: '',
     deliveryDate: '',
-    remarks: ''
+    remarks: '',
   };
 
   isSubmitting: boolean = false;
   submitSuccess: boolean = false;
   rfqNotFound: boolean = false;
-  isClosed: boolean = false; // Closed if already submitted (Received, Approved, Rejected)
+  isClosed: boolean = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -64,48 +72,48 @@ export class PublicQuotationComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.rfqId = this.route.snapshot.paramMap.get('id');
-    if (this.rfqId) {
-      this.loadRFQ(this.rfqId);
+    const idParam = this.route.snapshot.paramMap.get('id');
+    this.rfqId = idParam && idParam !== ':id' && idParam !== ':token' ? idParam : null;
+    this.tenantSlug =
+      this.route.snapshot.queryParamMap.get('tenant') ||
+      localStorage.getItem('tenantId') ||
+      localStorage.getItem('tenant_slug') ||
+      '';
+    if (this.rfqId && this.tenantSlug) {
+      void this.loadRFQ(this.rfqId, this.tenantSlug);
     } else {
       this.rfqNotFound = true;
     }
   }
 
-  loadRFQ(id: string): void {
-    let rfqs: RFQ[] = [];
-    const stored = localStorage.getItem('npos_rfqs');
-    if (stored) {
-      try {
-        rfqs = JSON.parse(stored);
-      } catch (e) {
-        rfqs = this.getFallbackMockRFQs();
-        localStorage.setItem('npos_rfqs', JSON.stringify(rfqs));
+  async loadRFQ(token: string, tenant: string): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.rfqService.publicGet(token, tenant));
+      const d = res?.data;
+      if (!d) {
+        this.rfqNotFound = true;
+        return;
       }
-    } else {
-      rfqs = this.getFallbackMockRFQs();
-      localStorage.setItem('npos_rfqs', JSON.stringify(rfqs));
-    }
-
-    const found = rfqs.find(r => r.id === id);
-    if (found) {
-      // Deep copy to prevent mutating localStorage prematurely
-      this.rfq = JSON.parse(JSON.stringify(found));
-      
-      // Check if it is already submitted
-      if (this.rfq && this.rfq.status !== 'Issued' && this.rfq.status !== 'Draft') {
+      this.rfq = {
+        id: String(d.rfq_number || token),
+        vendorName: String(d.vendor_name || ''),
+        dateCreated: '',
+        deadline: '',
+        status: d.is_expired ? 'Rejected' : 'Issued',
+        internalNotes: String(d.description || ''),
+        items: (d.items || []).map((it: any) => ({
+          rfqItemId: String(it.id || ''),
+          productId: Number(it.product_id || 0),
+          uomId: Number(it.uom_id || 0),
+          sku: String(it.uom || ''),
+          productName: String(it.item_name || ''),
+          qty: Number(it.quantity || 0),
+        })),
+      };
+      if (d.is_expired) {
         this.isClosed = true;
-        if (this.rfq.vendorSubmission) {
-          this.vendorDetails = {
-            contactName: this.rfq.vendorSubmission.contactName || '',
-            contactEmail: this.rfq.vendorSubmission.contactEmail || '',
-            contactPhone: this.rfq.vendorSubmission.contactPhone || '',
-            deliveryDate: this.rfq.vendorSubmission.deliveryDate || '',
-            remarks: this.rfq.vendorSubmission.remarks || ''
-          };
-        }
       }
-    } else {
+    } catch {
       this.rfqNotFound = true;
     }
   }
@@ -118,20 +126,19 @@ export class PublicQuotationComponent implements OnInit {
 
   get subtotal(): number {
     if (!this.rfq || !this.rfq.items) return 0;
-    return this.rfq.items.reduce((sum, item) => sum + ((item.unitPrice || 0) * item.qty), 0);
+    return this.rfq.items.reduce((sum, item) => sum + (item.unitPrice || 0) * item.qty, 0);
   }
 
   get taxTotal(): number {
-    return this.subtotal * 0.08; // 8% standard tax
+    return this.subtotal * 0.15;
   }
 
   get grandTotal(): number {
     return this.subtotal + this.taxTotal;
   }
 
-  submitQuotation(): void {
-    // Validations
-    if (!this.rfq) return;
+  async submitQuotation(): Promise<void> {
+    if (!this.rfq || !this.rfqId || !this.tenantSlug) return;
 
     if (!this.vendorDetails.contactName.trim()) {
       this.toastr.warning('Please enter a Contact Person Name.');
@@ -150,120 +157,40 @@ export class PublicQuotationComponent implements OnInit {
       return;
     }
 
-    // Check that all unit prices are filled and > 0
-    const incompleteItems = this.rfq.items.some(item => item.unitPrice === undefined || item.unitPrice === null || item.unitPrice <= 0);
+    const incompleteItems = this.rfq.items.some(
+      (item) => item.unitPrice === undefined || item.unitPrice === null || item.unitPrice <= 0
+    );
     if (incompleteItems) {
-      this.toastr.warning('Please provide a valid Unit Price (greater than $0.00) for all requested products.');
+      this.toastr.warning('Please provide a valid Unit Price (greater than 0) for all requested products.');
       return;
     }
 
     this.isSubmitting = true;
-
-    // Simulate Network Request
-    setTimeout(() => {
-      if (!this.rfq) return;
-
-      // Update RFQ Model
+    try {
+      await firstValueFrom(
+        this.rfqService.publicSubmit(this.rfqId, this.tenantSlug, {
+          supplier_name: this.vendorDetails.contactName.trim(),
+          supplier_email: this.vendorDetails.contactEmail.trim(),
+          supplier_phone: this.vendorDetails.contactPhone.trim(),
+          valid_until: this.vendorDetails.deliveryDate,
+          notes: this.vendorDetails.remarks.trim(),
+          items: this.rfq.items.map((item) => ({
+            rfq_item_id: item.rfqItemId,
+            product_id: item.productId,
+            uom_id: item.uomId,
+            quantity: item.qty,
+            unit_price: Number(item.unitPrice || 0),
+            tax_amount: Number(((item.unitPrice || 0) * item.qty * 0.15).toFixed(2)),
+          })),
+        })
+      );
       this.rfq.status = 'Received';
-      this.rfq.items.forEach(item => {
-        item.totalPrice = (item.unitPrice || 0) * item.qty;
-      });
-      this.rfq.vendorSubmission = {
-        contactName: this.vendorDetails.contactName,
-        contactEmail: this.vendorDetails.contactEmail,
-        contactPhone: this.vendorDetails.contactPhone,
-        deliveryDate: this.vendorDetails.deliveryDate,
-        remarks: this.vendorDetails.remarks,
-        submittedAt: new Date().toISOString()
-      };
-
-      // Save to localStorage database
-      const stored = localStorage.getItem('npos_rfqs');
-      if (stored) {
-        try {
-          const rfqs: RFQ[] = JSON.parse(stored);
-          const currentRfqId = this.rfq.id;
-          const index = rfqs.findIndex(r => r.id === currentRfqId);
-          if (index !== -1) {
-            rfqs[index] = this.rfq;
-            localStorage.setItem('npos_rfqs', JSON.stringify(rfqs));
-          }
-        } catch (e) {
-          this.toastr.error('Database write failed.');
-        }
-      }
-
-      this.isSubmitting = false;
       this.submitSuccess = true;
       this.toastr.success('Your quotation has been submitted successfully!', 'Thank You');
-    }, 1500);
-  }
-
-  private getFallbackMockRFQs(): RFQ[] {
-    return [
-      {
-        id: 'RFQ-2026-001',
-        vendorName: 'Global Metals Corp',
-        dateCreated: '2026-08-08',
-        deadline: '2026-08-15',
-        status: 'Draft',
-        items: [
-          { sku: 'RAW-5501', productName: 'Copper Coil 5mm', qty: 500 },
-          { sku: 'RAW-6022', productName: 'Steel Rods 10mm', qty: 200 }
-        ],
-        internalNotes: 'Requesting bulk metal rates for secondary warehouse stock.'
-      },
-      {
-        id: 'RFQ-2026-002',
-        vendorName: 'Apex Electronics',
-        dateCreated: '2026-08-09',
-        deadline: '2026-08-14',
-        status: 'Issued',
-        items: [
-          { sku: 'ELE-1102', productName: 'Control Unit v3', qty: 50 },
-          { sku: 'ELE-2204', productName: 'Sensor Module S2', qty: 150 }
-        ],
-        internalNotes: 'Need urgent dispatch by end of month.'
-      },
-      {
-        id: 'RFQ-2026-003',
-        vendorName: 'MechSystems Inc.',
-        dateCreated: '2026-08-05',
-        deadline: '2026-08-12',
-        status: 'Received',
-        items: [
-          { sku: 'IND-9042', productName: 'Industrial Valve X-2', qty: 100, unitPrice: 45.00, totalPrice: 4500.00 },
-          { sku: 'IND-8011', productName: 'Pressure Gauge P1', qty: 80, unitPrice: 22.50, totalPrice: 1800.00 }
-        ],
-        internalNotes: 'Primary supplier review for valves.',
-        vendorSubmission: {
-          contactName: 'John Miller',
-          contactEmail: 'jmiller@mechsystems.com',
-          contactPhone: '+1-555-0199',
-          deliveryDate: '2026-08-20',
-          remarks: 'Can deliver all items by Aug 20. Valve prices are fixed for 30 days.',
-          submittedAt: '2026-08-09T14:30:00Z'
-        }
-      },
-      {
-        id: 'RFQ-2026-004',
-        vendorName: 'FlowForce Tech',
-        dateCreated: '2026-08-04',
-        deadline: '2026-08-10',
-        status: 'Approved',
-        items: [
-          { sku: 'IND-2239', productName: 'Hydraulic Pump L2', qty: 12, unitPrice: 320.00, totalPrice: 3840.00 }
-        ],
-        internalNotes: 'Hydraulic systems replenishments.',
-        vendorSubmission: {
-          contactName: 'Sarah Jenkins',
-          contactEmail: 'sjenkins@flowforce.com',
-          contactPhone: '+1-555-8812',
-          deliveryDate: '2026-08-18',
-          remarks: 'Express shipping included. Stock units have standard warranty.',
-          submittedAt: '2026-08-06T10:15:00Z'
-        }
-      }
-    ];
+    } catch (err: any) {
+      this.toastr.error(err?.error?.message || 'Failed to submit supplier quotation.');
+    } finally {
+      this.isSubmitting = false;
+    }
   }
 }

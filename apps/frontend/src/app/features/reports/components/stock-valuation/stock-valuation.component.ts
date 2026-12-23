@@ -1231,11 +1231,10 @@ export class StockValuationComponent implements OnInit, OnDestroy {
     const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId') || 'qitaf';
 
     let params = new HttpParams()
-      .set('organization_id', String(orgId && orgId > 0 ? orgId : 1))
-      .set('price_list_id', '1');
-    if (storeId > 0) {
+      .set('organization_id', String(orgId && orgId > 0 ? orgId : 1));
+    if (Number.isFinite(storeId) && storeId > 0) {
       params = params.set('store_id', String(storeId));
-      if (locationId > 0) {
+      if (Number.isFinite(locationId) && locationId > 0) {
         params = params.set('storage_location_id', String(locationId));
       }
     }
@@ -1254,6 +1253,13 @@ export class StockValuationComponent implements OnInit, OnDestroy {
   private fetchScopeTotals(scope: ValuationScope, storeId: number | 'all', locationId: number | 'all'): void {
     const sid = scope === 'single_store' && storeId !== 'all' ? storeId : 0;
     const lid = sid > 0 && locationId !== 'all' ? locationId : 0;
+
+    // Wait for a valid store before requesting single-store totals (avoids 400s on load).
+    if (scope === 'single_store' && (!Number.isFinite(sid) || sid <= 0)) {
+      this.scopeTotals.set(null);
+      this.isTotalsLoading.set(false);
+      return;
+    }
 
     this.isTotalsLoading.set(true);
     this.requestTotals(sid, lid).subscribe((totals) => {

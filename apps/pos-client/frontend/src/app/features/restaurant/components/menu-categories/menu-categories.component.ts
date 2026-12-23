@@ -79,14 +79,7 @@ export class MenuCategoriesComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error("Error loading categories", err);
-        // Fallback mock items
-        this.categories = [
-          { id: 1, name: "Mains", icon: "restaurant", itemsCount: 15, order: 1, isActive: true },
-          { id: 2, name: "Appetizers", icon: "flatware", itemsCount: 8, order: 2, isActive: true },
-          { id: 3, name: "Drinks", icon: "local_bar", itemsCount: 12, order: 3, isActive: true },
-          { id: 4, name: "Desserts", icon: "cake", itemsCount: 6, order: 4, isActive: true },
-          { id: 5, name: "Specials", icon: "stars", itemsCount: 4, order: 5, isActive: false },
-        ];
+        this.categories = [];
         this.filterCategories();
       }
     });

@@ -2,9 +2,12 @@ package usecase
 
 import (
 	"context"
+	"errors"
 
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/utils"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type ProductVariantUseCase struct {
@@ -38,6 +41,44 @@ func (uc *ProductVariantUseCase) CreateProductVariant(ctx context.Context, arg r
 	}
 
 	return utils.NewResponse(utils.CodeCreated, "product variant created successfully", variant)
+}
+
+// BulkCreateProductVariantsAtomic inserts a product's variants in a single
+// transaction owned by the use case, so the HTTP handler never touches the
+// database directly.
+func (uc *ProductVariantUseCase) BulkCreateProductVariantsAtomic(ctx context.Context, pool *pgxpool.Pool, args []repository.CreateProductVariantParams) *repository.Response {
+	if resp := uc.repoOrErr(); resp != nil {
+		return resp
+	}
+	if pool == nil {
+		return utils.NewResponse(utils.CodeError, "tenant database not available", nil)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, "could not begin variant transaction", err.Error())
+	}
+	defer tx.Rollback(ctx)
+
+	txRepo := uc.repo.WithTx(tx)
+	created := make([]repository.ProductVariant, 0, len(args))
+	for _, arg := range args {
+		row, err := txRepo.CreateProductVariant(ctx, arg)
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return utils.NewResponse(utils.CodeBadReq, "duplicate variant_sku: "+arg.VariantSku, nil)
+			}
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return utils.NewResponse(utils.CodeBadReq, "product_id does not exist", nil)
+			}
+			return utils.NewResponse(utils.CodeError, "failed to create variant "+arg.VariantSku, err.Error())
+		}
+		created = append(created, row)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to commit variant batch", err.Error())
+	}
+	return utils.NewResponse(utils.CodeCreated, "product variants created successfully", created)
 }
 
 // GetProductVariant retrieves a product variant by its ID.

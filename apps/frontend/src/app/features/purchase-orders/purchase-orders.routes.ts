@@ -36,10 +36,8 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
   },
   {
     path: "detail/:id",
-    loadComponent: () =>
-      import("./components/po-detail/po-detail.component").then(
-        (m) => m.PoDetailComponent
-      ),
+    redirectTo: ":id",
+    pathMatch: "full",
   },
   {
     path: "quotation",

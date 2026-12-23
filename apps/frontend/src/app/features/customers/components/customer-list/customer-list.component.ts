@@ -6,6 +6,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angul
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 export interface Customer {
   id: string;
@@ -37,7 +38,7 @@ interface PriceList {
 @Component({
   selector: 'app-customer-list',
   standalone: true,
-  imports: [CommonModule, TranslateModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, TranslateModule, FormsModule, ReactiveFormsModule, ...ERP_UI_KIT],
   templateUrl: './customer-list.component.html',
   styleUrl: './customer-list.component.scss',
 })

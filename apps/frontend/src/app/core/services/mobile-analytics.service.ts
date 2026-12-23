@@ -236,25 +236,44 @@ export class MobileAnalyticsService implements OnDestroy {
     }
     if (error && typeof error === 'object') {
       const rec = error as Record<string, any>;
+      if (rec['rejection'] && rec['rejection'] !== error) {
+        const inner = rec['rejection'];
+        return this.formatErrorMessage(inner, inner instanceof Error ? inner : null);
+      }
       const nested = rec['error'];
       const msg =
         (typeof rec['message'] === 'string' && rec['message']) ||
         (typeof nested?.message === 'string' && nested.message) ||
         (typeof nested === 'string' && nested) ||
-        (typeof rec['statusText'] === 'string' && rec['status']
-          ? `HTTP ${rec['status']} ${rec['statusText']}`
+        (typeof rec['statusText'] === 'string' && rec['status'] !== undefined
+          ? `HTTP ${rec['status']} ${rec['statusText']}${rec['url'] ? ` (${rec['url']})` : ''}`
           : '');
       if (msg) {
         return msg;
       }
       try {
-        const serialized = JSON.stringify(error);
+        const seen = new WeakSet<object>();
+        const serialized = JSON.stringify(error, (_k, v) => {
+          if (v && typeof v === 'object') {
+            if (seen.has(v)) {
+              return '[Circular]';
+            }
+            seen.add(v);
+          }
+          return v;
+        });
         if (serialized && serialized !== '{}') {
           return serialized;
         }
       } catch {
-        // Fall through to String() if circular
+        // Fall through to descriptor fallback
       }
+      const ctor = rec['constructor']?.name;
+      const keys = Object.keys(rec).slice(0, 8);
+      if (ctor && ctor !== 'Object') {
+        return keys.length ? `${ctor} {${keys.join(', ')}}` : ctor;
+      }
+      return keys.length ? `Object {${keys.join(', ')}}` : 'Unknown object error';
     }
     return String(error ?? 'Unknown error');
   }

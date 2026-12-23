@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -55,10 +55,10 @@ export class RecordMovementComponent implements OnInit {
   hasReceivePermission = false;
   hasApprovePermission = false;
 
-  // Dynamic KPI Stats (initialized with fallbacks)
-  inTransitCount = 142;
-  pendingPickupCount = 28;
-  deliveredCount = 85;
+  // Dynamic KPI Stats (computed from live transfer requests)
+  inTransitCount = 0;
+  pendingPickupCount = 0;
+  deliveredCount = 0;
 
   constructor(
     private router: Router,
@@ -220,24 +220,40 @@ export class RecordMovementComponent implements OnInit {
             }
           });
 
-          const obs$: any = uomRequests.length > 0 ? forkJoin(uomRequests) : of<any[]>([]);
+          const stockRequests = (d.items || []).map((item: any) => {
+            const productId = Number(item.product_id);
+            const fromStoreId = Number(d.from_store_id);
+            if (!productId || !fromStoreId) {
+              return of(null);
+            }
+            let params = new HttpParams()
+              .set('product_id', String(productId))
+              .set('store_id', String(fromStoreId));
+            if (item.product_variant_id) {
+              params = params.set('product_variant_id', String(item.product_variant_id));
+            }
+            return this.http.get<any>(`${this.apiUrl}/api/inventory-stock/product-store`, { params }).pipe(
+              catchError((err: any) => {
+                console.warn(`No stock record for product ${productId} in store ${fromStoreId}`, err);
+                return of(null);
+              })
+            );
+          });
 
-          obs$.subscribe({
-            next: (uomResponses: any[]) => {
-              // Generate sufficient or shortage mock validation checks
+          const uomObs$: any = uomRequests.length > 0 ? forkJoin(uomRequests) : of<any[]>([]);
+          const stockObs$: any = stockRequests.length > 0 ? forkJoin(stockRequests) : of<any[]>([]);
+
+          forkJoin({ uoms: uomObs$, stocks: stockObs$ }).subscribe({
+            next: ({ uoms: uomResponses, stocks: stockResponses }: any) => {
+              // Validate each requested line against its live inventory stock record
               const items = (d.items || []).map((item: any, index: number) => {
                 const requested = Number(item.requested_quantity) || 0;
-                // Generate dynamic stock validation mockup logic
-                let inStock = requested + 35;
-                let validation = 'SUFFICIENT STOCK';
-                let validationClass = 'text-emerald font-semibold text-xs flex items-center gap-1';
-
-                // Simulate stock shortage triggers on specific product characteristics or quantities > 10
-                if (requested > 10 || item.product_sku?.includes('BEAM') || item.product_name?.toLowerCase().includes('oil')) {
-                  inStock = Math.max(0, Math.floor(requested - 4));
-                  validation = 'STOCK SHORTAGE';
-                  validationClass = 'text-red font-semibold text-xs flex items-center gap-1';
-                }
+                const stockData = stockResponses?.[index]?.data ?? stockResponses?.[index] ?? null;
+                const availableQty = this.resolveAvailableQty(stockData);
+                const stockCheck = this.buildStockValidation(requested, availableQty);
+                const inStock = stockCheck.inStock;
+                const validation = stockCheck.validation;
+                const validationClass = stockCheck.validationClass;
 
                 const uomResponse = uomResponses[index];
                 const uomName = uomResponse?.data?.name || item.uom_name || 'unit';
@@ -253,6 +269,7 @@ export class RecordMovementComponent implements OnInit {
                   sku: item.product_sku,
                   requestedQty: requested,
                   requested_quantity: requested,
+                  availableQty: availableQty,
                   inStock: inStock,
                   validation: validation,
                   validationClass: validationClass,
@@ -331,8 +348,10 @@ export class RecordMovementComponent implements OnInit {
                 items: items,
                 history: history,
                 insight: {
-                  dailyAvg: d.status === 'draft' ? '1.2k' : '2.4k',
-                  quote: `Approving this will reduce ${d.from_store_name || 'source warehouse'} availability to 82% of its recommended safety buffer.`
+                  dailyAvg: `${items.length} lines`,
+                  quote: items.some((i: any) => i.validation !== 'SUFFICIENT STOCK')
+                    ? `One or more lines lack sufficient stock at ${d.from_store_name || 'source warehouse'} for this transfer.`
+                    : `All requested lines are covered by available stock at ${d.from_store_name || 'source warehouse'}.`
                 }
               };
               this.originalItems = JSON.parse(JSON.stringify(items));
@@ -388,19 +407,45 @@ export class RecordMovementComponent implements OnInit {
     this.isEditingItems = false;
   }
 
-  // Update item quantity validation
+  // Update item quantity validation against the live stock record
   onItemQtyChange(item: any): void {
     const requested = Number(item.requestedQty) || 0;
     item.requested_quantity = requested;
-    if (requested > 10 || item.sku?.includes('BEAM') || item.name?.toLowerCase().includes('oil')) {
-      item.inStock = Math.max(0, Math.floor(requested - 4));
-      item.validation = 'STOCK SHORTAGE';
-      item.validationClass = 'text-red font-semibold text-xs flex items-center gap-1';
-    } else {
-      item.inStock = requested + 35;
-      item.validation = 'SUFFICIENT STOCK';
-      item.validationClass = 'text-emerald font-semibold text-xs flex items-center gap-1';
+    const availableQty = item.availableQty === null || item.availableQty === undefined
+      ? null
+      : Number(item.availableQty);
+    const stockCheck = this.buildStockValidation(requested, availableQty);
+    item.inStock = stockCheck.inStock;
+    item.validation = stockCheck.validation;
+    item.validationClass = stockCheck.validationClass;
+  }
+
+  // Resolve numeric available stock from GET /api/inventory-stock/product-store data
+  private resolveAvailableQty(data: any): number | null {
+    if (!data || typeof data !== 'object') return null;
+    const raw = data.quantity_available ?? data.quantity_on_hand ?? data.available_quantity ?? data.quantity;
+    if (raw === undefined || raw === null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // Build stock validation display from live available quantity vs requested quantity
+  private buildStockValidation(requested: number, availableQty: number | null): { inStock: number | string; validation: string; validationClass: string } {
+    if (availableQty === null) {
+      return {
+        inStock: '—',
+        validation: 'STOCK UNAVAILABLE',
+        validationClass: 'text-red font-semibold text-xs flex items-center gap-1'
+      };
     }
+    const sufficient = availableQty >= requested;
+    return {
+      inStock: availableQty,
+      validation: sufficient ? 'SUFFICIENT STOCK' : 'STOCK SHORTAGE',
+      validationClass: sufficient
+        ? 'text-emerald font-semibold text-xs flex items-center gap-1'
+        : 'text-red font-semibold text-xs flex items-center gap-1'
+    };
   }
 
   // Update item UOM display name
@@ -535,10 +580,24 @@ export class RecordMovementComponent implements OnInit {
     });
   }
 
-  // Send back mock action
+  // Send back for revision (calls POST /api/transfer-requests/{id}/cancel and releases reserved stock)
   onSendBack(): void {
-    this.toastyService.info(`Transfer Request ${this.selectedTransfer.requestNo} has been sent back for revision.`, 'Action Required');
-    this.clearSelection();
+    const payload = { cancelled_by: this.userId || 1 };
+    this.http.post<any>(`${this.apiUrl}/api/transfer-requests/${this.selectedTransfer.id}/cancel`, payload).subscribe({
+      next: (res) => {
+        if (res && (res.statusCode === 200 || res.statusCode === 201)) {
+          this.toastyService.info(`Transfer Request ${this.selectedTransfer.requestNo} has been sent back for revision.`, 'Action Required');
+          this.fetchTransferRequests();
+          this.clearSelection();
+        } else {
+          this.toastyService.error(res?.message || 'Failed to send back transfer request.', 'Error');
+        }
+      },
+      error: (err) => {
+        console.error('Send back failed', err);
+        this.toastyService.error(err?.error?.message || 'Failed to send back transfer request.', 'Error');
+      }
+    });
   }
 
   // Reject API Post (hitting /approve with approved_by: 0)

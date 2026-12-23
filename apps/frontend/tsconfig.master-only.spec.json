@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/app/core/utils/tenant-context.spec.ts",
+    "src/app/features/tenants/guards/master-tenant.guard.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

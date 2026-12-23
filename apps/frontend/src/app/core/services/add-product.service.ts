@@ -235,6 +235,10 @@ export class AddProductService {
     return this.http.put(`${this.apiUrl}/api/product-prices/${id}`, payload);
   }
 
+  deleteProductPrice(id: number) {
+    return this.http.delete(`${this.apiUrl}/api/product-prices/${id}`);
+  }
+
   updateProductVariant(id: number, payload: any) {
     return this.http.put(`${this.apiUrl}/api/product-variants/variant/${id}`, payload);
   }

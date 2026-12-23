@@ -1,4 +1,5 @@
 import { Routes } from "@angular/router";
+import { moduleEnabledGuard } from "../../core/guards/module-enabled.guard";
 
 export const POS_DASHBOARD_ROUTES: Routes = [
   {
@@ -24,6 +25,8 @@ export const POS_DASHBOARD_ROUTES: Routes = [
   },
   {
     path: "restaurant-tables",
+    canActivate: [moduleEnabledGuard],
+    data: { moduleCode: "table_service" },
     loadComponent: () =>
       import("./components/restaurant/table-selection/table-selection.component").then(
         (m) => m.TableSelectionComponent
@@ -45,10 +48,8 @@ export const POS_DASHBOARD_ROUTES: Routes = [
   },
   {
     path: "kitchen-orders",
-    loadComponent: () =>
-      import("../restaurant/components/active-orders/active-orders.component").then(
-        (m) => m.ActiveOrdersComponent
-      ),
+    redirectTo: "active-orders",
+    pathMatch: "full",
   },
   {
     path: "active-orders",

@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { ToastyService } from '../../../../core/services/toasty.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 import * as XLSX from 'xlsx';
 
 export interface StoreApiItem {
@@ -47,7 +48,7 @@ export interface LowStockProductRow {
 @Component({
   selector: 'app-low-stock',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: './low-stock.component.html',
   styleUrl: './low-stock.component.scss'
 })

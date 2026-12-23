@@ -3,10 +3,11 @@ import { Component } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { TranslateModule } from "@ngx-translate/core";
+import { ERP_UI_KIT } from "../../../../shared/ui-kit";
 
 @Component({
   selector: "app-wholesale-list",
-  imports: [FormsModule, CommonModule, TranslateModule],
+  imports: [FormsModule, CommonModule, TranslateModule, ...ERP_UI_KIT],
   templateUrl: "./wholesale-list.component.html",
 })
 export class WholesaleListComponent {

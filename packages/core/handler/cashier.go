@@ -54,7 +54,7 @@ func (h *CashierHandler) CreateCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	var req CreateCashierRequest
 
@@ -94,7 +94,7 @@ func (h *CashierHandler) CreateCashier(c *gin.Context) {
 		discountLimit = &dl
 	}
 
-	resp := h.useCase.CreateCashier(c.Request.Context(), req.UserID, req.StoreID, req.CashierCode, drawerLimit, discountLimit, req.IsActive, metaBytes)
+	resp := uc.CreateCashier(c.Request.Context(), req.UserID, req.StoreID, req.CashierCode, drawerLimit, discountLimit, req.IsActive, metaBytes)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -118,7 +118,7 @@ func (h *CashierHandler) CreateCashierWithDefaults(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	var req struct {
 		UserID      int32  `json:"user_id" binding:"required"`
@@ -131,7 +131,7 @@ func (h *CashierHandler) CreateCashierWithDefaults(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.CreateCashierWithDefaults(c.Request.Context(), req.UserID, req.StoreID, req.CashierCode)
+	resp := uc.CreateCashierWithDefaults(c.Request.Context(), req.UserID, req.StoreID, req.CashierCode)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -154,10 +154,10 @@ func (h *CashierHandler) GetCashierByID(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.GetCashierByID(c.Request.Context(), id)
+	resp := uc.GetCashierByID(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -181,7 +181,7 @@ func (h *CashierHandler) GetCashierByCode(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	code := c.Param("code")
 	storeIDStr := c.Query("store_id")
@@ -196,7 +196,7 @@ func (h *CashierHandler) GetCashierByCode(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCashierByCode(c.Request.Context(), code, int32(storeID))
+	resp := uc.GetCashierByCode(c.Request.Context(), code, int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -220,7 +220,7 @@ func (h *CashierHandler) GetCashierByUserID(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	userIDStr := c.Param("user_id")
 	storeIDStr := c.Query("store_id")
@@ -241,7 +241,7 @@ func (h *CashierHandler) GetCashierByUserID(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.GetCashierByUserID(c.Request.Context(), int32(userID), int32(storeID))
+	resp := uc.GetCashierByUserID(c.Request.Context(), int32(userID), int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -263,9 +263,9 @@ func (h *CashierHandler) ListAllCashiers(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
-	resp := h.useCase.ListAllCashiers(c.Request.Context())
+	resp := uc.ListAllCashiers(c.Request.Context())
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -287,9 +287,9 @@ func (h *CashierHandler) ListActiveCashiers(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
-	resp := h.useCase.ListActiveCashiers(c.Request.Context())
+	resp := uc.ListActiveCashiers(c.Request.Context())
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -312,7 +312,7 @@ func (h *CashierHandler) ListCashiersByStore(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Param("store_id")
 	storeID, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -321,7 +321,7 @@ func (h *CashierHandler) ListCashiersByStore(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListCashiersByStore(c.Request.Context(), int32(storeID))
+	resp := uc.ListCashiersByStore(c.Request.Context(), int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -344,7 +344,7 @@ func (h *CashierHandler) ListActiveCashiersByStore(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Param("store_id")
 	storeID, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -353,7 +353,7 @@ func (h *CashierHandler) ListActiveCashiersByStore(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListActiveCashiersByStore(c.Request.Context(), int32(storeID))
+	resp := uc.ListActiveCashiersByStore(c.Request.Context(), int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -377,7 +377,7 @@ func (h *CashierHandler) ListCashiers(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	limitStr := c.DefaultQuery("limit", "10")
 	offsetStr := c.DefaultQuery("offset", "0")
@@ -385,7 +385,7 @@ func (h *CashierHandler) ListCashiers(c *gin.Context) {
 	limit, _ := strconv.ParseInt(limitStr, 10, 32)
 	offset, _ := strconv.ParseInt(offsetStr, 10, 32)
 
-	resp := h.useCase.ListCashiersWithPagination(c.Request.Context(), int32(limit), int32(offset))
+	resp := uc.ListCashiersWithPagination(c.Request.Context(), int32(limit), int32(offset))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -407,9 +407,9 @@ func (h *CashierHandler) CountCashiers(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
-	resp := h.useCase.CountCashiers(c.Request.Context())
+	resp := uc.CountCashiers(c.Request.Context())
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -431,9 +431,9 @@ func (h *CashierHandler) CountActiveCashiers(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
-	resp := h.useCase.CountActiveCashiers(c.Request.Context())
+	resp := uc.CountActiveCashiers(c.Request.Context())
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -456,7 +456,7 @@ func (h *CashierHandler) CountCashiersByStore(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Param("store_id")
 	storeID, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -465,7 +465,7 @@ func (h *CashierHandler) CountCashiersByStore(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.CountCashiersByStore(c.Request.Context(), int32(storeID))
+	resp := uc.CountCashiersByStore(c.Request.Context(), int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -491,7 +491,7 @@ func (h *CashierHandler) UpdateCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
 
@@ -533,7 +533,7 @@ func (h *CashierHandler) UpdateCashier(c *gin.Context) {
 		discountLimit = &dl
 	}
 
-	resp := h.useCase.UpdateCashier(c.Request.Context(), id, req.UserID, req.StoreID, req.CashierCode, drawerLimit, discountLimit, req.IsActive, metaBytes)
+	resp := uc.UpdateCashier(c.Request.Context(), id, req.UserID, req.StoreID, req.CashierCode, drawerLimit, discountLimit, req.IsActive, metaBytes)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -558,7 +558,7 @@ func (h *CashierHandler) UpdateCashierLimits(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
 
@@ -581,7 +581,7 @@ func (h *CashierHandler) UpdateCashierLimits(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.UpdateCashierLimits(c.Request.Context(), id, drawerLimit, discountLimit)
+	resp := uc.UpdateCashierLimits(c.Request.Context(), id, drawerLimit, discountLimit)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -606,7 +606,7 @@ func (h *CashierHandler) UpdateCashierDrawerLimit(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
 
@@ -623,7 +623,7 @@ func (h *CashierHandler) UpdateCashierDrawerLimit(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.UpdateCashierDrawerLimit(c.Request.Context(), id, drawerLimit)
+	resp := uc.UpdateCashierDrawerLimit(c.Request.Context(), id, drawerLimit)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -648,7 +648,7 @@ func (h *CashierHandler) UpdateCashierDiscountLimit(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
 
@@ -665,7 +665,7 @@ func (h *CashierHandler) UpdateCashierDiscountLimit(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.UpdateCashierDiscountLimit(c.Request.Context(), id, discountLimit)
+	resp := uc.UpdateCashierDiscountLimit(c.Request.Context(), id, discountLimit)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -690,7 +690,7 @@ func (h *CashierHandler) UpdateCashierMetadata(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
 
@@ -707,7 +707,7 @@ func (h *CashierHandler) UpdateCashierMetadata(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.UpdateCashierMetadata(c.Request.Context(), id, metaBytes)
+	resp := uc.UpdateCashierMetadata(c.Request.Context(), id, metaBytes)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -730,10 +730,10 @@ func (h *CashierHandler) ActivateCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.ActivateCashier(c.Request.Context(), id)
+	resp := uc.ActivateCashier(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -756,10 +756,10 @@ func (h *CashierHandler) DeactivateCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.DeactivateCashier(c.Request.Context(), id)
+	resp := uc.DeactivateCashier(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -783,10 +783,10 @@ func (h *CashierHandler) DeleteCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.DeleteCashier(c.Request.Context(), id)
+	resp := uc.DeleteCashier(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -809,10 +809,10 @@ func (h *CashierHandler) SoftDeleteCashier(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.SoftDeleteCashier(c.Request.Context(), id)
+	resp := uc.SoftDeleteCashier(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -834,10 +834,10 @@ func (h *CashierHandler) CashierExists(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.CashierExists(c.Request.Context(), id)
+	resp := uc.CashierExists(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -860,7 +860,7 @@ func (h *CashierHandler) CashierCodeExists(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	code := c.Param("code")
 	storeIDStr := c.Query("store_id")
@@ -875,7 +875,7 @@ func (h *CashierHandler) CashierCodeExists(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.CashierCodeExists(c.Request.Context(), code, int32(storeID))
+	resp := uc.CashierCodeExists(c.Request.Context(), code, int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -898,10 +898,10 @@ func (h *CashierHandler) GetCashierWithLimits(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	id := c.Param("id")
-	resp := h.useCase.GetCashierWithLimits(c.Request.Context(), id)
+	resp := uc.GetCashierWithLimits(c.Request.Context(), id)
 	c.JSON(resp.StatusCode, resp)
 }
 
@@ -924,7 +924,7 @@ func (h *CashierHandler) ListActiveCashiersInStore(c *gin.Context) {
 	if repo == nil {
 		return
 	}
-	h.useCase.SetRepository(repo)
+	uc := h.useCase.WithRepository(repo)
 
 	storeIDStr := c.Param("store_id")
 	storeID, err := strconv.ParseInt(storeIDStr, 10, 32)
@@ -933,6 +933,6 @@ func (h *CashierHandler) ListActiveCashiersInStore(c *gin.Context) {
 		return
 	}
 
-	resp := h.useCase.ListActiveCashiersInStore(c.Request.Context(), int32(storeID))
+	resp := uc.ListActiveCashiersInStore(c.Request.Context(), int32(storeID))
 	c.JSON(resp.StatusCode, resp)
 }

@@ -12,6 +12,8 @@ import { TenantService, Tenant } from "../../../../core/services/tenant.service"
 import { BiometricScannerService } from "../../../../core/services/biometric-scanner.service";
 import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
 import { BofcLayoutService } from "../../../../core/services/bofc-layout.service";
+import { UiProfileService } from "../../../../core/services/ui-profile.service";
+import { UiThemeService } from "../../../../core/services/ui-theme.service";
 
 @Component({
   selector: "app-auth",
@@ -21,6 +23,8 @@ import { BofcLayoutService } from "../../../../core/services/bofc-layout.service
 })
 export class SignInComponent implements OnInit {
   private readonly capabilities = inject(AppCapabilitiesService);
+  private readonly uiProfile = inject(UiProfileService);
+  private readonly uiTheme = inject(UiThemeService);
   public email = "";
   public password = "";
   public errorMsg = "";
@@ -140,15 +144,20 @@ export class SignInComponent implements OnInit {
         if (orgId !== undefined && orgId !== null) {
           localStorage.setItem('organization_id', String(orgId));
         }
-        const navUrl = `${this.apiUrl}/api/navigation/user/${userId}`;
+        // Cloud Back-Office requests its own surface so POS/mobile-only catalog
+        // entries (e.g. restaurant POS → /pos-dashboard/*) never leak into the
+        // back-office sidebar. POS/mobile shells keep the unfiltered payload.
+        const navSurface = this.capabilities.isCloud ? "?surface=back_office" : "";
+        const navUrl = `${this.apiUrl}/api/navigation/user/${userId}${navSurface}`;
         this.http.get<any>(navUrl).subscribe({
           next: (navRes) => {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+            this.uiTheme.applyFromNavigationStorage();
             this.bofcLayout.applyNavigationTheme(navRes);
             this.toasty.success('Login is successful');
             this.isLoggingIn = false;
-            this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
+            this.router.navigateByUrl(this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office')));
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);
@@ -199,13 +208,15 @@ export class SignInComponent implements OnInit {
       if (organizationId !== undefined && organizationId !== null) {
         localStorage.setItem('organization_id', String(organizationId));
       }
+      const navSurface = this.capabilities.isCloud ? "?surface=back_office" : "";
       const navRes = await new Promise<any>((resolve, reject) => {
-        this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}`).subscribe({ next: resolve, error: reject });
+        this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}${navSurface}`).subscribe({ next: resolve, error: reject });
       });
       sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+      this.uiTheme.applyFromNavigationStorage();
       this.bofcLayout.applyNavigationTheme(navRes);
       this.toasty.success('Fingerprint sign-in successful');
-      await this.router.navigateByUrl(this.capabilities.backofficeRoute('/dashboard'));
+      await this.router.navigateByUrl(this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office')));
     } catch (err: any) {
       this.errorMsg = err?.error?.message || err?.message || 'Fingerprint sign-in failed.';
       this.toasty.error(this.errorMsg);

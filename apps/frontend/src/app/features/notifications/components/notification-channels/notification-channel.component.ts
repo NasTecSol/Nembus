@@ -5,6 +5,7 @@ import {
   NotificationService,
   NotificationChannelConfig,
 } from '../../../../core/services/notification.service';
+import { ERP_UI_KIT } from '../../../../shared/ui-kit';
 
 export interface ChannelMeta {
   title: string;
@@ -47,7 +48,7 @@ const CHANNEL_METAS: Record<string, ChannelMeta> = {
 
 @Component({
   selector: 'app-notification-channel',
-  imports: [JsonPipe],
+  imports: [JsonPipe, ...ERP_UI_KIT],
   templateUrl: './notification-channel.component.html',
   styleUrl: './notification-channel.component.scss',
 })

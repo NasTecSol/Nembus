@@ -1,8 +1,10 @@
 # M2M token issuance
 
 The shared key is defined by `M2MAPIKey` in
-`packages/core/middleware/m2m_key.go`. Rebuild and restart the backend after
-changing it. `JWT_SECRET` must still be configured to sign tokens.
+`packages/core/middleware/m2m_key.go`. The backend accepts an explicit
+`M2MAPIKey` override first, then `M2M_API_KEY`, then the compiled fallback.
+Rebuild and restart the backend after changing the fallback. `JWT_SECRET` must
+still be configured to sign tokens.
 
 ```javascript
 const response = await fetch(`${baseUrl}/api/m2m/tokens`, {

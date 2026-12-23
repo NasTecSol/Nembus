@@ -13,6 +13,7 @@ import { ZatcaSettingsComponent } from "../zatca-settings/zatca-settings.compone
 import { NotificationSettingsComponent } from "../notification-settings/notification-settings.component";
 
 import { AppearanceSettingsComponent } from "../appearance-settings/appearance-settings.component";
+import { TaxSettingsComponent } from "../tax-settings/tax-settings.component";
 
 
 @Component({
@@ -32,6 +33,7 @@ import { AppearanceSettingsComponent } from "../appearance-settings/appearance-s
     NotificationSettingsComponent,
     ZatcaSettingsComponent,
     AppearanceSettingsComponent,
+    TaxSettingsComponent,
   ],
   templateUrl: "./general-settings.component.html",
 })
@@ -45,7 +47,8 @@ export class GeneralSettingsComponent {
     "Store Settings",
     "Employee Settings",
     "Cart Settings",
-    "Print Settings"
+    "Print Settings",
+    "Tax"
   ];
   public activeTab: string = "Payment Terminal";
 

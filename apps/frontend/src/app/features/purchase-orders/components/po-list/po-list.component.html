@@ -1,301 +1,326 @@
-<div class="po-list-wrapper">
-  <!-- Top Header -->
-  <header class="po-header">
-    <div class="po-header-left">
-      <h1 class="po-page-title">{{ "PURCHASE_ORDERS.PURCHASE_ORDERS" | translate }}</h1>
-    </div>
-
-    <div class="po-header-right">
-      <!-- Create PO Action Button -->
-      <button type="button" class="po-btn-new" (click)="navigateToCreate()">
-        <i class="fa fa-plus"></i>
-        <span>{{ "PURCHASE_ORDERS.NEW_PURCHASE_ORDER" | translate }}</span>
-      </button>
-    </div>
-  </header>
+<app-erp-page-shell
+  [title]="'PURCHASE_ORDERS.PURCHASE_ORDERS' | translate"
+  [subtitle]="'PURCHASE_ORDERS.PROCUREMENT_LEDGER' | translate"
+>
+  <button
+    actions
+    type="button"
+    (click)="navigateToCreate()"
+    class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-selectedobj)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+  >
+    <i class="fa fa-plus text-xs"></i>
+    <span>{{ "PURCHASE_ORDERS.NEW_PURCHASE_ORDER" | translate }}</span>
+  </button>
 
   <!-- Status Tabs Filter Row -->
-  <div class="po-tabs-bar">
-    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'all'" (click)="setTab('all')">
+  <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+    <button
+      type="button"
+      (click)="setTab('all')"
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+      [ngClass]="activeTab === 'all' ? 'bg-[var(--color-selectedobj)] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+    >
       {{ "PURCHASE_ORDERS.ALL_POS" | translate }} ({{ allPosCount }})
     </button>
-    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'draft'" (click)="setTab('draft')">
+    <button
+      type="button"
+      (click)="setTab('draft')"
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+      [ngClass]="activeTab === 'draft' ? 'bg-[var(--color-selectedobj)] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+    >
       {{ "PURCHASE_ORDERS.DRAFT" | translate }} ({{ draftCount }})
     </button>
-    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'approved'" (click)="setTab('approved')">
-      <span class="po-dot po-dot-emerald"></span>
+    <button
+      type="button"
+      (click)="setTab('approved')"
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+      [ngClass]="activeTab === 'approved' ? 'bg-[var(--color-selectedobj)] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+    >
+      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
       {{ "PURCHASE_ORDERS.APPROVED" | translate }} ({{ approvedCount }})
     </button>
-    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'partially_received'" (click)="setTab('partially_received')">
+    <button
+      type="button"
+      (click)="setTab('partially_received')"
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+      [ngClass]="activeTab === 'partially_received' ? 'bg-[var(--color-selectedobj)] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+    >
       {{ "PURCHASE_ORDERS.PARTIALLY_RECEIVED" | translate }} ({{ partiallyReceivedCount }})
     </button>
-    <button type="button" class="po-tab-btn" [class.active]="activeTab === 'completed'" (click)="setTab('completed')">
+    <button
+      type="button"
+      (click)="setTab('completed')"
+      class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+      [ngClass]="activeTab === 'completed' ? 'bg-[var(--color-selectedobj)] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+    >
       {{ "PURCHASE_ORDERS.COMPLETED" | translate }}
     </button>
   </div>
 
-  <!-- Main View Area (Full Width) -->
-  <div class="po-content-layout">
-    
-    <div class="po-main-column">
-      
-      <!-- Metrics Row -->
-      <div class="po-metrics-grid">
-        <!-- Active POs Card -->
-        <div class="po-metric-card">
-          <div class="po-metric-header">
-            <span class="po-metric-label">{{ "PURCHASE_ORDERS.ACTIVE_POS" | translate }}</span>
-            <div class="po-metric-icon-box">
-              <i class="fa fa-file-invoice"></i>
-            </div>
-          </div>
-          <div class="po-metric-body">
-            <span class="po-metric-num">{{ activePosCount }}</span>
-            <span class="po-metric-sublabel">{{ "PURCHASE_ORDERS.IN_PIPELINE" | translate }}</span>
-          </div>
-          <div class="po-metric-footer text-emerald-600">
-            <i class="fa fa-arrow-trend-up"></i>
-            <span>{{ "PURCHASE_ORDERS.VS_LAST_CYCLE" | translate }}</span>
-          </div>
-        </div>
-
-        <!-- Pending GRN Card -->
-        <div class="po-metric-card">
-          <div class="po-metric-header">
-            <span class="po-metric-label">{{ "PURCHASE_ORDERS.PENDING_GRN" | translate }}</span>
-            <div class="po-metric-icon-box po-icon-amber">
-              <i class="fa fa-truck-ramp-box"></i>
-            </div>
-          </div>
-          <div class="po-metric-body">
-            <span class="po-metric-num">{{ pendingGrnCount }}</span>
-            <span class="po-metric-sublabel">{{ "PURCHASE_ORDERS.AT_DOCK" | translate }}</span>
-          </div>
-          <div class="po-metric-footer text-amber-700">
-            <i class="fa fa-clock"></i>
-            <span>{{ "PURCHASE_ORDERS.SHIPMENTS_TODAY" | translate }}</span>
-          </div>
-        </div>
-
-        <!-- Total Pipeline Volume Card -->
-        <div class="po-metric-card">
-          <div class="po-metric-header">
-            <span class="po-metric-label">{{ "PURCHASE_ORDERS.ALL_POS" | translate }}</span>
-            <div class="po-metric-icon-box bg-indigo-50 text-indigo-600">
-              <i class="fa fa-boxes-stacked"></i>
-            </div>
-          </div>
-          <div class="po-metric-body">
-            <span class="po-metric-num">{{ allPosCount }}</span>
-            <span class="po-metric-sublabel">Total recorded orders</span>
-          </div>
-          <div class="po-metric-footer text-indigo-600">
-            <i class="fa fa-check-double"></i>
-            <span>{{ approvedCount }} Authorized & Dispatched</span>
-          </div>
+  <!-- Metrics Row -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ "PURCHASE_ORDERS.ACTIVE_POS" | translate }}</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+          <i class="fa fa-file-invoice"></i>
         </div>
       </div>
-
-      <!-- Procurement Ledger Card (Full Width) -->
-      <div class="po-ledger-card">
-        <div class="po-ledger-header">
-          <div class="po-ledger-title-wrap">
-            <h2 class="po-ledger-title">{{ "PURCHASE_ORDERS.PROCUREMENT_LEDGER" | translate }}</h2>
-            <span class="po-ledger-subtitle">{{ "PURCHASE_ORDERS.DISPLAYING_RECORDS" | translate:{ count: filteredOrders.length } }}</span>
-          </div>
-
-          <div class="po-ledger-actions">
-            <!-- Search Box -->
-            <div class="po-search-input-box">
-              <i class="fa fa-search text-slate-400"></i>
-              <input
-                type="text"
-                [(ngModel)]="searchTerm"
-                (ngModelChange)="applyFilter()"
-                [placeholder]="'PURCHASE_ORDERS.SEARCH_PLACEHOLDER' | translate"
-                class="po-search-input"
-              />
-              @if (searchTerm) {
-                <button type="button" class="po-clear-search" (click)="searchTerm = ''; applyFilter()">
-                  <i class="fa fa-times"></i>
-                </button>
-              }
-            </div>
-
-            <!-- Refresh Action -->
-            <button type="button" class="po-refresh-btn" (click)="loadPurchaseOrders()" [title]="'PURCHASE_ORDERS.REFRESH_LIST' | translate">
-              <i class="fa fa-rotate-right" [class.fa-spin]="isLoading"></i>
-            </button>
-          </div>
-        </div>
-
-        <!-- Table Container -->
-        <div class="po-table-container">
-          <table class="po-ledger-table">
-            <thead>
-              <tr>
-                <th class="th-po">{{ "PURCHASE_ORDERS.TH_PO_NUMBER" | translate }}</th>
-                <th class="th-rfq">{{ "PURCHASE_ORDERS.TH_LINKED_RFQ" | translate }}</th>
-                <th class="th-supplier">{{ "PURCHASE_ORDERS.TH_SUPPLIER_NAME" | translate }}</th>
-                <th class="th-branch">{{ "PURCHASE_ORDERS.DESTINATION_BRANCH" | translate }}</th>
-                <th class="th-date">{{ "PURCHASE_ORDERS.TH_DATE_ISSUED" | translate }}</th>
-                <th class="th-date">{{ "PURCHASE_ORDERS.TH_EXPECTED_DATE" | translate }}</th>
-                <th class="th-amount text-right">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</th>
-                <th class="th-status text-center">{{ "PURCHASE_ORDERS.TH_STATUS" | translate }}</th>
-                <th class="th-actions text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (order of filteredOrders; track order.id) {
-                <tr
-                  class="po-table-row clickable-row"
-                  (click)="viewOrderDetails(order)"
-                >
-                  <!-- PO Number & Doc Reference -->
-                  <td class="td-po">
-                    <div class="po-number-cell">
-                      <div class="po-title-row">
-                        <span class="po-no-text">{{ order.po_number }}</span>
-                        @if (order.status === 'partially_received') {
-                          <span class="po-flag-dot bg-amber-500" [title]="'PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate"></span>
-                        } @else if (order.status === 'approved') {
-                          <span class="po-flag-dot bg-emerald-500" [title]="'PURCHASE_ORDERS.APPROVED' | translate"></span>
-                        }
-                      </div>
-                      <span class="po-doc-ref">{{ order.doc_ref }}</span>
-                    </div>
-                  </td>
-
-                  <!-- Linked RFQ -->
-                  <td class="td-rfq">
-                    <span class="po-rfq-chip">{{ order.linked_rfq }}</span>
-                  </td>
-
-                  <!-- Supplier Info -->
-                  <td class="td-supplier">
-                    <div class="po-supplier-cell">
-                      <span class="po-supplier-name">{{ order.supplier_name }}</span>
-                      <span class="po-supplier-cr">{{ order.supplier_cr }}</span>
-                    </div>
-                  </td>
-
-                  <!-- Destination Branch -->
-                  <td class="td-branch">
-                    <span class="po-branch-val">{{ order.destination_branch }}</span>
-                  </td>
-
-                  <!-- Date Issued -->
-                  <td class="td-date">
-                    <span class="po-date-val">{{ order.date_issued }}</span>
-                  </td>
-
-                  <!-- Expected Delivery Date -->
-                  <td class="td-date">
-                    <span class="po-date-val font-semibold text-slate-800">{{ order.expected_delivery_date }}</span>
-                  </td>
-
-                  <!-- Total Amount -->
-                  <td class="td-amount text-right">
-                    <strong class="po-amount-val">{{ (order.grand_total || order.po_amount || 0) | number:'1.2-2' }}</strong>
-                    <span class="po-curr-label">SAR</span>
-                  </td>
-
-                  <!-- Status -->
-                  <td class="td-status text-center">
-                    <span class="po-status-badge" [ngClass]="getStatusClass(order.status)">
-                      {{ order.status === 'draft' ? ('PURCHASE_ORDERS.DRAFT' | translate) : (order.status === 'approved' ? ('PURCHASE_ORDERS.APPROVED' | translate) : (order.status === 'partially_received' ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate) : (order.status === 'completed' ? ('PURCHASE_ORDERS.COMPLETED' | translate) : (order.status === 'received' ? ('PURCHASE_ORDERS.RECEIVED' | translate) : order.status_label)))) }}
-                    </span>
-                  </td>
-
-                  <!-- Actions (View Details) -->
-                  <td class="td-actions text-center" (click)="$event.stopPropagation()">
-                    <button 
-                      type="button" 
-                      class="po-btn-action-view" 
-                      (click)="viewOrderDetails(order)"
-                      title="View Full Purchase Order Details"
-                    >
-                      <i class="fa fa-eye"></i>
-                      <span>View</span>
-                    </button>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="9" class="po-empty-state">
-                    <i class="fa fa-folder-open text-4xl text-slate-300 block mb-3"></i>
-                    <p class="text-sm font-semibold text-slate-600">{{ "PURCHASE_ORDERS.NO_ORDERS_FOUND" | translate }}</p>
-                    <button type="button" class="po-btn-new mt-3 inline-flex" (click)="navigateToCreate()">
-                      <i class="fa fa-plus mr-1.5"></i> {{ "PURCHASE_ORDERS.CREATE_FIRST_PO" | translate }}
-                    </button>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Table Footer / Pagination -->
-        <div class="po-ledger-footer">
-          <div class="flex items-center gap-4 flex-wrap">
-            <span class="po-pagination-info">
-              Showing <strong>{{ showingFrom }}</strong> to <strong>{{ showingTo }}</strong> of <strong>{{ totalCount }}</strong> entries
-            </span>
-
-            <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-              <span>Rows:</span>
-              <select 
-                [(ngModel)]="pageSize" 
-                (ngModelChange)="onPageSizeChange($event)"
-                class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
-              >
-                @for (size of pageSizeOptions; track size) {
-                  <option [value]="size">{{ size }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="po-pagination-controls">
-            <button 
-              type="button" 
-              class="po-page-nav-btn" 
-              (click)="setPage(currentPage - 1)"
-              [disabled]="currentPage === 1 || isLoading"
-              [title]="'COMMON.PREVIOUS' | translate"
-            >
-              <i class="fa fa-chevron-left"></i>
-            </button>
-
-            @for (page of pageTokens; track $index) {
-              @if (page !== '...') {
-                <button 
-                  type="button" 
-                  class="po-page-num" 
-                  [class.active]="currentPage === page"
-                  (click)="setPage(+page)"
-                  [disabled]="isLoading"
-                >
-                  {{ page }}
-                </button>
-              } @else {
-                <span class="px-1 text-slate-400 font-bold select-none">&hellip;</span>
-              }
-            }
-
-            <button 
-              type="button" 
-              class="po-page-nav-btn" 
-              (click)="setPage(currentPage + 1)"
-              [disabled]="currentPage === totalPages || isLoading"
-              [title]="'COMMON.NEXT' | translate"
-            >
-              <i class="fa fa-chevron-right"></i>
-            </button>
-          </div>
-        </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-bold text-slate-900">{{ activePosCount }}</span>
+        <span class="text-xs font-medium text-slate-500">{{ "PURCHASE_ORDERS.IN_PIPELINE" | translate }}</span>
+      </div>
+      <div class="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+        <i class="fa fa-arrow-trend-up"></i>
+        <span>{{ "PURCHASE_ORDERS.VS_LAST_CYCLE" | translate }}</span>
       </div>
     </div>
 
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ "PURCHASE_ORDERS.PENDING_GRN" | translate }}</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+          <i class="fa fa-truck-ramp-box"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-bold text-slate-900">{{ pendingGrnCount }}</span>
+        <span class="text-xs font-medium text-slate-500">{{ "PURCHASE_ORDERS.AT_DOCK" | translate }}</span>
+      </div>
+      <div class="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-700">
+        <i class="fa fa-clock"></i>
+        <span>{{ "PURCHASE_ORDERS.SHIPMENTS_TODAY" | translate }}</span>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ "PURCHASE_ORDERS.ALL_POS" | translate }}</span>
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+          <i class="fa fa-boxes-stacked"></i>
+        </div>
+      </div>
+      <div class="mt-3 flex items-baseline gap-2">
+        <span class="text-2xl font-bold text-slate-900">{{ allPosCount }}</span>
+        <span class="text-xs font-medium text-slate-500">Total recorded orders</span>
+      </div>
+      <div class="mt-2 flex items-center gap-1.5 text-xs font-medium text-indigo-600">
+        <i class="fa fa-check-double"></i>
+        <span>{{ approvedCount }} Authorized & Dispatched</span>
+      </div>
+    </div>
   </div>
-</div>
+
+  <!-- Procurement Ledger Card -->
+  <app-erp-table-card>
+    <div filters class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">{{ "PURCHASE_ORDERS.PROCUREMENT_LEDGER" | translate }}</h2>
+        <p class="text-xs text-slate-500">{{ "PURCHASE_ORDERS.DISPLAYING_RECORDS" | translate:{ count: filteredOrders.length } }}</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative w-full sm:w-72">
+          <i class="fa fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilter()"
+            [placeholder]="'PURCHASE_ORDERS.SEARCH_PLACEHOLDER' | translate"
+            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-8 text-sm text-slate-700 outline-none transition-colors placeholder:text-slate-400 focus:border-[var(--color-selectedobj)] focus:bg-white"
+          />
+          @if (searchTerm) {
+            <button
+              type="button"
+              (click)="searchTerm = ''; applyFilter()"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <i class="fa fa-times text-xs"></i>
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          (click)="loadPurchaseOrders()"
+          [title]="'PURCHASE_ORDERS.REFRESH_LIST' | translate"
+          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50"
+        >
+          <i class="fa fa-rotate-right text-xs" [class.fa-spin]="isLoading"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200">
+        <thead class="bg-slate-50">
+          <tr class="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.TH_PO_NUMBER" | translate }}</th>
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.TH_LINKED_RFQ" | translate }}</th>
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.TH_SUPPLIER_NAME" | translate }}</th>
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.DESTINATION_BRANCH" | translate }}</th>
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.TH_DATE_ISSUED" | translate }}</th>
+            <th class="px-4 py-3">{{ "PURCHASE_ORDERS.TH_EXPECTED_DATE" | translate }}</th>
+            <th class="px-4 py-3 text-right">{{ "PURCHASE_ORDERS.PO_AMOUNT" | translate }}</th>
+            <th class="px-4 py-3 text-center">{{ "PURCHASE_ORDERS.TH_STATUS" | translate }}</th>
+            <th class="px-4 py-3 text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 bg-white">
+          @for (order of filteredOrders; track order.id) {
+            <tr
+              class="cursor-pointer text-sm text-slate-700 transition-colors hover:bg-slate-50/70"
+              (click)="viewOrderDetails(order)"
+            >
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold text-slate-900">{{ order.po_number }}</span>
+                  @if (order.status === 'partially_received') {
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500" [title]="'PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate"></span>
+                  } @else if (order.status === 'approved') {
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" [title]="'PURCHASE_ORDERS.APPROVED' | translate"></span>
+                  }
+                </div>
+                <span class="block text-xs text-slate-500">{{ order.doc_ref }}</span>
+              </td>
+
+              <td class="px-4 py-3">
+                <span class="inline-flex rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+                  {{ order.linked_rfq }}
+                </span>
+              </td>
+
+              <td class="px-4 py-3">
+                <p class="font-medium text-slate-900">{{ order.supplier_name }}</p>
+                <p class="text-xs text-slate-500">{{ order.supplier_cr }}</p>
+              </td>
+
+              <td class="px-4 py-3 text-slate-700">{{ order.destination_branch }}</td>
+              <td class="px-4 py-3 text-xs text-slate-600">{{ order.date_issued }}</td>
+              <td class="px-4 py-3 text-xs font-semibold text-slate-800">{{ order.expected_delivery_date }}</td>
+
+              <td class="px-4 py-3 text-right">
+                <span class="font-semibold text-slate-900">{{ (order.grand_total || order.po_amount || 0) | number:'1.2-2' }}</span>
+                <span class="ml-1 text-xs text-slate-500">SAR</span>
+              </td>
+
+              <td class="px-4 py-3 text-center">
+                <app-erp-status-pill
+                  [tone]="
+                    order.status === 'approved' || order.status === 'completed' || order.status === 'received'
+                      ? 'success'
+                      : order.status === 'partially_received'
+                        ? 'warning'
+                        : 'neutral'
+                  "
+                  [label]="
+                    order.status === 'draft'
+                      ? ('PURCHASE_ORDERS.DRAFT' | translate)
+                      : order.status === 'approved'
+                        ? ('PURCHASE_ORDERS.APPROVED' | translate)
+                        : order.status === 'partially_received'
+                          ? ('PURCHASE_ORDERS.PARTIALLY_RECEIVED' | translate)
+                          : order.status === 'completed'
+                            ? ('PURCHASE_ORDERS.COMPLETED' | translate)
+                            : order.status === 'received'
+                              ? ('PURCHASE_ORDERS.RECEIVED' | translate)
+                              : (order.status_label || order.status)
+                  "
+                ></app-erp-status-pill>
+              </td>
+
+              <td class="px-4 py-3 text-center" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  (click)="viewOrderDetails(order)"
+                  title="View Full Purchase Order Details"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-[var(--color-selectedobj)]"
+                >
+                  <i class="fa fa-eye"></i>
+                  <span>View</span>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="px-4 py-12 text-center">
+                <i class="fa fa-folder-open mb-3 block text-3xl text-slate-300"></i>
+                <p class="text-sm font-semibold text-slate-600">{{ "PURCHASE_ORDERS.NO_ORDERS_FOUND" | translate }}</p>
+                <button
+                  type="button"
+                  (click)="navigateToCreate()"
+                  class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-selectedobj)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  <i class="fa fa-plus"></i> {{ "PURCHASE_ORDERS.CREATE_FIRST_PO" | translate }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-3">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="text-sm text-slate-500">
+          Showing <strong class="text-slate-900">{{ showingFrom }}</strong> to <strong class="text-slate-900">{{ showingTo }}</strong> of <strong class="text-slate-900">{{ totalCount }}</strong> entries
+        </span>
+
+        <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+          <span>Rows:</span>
+          <select
+            [(ngModel)]="pageSize"
+            (ngModelChange)="onPageSizeChange($event)"
+            class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-[var(--color-selectedobj)]"
+          >
+            @for (size of pageSizeOptions; track size) {
+              <option [value]="size">{{ size }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          (click)="setPage(currentPage - 1)"
+          [disabled]="currentPage === 1 || isLoading"
+          [title]="'COMMON.PREVIOUS' | translate"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <i class="fa fa-chevron-left text-xs"></i>
+        </button>
+
+        @for (page of pageTokens; track $index) {
+          @if (page !== '...') {
+            <button
+              type="button"
+              (click)="setPage(+page)"
+              [disabled]="isLoading"
+              class="h-8 min-w-8 rounded-lg px-2 text-xs font-semibold transition-colors"
+              [ngClass]="
+                currentPage === page
+                  ? 'bg-[var(--color-selectedobj)] text-white shadow-sm'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              "
+            >
+              {{ page }}
+            </button>
+          } @else {
+            <span class="select-none px-1 text-xs font-bold text-slate-400">&hellip;</span>
+          }
+        }
+
+        <button
+          type="button"
+          (click)="setPage(currentPage + 1)"
+          [disabled]="currentPage === totalPages || isLoading"
+          [title]="'COMMON.NEXT' | translate"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <i class="fa fa-chevron-right text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </app-erp-table-card>
+</app-erp-page-shell>

@@ -1,10 +1,89 @@
-<section>
-  <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PROFIT AND LOSS</h2>
+<section class="min-h-screen bg-slate-50/70 p-4 sm:p-6">
+  <div class="mx-auto max-w-6xl space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Profit &amp; Loss Statement</h1>
+        <p class="text-sm text-slate-500">Live Revenue &minus; Expense summary derived from posted General Ledger accounts</p>
+      </div>
+      <div class="flex flex-wrap items-end gap-2">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-600">From</label>
+          <input type="date" [(ngModel)]="dateFrom" class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-600">To</label>
+          <input type="date" [(ngModel)]="dateTo" class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm" />
+        </div>
+        <button
+          type="button"
+          (click)="loadProfitLoss()"
+          class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Refresh
+        </button>
+        <a routerLink="/accounting/trial-balance" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Trial Balance
+        </a>
+      </div>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Profit and Loss Component - Submenu ID: </p>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Revenue</div>
+        <div class="mt-1 font-mono text-2xl font-bold text-emerald-700">{{ totalRevenue | number:'1.2-2' }}</div>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Expenses</div>
+        <div class="mt-1 font-mono text-2xl font-bold text-rose-700">{{ totalExpenses | number:'1.2-2' }}</div>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Net Income</div>
+        <div class="mt-1 font-mono text-2xl font-bold" [ngClass]="netIncome >= 0 ? 'text-emerald-700' : 'text-rose-700'">
+          {{ netIncome | number:'1.2-2' }}
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="isLoading" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+      Loading Profit &amp; Loss figures...
+    </div>
+
+    <div *ngIf="!isLoading" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-800">Revenue Accounts</div>
+        <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <tbody>
+            <tr *ngFor="let r of revenueRows" class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ r.account_code }}</td>
+              <td class="px-4 py-2.5 font-medium text-slate-900">{{ r.account_name }}</td>
+              <td class="px-4 py-2.5 text-right font-mono font-semibold text-emerald-700">
+                {{ (r.total_credit - r.total_debit) | number:'1.2-2' }}
+              </td>
+            </tr>
+            <tr *ngIf="revenueRows.length === 0">
+              <td colspan="3" class="px-4 py-6 text-center text-xs text-slate-500">No revenue accounts posted yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-800">Expense &amp; COGS Accounts</div>
+        <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <tbody>
+            <tr *ngFor="let e of expenseRows" class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ e.account_code }}</td>
+              <td class="px-4 py-2.5 font-medium text-slate-900">{{ e.account_name }}</td>
+              <td class="px-4 py-2.5 text-right font-mono font-semibold text-rose-700">
+                {{ (e.total_debit - e.total_credit) | number:'1.2-2' }}
+              </td>
+            </tr>
+            <tr *ngIf="expenseRows.length === 0">
+              <td colspan="3" class="px-4 py-6 text-center text-xs text-slate-500">No expense accounts posted yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>

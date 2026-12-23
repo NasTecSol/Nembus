@@ -52,6 +52,9 @@ func (h *TenantHandler) getRepositoryFromContext(c *gin.Context) *repository.Que
 // @Failure      500  {object}  ErrorResponse
 // @Router       /api/tenants [post]
 func (h *TenantHandler) CreateTenant(c *gin.Context) {
+	if _, ok := requireMasterOperator(c); !ok {
+		return
+	}
 	repo := h.getRepositoryFromContext(c)
 	if repo == nil {
 		return
@@ -190,6 +193,9 @@ func (h *TenantHandler) ListAllTenants(c *gin.Context) {
 // @Router       /api/tenants/{id} [put]
 // Handler for PUT /tenants/:id
 func (h *TenantHandler) UpdateTenant(c *gin.Context) {
+	if _, ok := requireMasterOperator(c); !ok {
+		return
+	}
 	repo := h.getRepositoryFromContext(c)
 	if repo == nil {
 		return
@@ -253,6 +259,9 @@ func (h *TenantHandler) UpdateTenant(c *gin.Context) {
 // @Failure      500  {object}  ErrorResponse
 // @Router       /api/tenants/deactivate/{slug} [put]
 func (h *TenantHandler) DeactivateTenant(c *gin.Context) {
+	if _, ok := requireMasterOperator(c); !ok {
+		return
+	}
 	repo := h.getRepositoryFromContext(c)
 	if repo == nil {
 		return

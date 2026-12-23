@@ -186,6 +186,9 @@ func (uc *StoreUseCase) GetStore(ctx context.Context, id string) *repository.Res
 
 	store, err := uc.repo.GetStore(ctx, int32(storeID))
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.NewResponse(utils.CodeNotFound, "store not found", nil)
+		}
 		return utils.NewResponse(utils.CodeError, err.Error(), nil)
 	}
 
