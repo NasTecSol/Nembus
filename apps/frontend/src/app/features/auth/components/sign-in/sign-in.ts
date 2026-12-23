@@ -13,6 +13,7 @@ import { BiometricScannerService } from "../../../../core/services/biometric-sca
 import { AppCapabilitiesService } from "../../../../core/config/app-capabilities";
 import { BofcLayoutService } from "../../../../core/services/bofc-layout.service";
 import { UiProfileService } from "../../../../core/services/ui-profile.service";
+import { UiThemeService } from "../../../../core/services/ui-theme.service";
 
 @Component({
   selector: "app-auth",
@@ -23,6 +24,7 @@ import { UiProfileService } from "../../../../core/services/ui-profile.service";
 export class SignInComponent implements OnInit {
   private readonly capabilities = inject(AppCapabilitiesService);
   private readonly uiProfile = inject(UiProfileService);
+  private readonly uiTheme = inject(UiThemeService);
   public email = "";
   public password = "";
   public errorMsg = "";
@@ -151,6 +153,7 @@ export class SignInComponent implements OnInit {
           next: (navRes) => {
             console.log('Navigation response:', navRes);
             sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+            this.uiTheme.applyFromNavigationStorage();
             this.bofcLayout.applyNavigationTheme(navRes);
             this.toasty.success('Login is successful');
             this.isLoggingIn = false;
@@ -210,6 +213,7 @@ export class SignInComponent implements OnInit {
         this.http.get<any>(`${this.apiUrl}/api/navigation/user/${userId}${navSurface}`).subscribe({ next: resolve, error: reject });
       });
       sessionStorage.setItem('UI-navigations', JSON.stringify(navRes));
+      this.uiTheme.applyFromNavigationStorage();
       this.bofcLayout.applyNavigationTheme(navRes);
       this.toasty.success('Fingerprint sign-in successful');
       await this.router.navigateByUrl(this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office')));
