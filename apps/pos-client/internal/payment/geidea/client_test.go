@@ -3,6 +3,7 @@ package geidea
 import (
 	"context"
 	"encoding/hex"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -196,5 +197,102 @@ func TestClientValidation(t *testing.T) {
 	_, err = client.Refund(context.Background(), RefundRequest{Amount: 10, RRN: ""}, nil)
 	if err == nil || !strings.Contains(err.Error(), "RRN") {
 		t.Errorf("expected validation error for missing RRN, got: %v", err)
+	}
+}
+
+type fakeSerialTransport struct {
+	mu       sync.Mutex
+	replies  [][]byte
+	idx      int
+	deadline time.Time
+}
+
+func (f *fakeSerialTransport) Write(_ []byte) error { return nil }
+
+func (f *fakeSerialTransport) Read(buf []byte) (int, error) {
+	f.mu.Lock()
+	if f.idx < len(f.replies) {
+		r := f.replies[f.idx]
+		f.idx++
+		f.mu.Unlock()
+		n := copy(buf, r)
+		return n, nil
+	}
+	f.mu.Unlock()
+	time.Sleep(25 * time.Millisecond)
+	return 0, nil
+}
+
+func (f *fakeSerialTransport) SetReadDeadline(t time.Time) error {
+	f.mu.Lock()
+	f.deadline = t
+	f.mu.Unlock()
+	return nil
+}
+
+func (f *fakeSerialTransport) Close() error { return nil }
+
+func TestReadUntilAckOnlyCommunicationOK(t *testing.T) {
+	tr := &fakeSerialTransport{
+		replies: [][]byte{{ByteACK}},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	got, err := readUntil(ctx, tr, IsCommunicationOKResponse)
+	if err != nil {
+		t.Fatalf("expected ACK-only probe to succeed, got error: %v", err)
+	}
+	if !IsCommunicationOKResponse(got) {
+		t.Fatalf("expected IsCommunicationOKResponse=true, got %x", got)
+	}
+}
+
+func TestAutoDetectSerialFindsRespondingPortAndBaud(t *testing.T) {
+	ports := []SerialPortInfo{
+		{Port: "COM3", DeviceName: `\Device\USBSER000`, Label: "COM3 (USB Serial)", IsUSB: true},
+		{Port: "COM7", DeviceName: `\Device\USBSER001`, Label: "COM7 (USB Serial)", IsUSB: true},
+		{Port: "COM1", DeviceName: `\Device\Serial0`, Label: "COM1 (Serial Port)", IsUSB: false},
+	}
+
+	openCalls := 0
+	opener := func(port string, baud int) (Transport, error) {
+		openCalls++
+		if port == "COM3" {
+			return nil, fmt.Errorf("cannot open COM port COM3: Access is denied")
+		}
+		if port == "COM7" && baud == 115200 {
+			statusResp, _ := hex.DecodeString("06DF85023030")
+			tidResp, _ := hex.DecodeString("06DF291036333435303030313031343536393638")
+			return &fakeSerialTransport{
+				replies: [][]byte{statusResp, tidResp},
+			}, nil
+		}
+		return &fakeSerialTransport{}, nil
+	}
+
+	res := autoDetectSerialWithOpener(context.Background(), ports, []int{38400, 115200}, 200*time.Millisecond, opener)
+	if !res.Found {
+		t.Fatalf("expected terminal to be detected, got: %s", res.Message)
+	}
+	if res.SerialPort != "COM7" || res.BaudRate != 115200 {
+		t.Fatalf("expected COM7 @ 115200, got %s @ %d", res.SerialPort, res.BaudRate)
+	}
+	if res.TerminalID != "6345000101456968" {
+		t.Fatalf("expected TerminalID 6345000101456968, got %q", res.TerminalID)
+	}
+	// COM3 failed on open (1 call, skipped 115200) + COM7@38400 (1 call) + COM7@115200 (1 call) = 3
+	if openCalls != 3 {
+		t.Fatalf("expected 3 opener calls (skipping extra bauds on locked COM3), got %d", openCalls)
+	}
+}
+
+func TestAutoDetectSerialNoPorts(t *testing.T) {
+	res := autoDetectSerialWithOpener(context.Background(), nil, DefaultSerialBaudRates, 100*time.Millisecond, nil)
+	if res.Found {
+		t.Fatalf("expected Found=false when no ports exist")
+	}
+	if !strings.Contains(res.Message, "No active COM") {
+		t.Fatalf("unexpected message: %s", res.Message)
 	}
 }

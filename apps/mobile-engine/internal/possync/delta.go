@@ -60,6 +60,38 @@ const cashiersReconcileNaturalKeySQL = `
 	  AND c.cashier_code = inc.cashier_code
 `
 
+// productBarcodesReconcileNaturalKeySQL removes any stale local product_barcodes row
+// holding the same unique barcode under a different id before upserting the canonical Cloud row.
+const productBarcodesReconcileNaturalKeySQL = `
+	DELETE FROM product_barcodes b
+	USING json_populate_record(NULL::product_barcodes, $1::json) inc
+	WHERE b.id <> inc.id
+	  AND b.barcode = inc.barcode
+`
+
+// productUOMConversionsReconcileNaturalKeySQL removes any stale local product_uom_conversions row
+// sharing the same (product_id, from_uom_id, to_uom_id) natural key under a different id.
+const productUOMConversionsReconcileNaturalKeySQL = `
+	DELETE FROM product_uom_conversions c
+	USING json_populate_record(NULL::product_uom_conversions, $1::json) inc
+	WHERE c.id <> inc.id
+	  AND c.product_id = inc.product_id
+	  AND c.from_uom_id = inc.from_uom_id
+	  AND c.to_uom_id = inc.to_uom_id
+`
+
+// inventoryStockReconcileNaturalKeySQL removes any stale local inventory_stock row
+// sharing the same (product_id, COALESCE(product_variant_id, -1), store_id) natural key
+// under a different id before upserting the canonical Cloud row.
+const inventoryStockReconcileNaturalKeySQL = `
+	DELETE FROM inventory_stock s
+	USING json_populate_record(NULL::inventory_stock, $1::json) inc
+	WHERE s.id <> inc.id
+	  AND s.product_id = inc.product_id
+	  AND s.store_id = inc.store_id
+	  AND s.product_variant_id IS NOT DISTINCT FROM inc.product_variant_id
+`
+
 var errStreamChangesUnimplemented = errors.New("StreamChanges RPC is not implemented by cloud server")
 
 // fetchChangesGRPC pulls monotonic change_log events via StreamChanges (Phase 3),
@@ -324,13 +356,26 @@ func (s *SyncService) saveChangePageContext(ctx context.Context, storeID int32, 
 				}
 				upsertQueryCache[ev.EntityType] = query
 			}
-			if ev.EntityType == "product_prices" {
+			switch ev.EntityType {
+			case "product_prices":
 				if _, err := tx.Exec(ctx, productPricesReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile change_log product_prices ID %s (seq %d): %w", entityKey, ev.Seq, err)
 				}
-			} else if ev.EntityType == "cashiers" {
+			case "cashiers":
 				if _, err := tx.Exec(ctx, cashiersReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile change_log cashiers ID %s (seq %d): %w", entityKey, ev.Seq, err)
+				}
+			case "product_barcodes":
+				if _, err := tx.Exec(ctx, productBarcodesReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile change_log product_barcodes ID %s (seq %d): %w", entityKey, ev.Seq, err)
+				}
+			case "product_uom_conversions":
+				if _, err := tx.Exec(ctx, productUOMConversionsReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile change_log product_uom_conversions ID %s (seq %d): %w", entityKey, ev.Seq, err)
+				}
+			case "inventory_stock":
+				if _, err := tx.Exec(ctx, inventoryStockReconcileNaturalKeySQL, string(ev.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile change_log inventory_stock ID %s (seq %d): %w", entityKey, ev.Seq, err)
 				}
 			}
 			if _, err := tx.Exec(ctx, query, string(ev.PayloadJson)); err != nil {
@@ -585,12 +630,25 @@ func (s *SyncService) saveDeltaPageContext(ctx context.Context, storeID int32, e
 		}
 		for _, event := range events {
 			eventKey := syncpb.ResolveEntityKey(event.EntityKey, event.EntityId)
-			if entity == "product_prices" {
+			switch entity {
+			case "product_prices":
 				if _, err := tx.Exec(ctx, productPricesReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
 				}
-			} else if entity == "cashiers" {
+			case "cashiers":
 				if _, err := tx.Exec(ctx, cashiersReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
+				}
+			case "product_barcodes":
+				if _, err := tx.Exec(ctx, productBarcodesReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
+				}
+			case "product_uom_conversions":
+				if _, err := tx.Exec(ctx, productUOMConversionsReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
+					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
+				}
+			case "inventory_stock":
+				if _, err := tx.Exec(ctx, inventoryStockReconcileNaturalKeySQL, string(event.PayloadJson)); err != nil {
 					return fmt.Errorf("reconcile %s ID %s: %w", entity, eventKey, err)
 				}
 			}

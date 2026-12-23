@@ -13,6 +13,11 @@ func NewSerialTransport(port string, baudRate int) (*SerialTransport, error) {
 	return nil, fmt.Errorf("serial COM port communication is only supported on Windows")
 }
 
+// ListSerialPorts returns an empty list on non-Windows platforms.
+func ListSerialPorts() ([]SerialPortInfo, error) {
+	return []SerialPortInfo{}, nil
+}
+
 func (s *SerialTransport) Write(data []byte) error {
 	return fmt.Errorf("serial transport not available on this platform")
 }

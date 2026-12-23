@@ -986,7 +986,9 @@ BEGIN
                                                 FROM product_barcodes pb
                                                 WHERE pb.product_id = pp.product_id
                                                   AND (pb.product_variant_id = cat.product_variant_id
-                                                       OR (cat.product_variant_id IS NULL AND pb.product_variant_id IS NULL)))
+                                                       OR (cat.product_variant_id IS NULL AND pb.product_variant_id IS NULL))
+                                                  AND ((pp.uom_id IS NOT NULL AND pb.uom_id = pp.uom_id)
+                                                       OR (pb.uom_id IS NULL AND pp.uom_id IS NOT DISTINCT FROM cat.uom_id)))
                     ) AS rec
              FROM product_prices pp
              INNER JOIN price_lists pl
@@ -1445,7 +1447,11 @@ BEGIN
                      'valid_from', pp.valid_from,
                      'valid_to', pp.valid_to,
                      'metadata', COALESCE(pp.metadata, '{}'::jsonb),
-                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb) FROM product_barcodes pb WHERE pb.product_id = pp.product_id)
+                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb)
+                                  FROM product_barcodes pb
+                                  WHERE pb.product_id = pp.product_id
+                                    AND ((pp.uom_id IS NOT NULL AND pb.uom_id = pp.uom_id)
+                                         OR (pb.uom_id IS NULL AND pp.uom_id IS NOT DISTINCT FROM p.base_uom_id)))
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
@@ -1580,7 +1586,11 @@ BEGIN
                      'valid_from', pp.valid_from,
                      'valid_to', pp.valid_to,
                      'metadata', COALESCE(pp.metadata, '{}'::jsonb),
-                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb) FROM product_barcodes pb WHERE pb.product_id = pp.product_id)
+                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb)
+                                  FROM product_barcodes pb
+                                  WHERE pb.product_id = pp.product_id
+                                    AND ((pp.uom_id IS NOT NULL AND pb.uom_id = pp.uom_id)
+                                         OR (pb.uom_id IS NULL AND pp.uom_id IS NOT DISTINCT FROM p.base_uom_id)))
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
@@ -1681,7 +1691,11 @@ BEGIN
                      'valid_from', pp.valid_from,
                      'valid_to', pp.valid_to,
                      'metadata', COALESCE(pp.metadata, '{}'::jsonb),
-                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb) FROM product_barcodes pb WHERE pb.product_id = pp.product_id)
+                     'barcodes', (SELECT COALESCE(jsonb_agg(pb.barcode), '[]'::jsonb)
+                                  FROM product_barcodes pb
+                                  WHERE pb.product_id = pp.product_id
+                                    AND ((pp.uom_id IS NOT NULL AND pb.uom_id = pp.uom_id)
+                                         OR (pb.uom_id IS NULL AND pp.uom_id IS NOT DISTINCT FROM p.base_uom_id)))
                  ) AS rec
              FROM product_prices pp
              INNER JOIN products p ON pp.product_id = p.id
@@ -4843,6 +4857,12 @@ CREATE TRIGGER trg_change_log_business_partners AFTER INSERT OR UPDATE ON busine
 DROP TRIGGER IF EXISTS trg_change_log_price_lists ON price_lists;
 CREATE TRIGGER trg_change_log_price_lists AFTER INSERT OR UPDATE ON price_lists FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('price_lists');
 
+DROP TRIGGER IF EXISTS trg_change_log_brands ON brands;
+CREATE TRIGGER trg_change_log_brands AFTER INSERT OR UPDATE ON brands FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('brands');
+
+DROP TRIGGER IF EXISTS trg_change_log_tax_categories ON tax_categories;
+CREATE TRIGGER trg_change_log_tax_categories AFTER INSERT OR UPDATE ON tax_categories FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('tax_categories');
+
 DROP TRIGGER IF EXISTS trg_change_log_products ON products;
 CREATE TRIGGER trg_change_log_products AFTER INSERT OR UPDATE ON products FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
 
@@ -4903,6 +4923,9 @@ CREATE TRIGGER trg_change_log_user_biometric_templates AFTER INSERT OR UPDATE OR
 
 DROP TRIGGER IF EXISTS trg_change_log_product_barcodes ON product_barcodes;
 CREATE TRIGGER trg_change_log_product_barcodes AFTER INSERT OR UPDATE OR DELETE ON product_barcodes FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('product_barcodes');
+
+DROP TRIGGER IF EXISTS trg_change_log_product_uom_conversions ON product_uom_conversions;
+CREATE TRIGGER trg_change_log_product_uom_conversions AFTER INSERT OR UPDATE OR DELETE ON product_uom_conversions FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('product_uom_conversions');
 
 DROP TRIGGER IF EXISTS trg_change_log_menu_item_availability_schedules ON menu_item_availability_schedules;
 CREATE TRIGGER trg_change_log_menu_item_availability_schedules AFTER INSERT OR UPDATE OR DELETE ON menu_item_availability_schedules FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('menu_item_availability_schedules');
