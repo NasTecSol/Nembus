@@ -1,5 +1,85 @@
 export namespace geidea {
 	
+	export class SerialPortInfo {
+	    port: string;
+	    device_name?: string;
+	    label: string;
+	    is_usb: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new SerialPortInfo(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.port = source["port"];
+	        this.device_name = source["device_name"];
+	        this.label = source["label"];
+	        this.is_usb = source["is_usb"];
+	    }
+	}
+	export class AutoDetectAttempt {
+	    port: string;
+	    baud_rate: number;
+	    error?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new AutoDetectAttempt(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.port = source["port"];
+	        this.baud_rate = source["baud_rate"];
+	        this.error = source["error"];
+	    }
+	}
+	export class AutoDetectResult {
+	    found: boolean;
+	    serial_port?: string;
+	    baud_rate?: number;
+	    terminal_id?: string;
+	    merchant_id?: string;
+	    merchant_info?: string;
+	    message: string;
+	    ports_scanned?: SerialPortInfo[];
+	    attempts?: AutoDetectAttempt[];
+
+	    static createFrom(source: any = {}) {
+	        return new AutoDetectResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.found = source["found"];
+	        this.serial_port = source["serial_port"];
+	        this.baud_rate = source["baud_rate"];
+	        this.terminal_id = source["terminal_id"];
+	        this.merchant_id = source["merchant_id"];
+	        this.merchant_info = source["merchant_info"];
+	        this.message = source["message"];
+	        this.ports_scanned = this.convertValues(source["ports_scanned"], SerialPortInfo);
+	        this.attempts = this.convertValues(source["attempts"], AutoDetectAttempt);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ConnectionCheckResult {
 	    ok: boolean;
 	    message: string;

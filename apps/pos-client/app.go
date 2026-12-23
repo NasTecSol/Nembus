@@ -1438,13 +1438,74 @@ func (a *App) GeideaConfigure(cfg geidea.TerminalConfig) string {
 // GeideaCheckStatus tests connectivity and returns terminal identity when available.
 func (a *App) GeideaCheckStatus() (*geidea.ConnectionCheckResult, error) {
 	if a.geideaClient == nil {
+		log.Printf("[GEIDEA] CheckStatus failed: terminal is not configured")
 		return nil, fmt.Errorf("geidea terminal is not configured")
 	}
 	cfg := a.geideaClient.Config()
 	if cfg != nil && cfg.Enabled != nil && !*cfg.Enabled {
+		log.Printf("[GEIDEA] CheckStatus skipped: payments disabled on this device")
 		return nil, fmt.Errorf("geidea payments are disabled on this device")
 	}
-	return a.geideaClient.ProbeConnection(a.ctx)
+	started := time.Now()
+	res, err := a.geideaClient.ProbeConnection(a.ctx)
+	if err != nil {
+		if cfg != nil {
+			log.Printf("[GEIDEA] CheckStatus failed in %v (mode=%s, ip=%s:%s, com=%s, baud=%d): %v",
+				time.Since(started).Round(time.Millisecond), cfg.Mode, cfg.IP, cfg.Port, cfg.SerialPort, cfg.BaudRate, err)
+		} else {
+			log.Printf("[GEIDEA] CheckStatus failed in %v: %v", time.Since(started).Round(time.Millisecond), err)
+		}
+		return nil, err
+	}
+	log.Printf("[GEIDEA] CheckStatus OK in %v: msg=%q tid=%q mid=%q",
+		time.Since(started).Round(time.Millisecond), res.Message, res.TerminalID, res.MerchantID)
+	return res, nil
+}
+
+// GeideaListSerialPorts returns active host COM/USB serial ports (USB-CDC ports listed first).
+func (a *App) GeideaListSerialPorts() ([]geidea.SerialPortInfo, error) {
+	ports, err := geidea.ListSerialPorts()
+	if err != nil {
+		log.Printf("[GEIDEA] ListSerialPorts failed: %v", err)
+		return nil, err
+	}
+	log.Printf("[GEIDEA] ListSerialPorts found %d port(s)", len(ports))
+	return ports, nil
+}
+
+// GeideaAutoDetect scans active USB/Serial COM ports and baud rates to automatically find
+// and configure a connected Geidea terminal.
+func (a *App) GeideaAutoDetect() (*geidea.AutoDetectResult, error) {
+	started := time.Now()
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	res := geidea.AutoDetectSerial(ctx)
+	if res.Found {
+		enabled := true
+		cfg := geidea.TerminalConfig{
+			Enabled:        &enabled,
+			Mode:           "serial",
+			SerialPort:     res.SerialPort,
+			BaudRate:       res.BaudRate,
+			TimeoutSeconds: 120,
+		}
+		if a.geideaClient == nil {
+			a.geideaClient = geidea.NewClient(cfg)
+		} else {
+			a.geideaClient.UpdateConfig(cfg)
+		}
+		log.Printf("[GEIDEA] AutoDetect succeeded in %v: com=%s, baud=%d, tid=%q, mid=%q",
+			time.Since(started).Round(time.Millisecond), res.SerialPort, res.BaudRate, res.TerminalID, res.MerchantID)
+	} else {
+		log.Printf("[GEIDEA] AutoDetect found no terminal in %v: %s (ports=%d, attempts=%d)",
+			time.Since(started).Round(time.Millisecond), res.Message, len(res.PortsScanned), len(res.Attempts))
+		for _, att := range res.Attempts {
+			log.Printf("[GEIDEA] AutoDetect attempt com=%s baud=%d -> %s", att.Port, att.BaudRate, att.Error)
+		}
+	}
+	return res, nil
 }
 
 // GeideaPurchase initiates a card purchase with live status event streaming to the frontend.

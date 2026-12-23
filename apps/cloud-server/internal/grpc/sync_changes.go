@@ -60,6 +60,69 @@ BEGIN
 			WHERE c.entity_type = 'menu_categories' AND c.entity_id = t.id::text
 		);
 	END IF;
+
+	IF to_regclass('public.brands') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_brands'
+			  AND tgrelid = 'public.brands'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_brands
+			AFTER INSERT OR UPDATE ON public.brands
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('brands');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'brands', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.brands t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'brands' AND c.entity_id = t.id::text
+		);
+	END IF;
+
+	IF to_regclass('public.tax_categories') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_tax_categories'
+			  AND tgrelid = 'public.tax_categories'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_tax_categories
+			AFTER INSERT OR UPDATE ON public.tax_categories
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('tax_categories');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'tax_categories', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.tax_categories t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'tax_categories' AND c.entity_id = t.id::text
+		);
+	END IF;
+
+	IF to_regclass('public.product_uom_conversions') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_product_uom_conversions'
+			  AND tgrelid = 'public.product_uom_conversions'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_product_uom_conversions
+			AFTER INSERT OR UPDATE OR DELETE ON public.product_uom_conversions
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('product_uom_conversions');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'product_uom_conversions', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.product_uom_conversions t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'product_uom_conversions' AND c.entity_id = t.id::text
+		);
+	END IF;
 END $$;
 `
 
