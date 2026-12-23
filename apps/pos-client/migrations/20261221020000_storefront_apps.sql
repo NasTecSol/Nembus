@@ -1,6 +1,6 @@
 -- +goose Up
 -- Create "storefront_apps" table
-CREATE TABLE "public"."storefront_apps" (
+CREATE TABLE IF NOT EXISTS "public"."storefront_apps" (
   "id" serial NOT NULL,
   "tenant_id" uuid NOT NULL,
   "organization_id" integer NOT NULL,
@@ -19,6 +19,6 @@ CREATE TABLE "public"."storefront_apps" (
   CONSTRAINT "storefront_apps_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants" ("id") ON UPDATE NO ACTION ON DELETE CASCADE
 );
 -- Create index "idx_storefront_apps_org" to table: "storefront_apps"
-CREATE INDEX "idx_storefront_apps_org" ON "public"."storefront_apps" ("organization_id");
+CREATE INDEX IF NOT EXISTS "idx_storefront_apps_org" ON "public"."storefront_apps" ("organization_id");
 -- Create index "idx_storefront_apps_tenant" to table: "storefront_apps"
-CREATE INDEX "idx_storefront_apps_tenant" ON "public"."storefront_apps" ("tenant_id", "is_active");
+CREATE INDEX IF NOT EXISTS "idx_storefront_apps_tenant" ON "public"."storefront_apps" ("tenant_id", "is_active");
