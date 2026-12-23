@@ -23,12 +23,12 @@ IOS_ARTIFACT="${IOS_OUT_DIR}/NembusMobileEngine.xcframework"
 ANDROID_ARTIFACT="${ANDROID_OUT_DIR}/nembus-mobile-engine.aar"
 
 # Optional build-time OpenTelemetry injection (matches pos-client release builds).
-# Defaults to the EC2 OTLP gateway (https://otel.nashrms.com); set OTEL_ENDPOINT=none to disable.
-OTEL_ENDPOINT="${OTEL_ENDPOINT:-https://otel.nashrms.com}"
+# Defaults to the Grafana Cloud OTLP gateway; set OTEL_ENDPOINT=none to disable.
+OTEL_ENDPOINT="${OTEL_ENDPOINT:-https://otlp-gateway-prod-us-west-0.grafana.net/otlp}"
 if [[ "${OTEL_ENDPOINT}" == "none" ]]; then
     OTEL_ENDPOINT=""
 fi
-OTEL_INGEST_TOKEN="${OTEL_INGEST_TOKEN:-}"
+OTEL_INGEST_TOKEN="${OTEL_INGEST_TOKEN:-Authorization=Basic%20MTkyNDg0OTpnbGNfZXlKdklqb2lNVGs1TWpBNE9DSXNJbTRpT2lKemRHRmpheTB4T1RJME9EUTVMVzkwYkhBdGQzSnBkR1V0Ylc5aUxYUnZhMlZ1SWl3aWF5STZJbmN6WTFORlRISmhhVEUxTVRWUVJURTFTelJJTlRaYWVTSXNJbTBpT25zaWNpSTZJbkJ5YjJRdGRYTXRkMlZ6ZEMwd0luMTk=}"
 SERVICE_VERSION="${SERVICE_VERSION:-dev}"
 SERVICE_ENV="${SERVICE_ENV:-production}"
 

@@ -12,6 +12,9 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'always',
     allowsLinkPreview: false,
+    // iOS uses our native AVFoundation NembusBarcodeScannerPlugin instead of
+    // @capacitor-mlkit/barcode-scanning (Google MLKit lacks arm64-simulator slices).
+    includePlugins: ['@capacitor/app', '@capacitor/network'],
   },
   android: {
     allowMixedContent: false,

@@ -40,6 +40,7 @@
 		AA1000052026120500000001 /* NembusHardwarePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000062026120500000001 /* NembusHardwarePlugin.swift */; };
 		AA1000072026120500000001 /* NembusMobileEngine.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA1000082026120500000001 /* NembusMobileEngine.xcframework */; };
 		AA1000102026120500000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000112026120500000001 /* SceneDelegate.swift */; };
+		AA1000202026120500000001 /* NembusBarcodeScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1000212026120500000001 /* NembusBarcodeScannerPlugin.swift */; };
 		AC69DCDB93A0ABE8ABD4BBA4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 602AE3507C44C219105507A1 /* Assets.xcassets */; };
 		AE6AC66B1D24D9C3E9D2B782 /* ClipRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2334919BB2A3DD7B37B84D56 /* ClipRootView.swift */; };
 		C35C70093DB3BAF3D4599598 /* OrderTrackerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76CA5A206D0DC2C6F1645701 /* OrderTrackerView.swift */; };
@@ -125,6 +126,7 @@
 		AA1000062026120500000001 /* NembusHardwarePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusHardwarePlugin.swift; sourceTree = "<group>"; };
 		AA1000082026120500000001 /* NembusMobileEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = NembusMobileEngine.xcframework; path = Frameworks/NembusMobileEngine.xcframework; sourceTree = "<group>"; };
 		AA1000112026120500000001 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		AA1000212026120500000001 /* NembusBarcodeScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NembusBarcodeScannerPlugin.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		C4294FD5D900CB879F56FEE9 /* PriceCheckViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PriceCheckViewModel.swift; sourceTree = "<group>"; };
@@ -268,6 +270,7 @@
 			children = (
 				AA1000042026120500000001 /* NembusEnginePlugin.swift */,
 				AA1000062026120500000001 /* NembusHardwarePlugin.swift */,
+				AA1000212026120500000001 /* NembusBarcodeScannerPlugin.swift */,
 			);
 			path = Plugins;
 			sourceTree = "<group>";
@@ -460,6 +463,7 @@
 				AA1000012026120500000001 /* NembusViewController.swift in Sources */,
 				AA1000032026120500000001 /* NembusEnginePlugin.swift in Sources */,
 				AA1000052026120500000001 /* NembusHardwarePlugin.swift in Sources */,
+				AA1000202026120500000001 /* NembusBarcodeScannerPlugin.swift in Sources */,
 				9984B9A0B563755B70CCE132 /* NembusOrderAttributes.swift in Sources */,
 				83D41EF9CD8BA9CBCF9802A3 /* ClipRoute.swift in Sources */,
 				3925CD52B840F1B89AEFB246 /* ClipRootView.swift in Sources */,
@@ -544,7 +548,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = NembusClip/NembusClip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -681,7 +685,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				INFOPLIST_FILE = App/Info.plist;
@@ -714,7 +718,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				INFOPLIST_FILE = App/Info.plist;
@@ -746,7 +750,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = NembusWidget/NembusWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -775,7 +779,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = NembusWidget/NembusWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -806,7 +810,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = NembusClip/NembusClip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 4Y49KAWKZE;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "";
 				GENERATE_INFOPLIST_FILE = NO;

@@ -30,8 +30,8 @@ const (
 // build-mobile-engine.sh and .github/workflows/mobile-build.yml).
 // Kept unexported so gomobile bind does not expose them to Objective-C/Java.
 var (
-	otelEndpoint       = ""
-	otelToken          = ""
+	otelEndpoint       = "https://otlp-gateway-prod-us-west-0.grafana.net/otlp"
+	otelToken          = "Authorization=Basic%20MTkyNDg0OTpnbGNfZXlKdklqb2lNVGs1TWpBNE9DSXNJbTRpT2lKemRHRmpheTB4T1RJME9EUTVMVzkwYkhBdGQzSnBkR1V0Ylc5aUxYUnZhMlZ1SWl3aWF5STZJbmN6WTFORlRISmhhVEUxTVRWUVJURTFTelJJTlRaYWVTSXNJbTBpT25zaWNpSTZJbkJ5YjJRdGRYTXRkMlZ6ZEMwd0luMTk="
 	serviceVersion     = "dev"
 	serviceEnvironment = "production"
 )
