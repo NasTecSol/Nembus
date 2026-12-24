@@ -3,6 +3,7 @@ package geidea
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"strings"
@@ -263,13 +264,22 @@ func (c *Client) Cancel(ctx context.Context) error {
 	return nil
 }
 
-const probeTimeoutSeconds = 15
+const (
+	probeTimeoutSeconds          = 15
+	autoDetectProbeTimeout       = 2 * time.Second
+	ackOnlyStatusGraceWindow     = 600 * time.Millisecond
+)
+
+// DefaultSerialBaudRates is the ordered list of baud rates probed during USB/Serial auto-detection.
+// 38400 is the SAMA/mada default; 115200 is common on newer USB-CDC terminals.
+var DefaultSerialBaudRates = []int{38400, 115200, 19200, 9600}
 
 // readUntil accumulates bytes from the terminal until done returns true or the context expires.
 func readUntil(ctx context.Context, transport Transport, done func([]byte) bool) ([]byte, error) {
 	readChunk := make([]byte, 1024)
 	var accumulated []byte
 	ackReceived := false
+	var ackAt time.Time
 
 	for {
 		select {
@@ -277,7 +287,14 @@ func readUntil(ctx context.Context, transport Transport, done func([]byte) bool)
 			if len(accumulated) > 0 && done(accumulated) {
 				return accumulated, nil
 			}
-			return accumulated, fmt.Errorf("timeout waiting for terminal response: %w", ctx.Err())
+			if ackReceived && done([]byte{ByteACK}) {
+				return []byte{ByteACK}, nil
+			}
+			if len(accumulated) > 0 {
+				return accumulated, fmt.Errorf("timeout waiting for terminal response (received %d bytes: %s): %w",
+					len(accumulated), hex.EncodeToString(accumulated), ctx.Err())
+			}
+			return accumulated, fmt.Errorf("timeout waiting for terminal response (received 0 bytes): %w", ctx.Err())
 		default:
 		}
 
@@ -289,6 +306,7 @@ func readUntil(ctx context.Context, transport Transport, done func([]byte) bool)
 				for i, b := range chunk {
 					if b == ByteACK {
 						ackReceived = true
+						ackAt = time.Now()
 						chunk = chunk[i+1:]
 						break
 					} else if b == ByteNAK {
@@ -302,12 +320,18 @@ func readUntil(ctx context.Context, transport Transport, done func([]byte) bool)
 			if done(accumulated) {
 				return accumulated, nil
 			}
+		} else if ackReceived && len(accumulated) == 0 && time.Since(ackAt) >= ackOnlyStatusGraceWindow && done([]byte{ByteACK}) {
+			// Terminal acknowledged with ACK (0x06) only and sent no trailing TLV payload
+			return []byte{ByteACK}, nil
 		}
 
 		if err != nil {
 			if err == io.EOF {
 				if len(accumulated) > 0 && done(accumulated) {
 					return accumulated, nil
+				}
+				if ackReceived && done([]byte{ByteACK}) {
+					return []byte{ByteACK}, nil
 				}
 				break
 			}
@@ -317,6 +341,9 @@ func readUntil(ctx context.Context, transport Transport, done func([]byte) bool)
 
 	if len(accumulated) > 0 && done(accumulated) {
 		return accumulated, nil
+	}
+	if ackReceived && done([]byte{ByteACK}) {
+		return []byte{ByteACK}, nil
 	}
 	return accumulated, fmt.Errorf("no valid response from terminal")
 }
@@ -330,7 +357,15 @@ func (c *Client) sendAndRead(ctx context.Context, transport Transport, req []byt
 
 // ProbeConnection verifies connectivity and reads terminal / merchant identifiers when available.
 func (c *Client) ProbeConnection(ctx context.Context) (*ConnectionCheckResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, probeTimeoutSeconds*time.Second)
+	return c.ProbeConnectionWithTimeout(ctx, probeTimeoutSeconds*time.Second)
+}
+
+// ProbeConnectionWithTimeout verifies connectivity using a custom timeout.
+func (c *Client) ProbeConnectionWithTimeout(ctx context.Context, timeout time.Duration) (*ConnectionCheckResult, error) {
+	if timeout <= 0 {
+		timeout = probeTimeoutSeconds * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	transport, err := c.openTransport(ctx)
@@ -339,6 +374,10 @@ func (c *Client) ProbeConnection(ctx context.Context) (*ConnectionCheckResult, e
 	}
 	defer transport.Close()
 
+	return c.probeTransport(ctx, transport)
+}
+
+func (c *Client) probeTransport(ctx context.Context, transport Transport) (*ConnectionCheckResult, error) {
 	statusResp, err := c.sendAndRead(ctx, transport, BuildCheckStatusBuffer(), IsCommunicationOKResponse)
 	if err != nil {
 		return nil, fmt.Errorf("check status failed: %w", err)
@@ -355,7 +394,12 @@ func (c *Client) ProbeConnection(ctx context.Context) (*ConnectionCheckResult, e
 		Message: "Communication OK",
 	}
 
-	if tidResp, err := c.sendAndRead(ctx, transport, BuildGetTerminalIDBuffer(), func(b []byte) bool {
+	// Best-effort identity fetch with a short bounded window so a slow/unsupported TID command
+	// doesn't fail an already-verified Communication OK link.
+	idCtx, idCancel := context.WithTimeout(ctx, 2*time.Second)
+	defer idCancel()
+
+	if tidResp, err := c.sendAndRead(idCtx, transport, BuildGetTerminalIDBuffer(), func(b []byte) bool {
 		return HasTerminalIdentityTLV(b) || bytes.Contains(b, []byte{0xDF, 0x29})
 	}); err == nil {
 		tid, mid, _ := ParseTerminalIdentityFromBuffer(tidResp)
@@ -363,7 +407,7 @@ func (c *Client) ProbeConnection(ctx context.Context) (*ConnectionCheckResult, e
 		result.MerchantID = mid
 	}
 
-	if merchResp, err := c.sendAndRead(ctx, transport, BuildGetMerchantInfoBuffer(), func(b []byte) bool {
+	if merchResp, err := c.sendAndRead(idCtx, transport, BuildGetMerchantInfoBuffer(), func(b []byte) bool {
 		return len(ExtractTLVs(b)) > 0
 	}); err == nil {
 		tid, mid, info := ParseTerminalIdentityFromBuffer(merchResp)
@@ -383,6 +427,113 @@ func (c *Client) ProbeConnection(ctx context.Context) (*ConnectionCheckResult, e
 	}
 
 	return result, nil
+}
+
+// AutoDetectSerial scans all active serial/USB-CDC COM ports across standard baud rates
+// and returns the first responding Geidea terminal along with its identity and scan diagnostics.
+func AutoDetectSerial(ctx context.Context) *AutoDetectResult {
+	ports, err := ListSerialPorts()
+	if err != nil {
+		return &AutoDetectResult{
+			Found:   false,
+			Message: fmt.Sprintf("Failed to enumerate COM ports: %v", err),
+		}
+	}
+	return autoDetectSerialWithOpener(ctx, ports, DefaultSerialBaudRates, autoDetectProbeTimeout, func(port string, baud int) (Transport, error) {
+		return NewSerialTransport(port, baud)
+	})
+}
+
+func autoDetectSerialWithOpener(
+	ctx context.Context,
+	ports []SerialPortInfo,
+	baudRates []int,
+	perAttemptTimeout time.Duration,
+	opener func(port string, baud int) (Transport, error),
+) *AutoDetectResult {
+	res := &AutoDetectResult{
+		PortsScanned: ports,
+	}
+
+	if len(ports) == 0 {
+		res.Message = "No active COM / USB serial ports detected. Check the USB cable and install the terminal USB-CDC driver in Windows Device Manager."
+		return res
+	}
+
+	if len(baudRates) == 0 {
+		baudRates = DefaultSerialBaudRates
+	}
+	if perAttemptTimeout <= 0 {
+		perAttemptTimeout = autoDetectProbeTimeout
+	}
+
+	probeClient := NewClient(TerminalConfig{Mode: "serial"})
+
+	for _, p := range ports {
+		for _, baud := range baudRates {
+			select {
+			case <-ctx.Done():
+				res.Message = fmt.Sprintf("Auto-detect cancelled: %v", ctx.Err())
+				return res
+			default:
+			}
+
+			transport, err := opener(p.Port, baud)
+			if err != nil {
+				res.Attempts = append(res.Attempts, AutoDetectAttempt{
+					Port:     p.Port,
+					BaudRate: baud,
+					Error:    err.Error(),
+				})
+				// If the OS cannot open the COM port at all (locked/missing), don't retry other baud rates on this port.
+				break
+			}
+
+			attemptCtx, cancel := context.WithTimeout(ctx, perAttemptTimeout)
+			probe, probeErr := probeClient.probeTransport(attemptCtx, transport)
+			cancel()
+			_ = transport.Close()
+
+			if probeErr == nil && probe != nil && probe.OK {
+				res.Found = true
+				res.SerialPort = p.Port
+				res.BaudRate = baud
+				res.TerminalID = probe.TerminalID
+				res.MerchantID = probe.MerchantID
+				res.MerchantInfo = probe.MerchantInfo
+				if probe.TerminalID != "" {
+					res.Message = fmt.Sprintf("Detected Geidea terminal on %s (%d baud) — Terminal ID %s", p.Port, baud, probe.TerminalID)
+				} else {
+					res.Message = fmt.Sprintf("Detected Geidea terminal on %s (%d baud)", p.Port, baud)
+				}
+				return res
+			}
+
+			errMsg := "no valid response"
+			if probeErr != nil {
+				errMsg = probeErr.Error()
+			}
+			res.Attempts = append(res.Attempts, AutoDetectAttempt{
+				Port:     p.Port,
+				BaudRate: baud,
+				Error:    errMsg,
+			})
+		}
+	}
+
+	res.Message = fmt.Sprintf(
+		"Scanned %d COM port(s) (%s) with no Geidea ECR response. Verify the terminal is switched to ECR / USB-Serial mode and no other app is using the port.",
+		len(ports), joinPortNames(ports),
+	)
+	return res
+}
+
+func joinPortNames(ports []SerialPortInfo) string {
+	names := make([]string, 0, len(ports))
+	for _, p := range ports {
+		names = append(names, p.Port)
+	}
+	return strings.Join(names, ", ")
 }
 
 // CheckStatus pings the terminal to verify connectivity (legacy bool API)

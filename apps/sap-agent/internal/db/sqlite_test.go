@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NasTecSol/nembus-sap/contracts"
 	"github.com/NasTecSol/nembus-sap-agent/internal/db"
+	"github.com/NasTecSol/nembus-sap/contracts"
 )
 
 func TestSQLiteStoreLifecycle(t *testing.T) {
@@ -18,6 +18,7 @@ func TestSQLiteStoreLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
+
 	defer os.RemoveAll(tmpDir)
 
 	dbPath := filepath.Join(tmpDir, "test_agent.db")
@@ -256,5 +257,38 @@ func TestUpstreamDispatchRetryAndWatermarkAccumulation(t *testing.T) {
 	}
 	if synced != 8 {
 		t.Fatalf("expected accumulated records_synced=8, got %d", synced)
+	}
+}
+
+func TestClearRuntimeState(t *testing.T) {
+	store, err := db.NewSQLiteStore(filepath.Join(t.TempDir(), "agent.db"))
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer store.Close()
+
+	ctx := context.Background()
+	run, err := store.CreateRun(ctx, 1, contracts.MigrationModeFull, 1)
+	if err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	step := &db.MigrationStep{
+		RunID:     run.ID,
+		Domain:    contracts.DomainStores,
+		Status:    contracts.StatusRunning,
+		StartedAt: time.Now(),
+	}
+	if err := store.CreateOrUpdateStep(ctx, step); err != nil {
+		t.Fatalf("CreateOrUpdateStep: %v", err)
+	}
+	if err := store.ClearRuntimeState(ctx); err != nil {
+		t.Fatalf("ClearRuntimeState: %v", err)
+	}
+	latest, err := store.GetLatestRun(ctx)
+	if err != nil && err != sql.ErrNoRows {
+		t.Fatalf("GetLatestRun: %v", err)
+	}
+	if latest != nil {
+		t.Fatalf("expected no migration runs after reset, got %s", latest.ID)
 	}
 }

@@ -465,6 +465,38 @@ func TestOrderChangePageEventsParentBeforeChild(t *testing.T) {
 	}
 }
 
+func TestOrderChangePageEventsNewProductGraph(t *testing.T) {
+	events := []*syncpb.ChangeEvent{
+		{Seq: 1001, EntityType: "inventory_stock", EntityId: 10, Op: "INSERT"},
+		{Seq: 1002, EntityType: "product_prices", EntityId: 11, Op: "INSERT"},
+		{Seq: 1003, EntityType: "product_barcodes", EntityId: 12, Op: "INSERT"},
+		{Seq: 1004, EntityType: "product_uom_conversions", EntityId: 13, Op: "INSERT"},
+		{Seq: 1005, EntityType: "products", EntityId: 3306, Op: "INSERT"},
+		{Seq: 1006, EntityType: "tax_categories", EntityId: 2, Op: "INSERT"},
+		{Seq: 1007, EntityType: "brands", EntityId: 5, Op: "INSERT"},
+		{Seq: 1008, EntityType: "product_uom_conversions", EntityId: 9, Op: "DELETE"},
+	}
+	ordered := orderChangePageEvents(events)
+	want := []struct {
+		entity string
+		op     string
+	}{
+		{"brands", "INSERT"},
+		{"tax_categories", "INSERT"},
+		{"products", "INSERT"},
+		{"product_uom_conversions", "INSERT"},
+		{"product_barcodes", "INSERT"},
+		{"product_prices", "INSERT"},
+		{"inventory_stock", "INSERT"},
+		{"product_uom_conversions", "DELETE"},
+	}
+	for i, w := range want {
+		if ordered[i].EntityType != w.entity || ordered[i].Op != w.op {
+			t.Fatalf("ordered[%d] = (%s, %s), want (%s, %s)", i, ordered[i].EntityType, ordered[i].Op, w.entity, w.op)
+		}
+	}
+}
+
 func TestOrderBatchEventsDependencyOrdering(t *testing.T) {
 	events := []OutboxItem{
 		{ID: 7, EntityType: "pos_payments", Action: "INSERT"},

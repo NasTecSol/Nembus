@@ -9,7 +9,11 @@ import { environment } from '../../../../../environments/environment';
 import { AppCapabilitiesService } from '../../../../core/config/app-capabilities';
 import { DeviceConfigService } from '../../../../core/services/device-config.service';
 import { StoreService } from '../../../../core/services/store.service';
-import { GeideaPaymentService, GeideaTerminalConfig } from '../../../../core/services/geidea-payment.service';
+import {
+    GeideaPaymentService,
+    GeideaTerminalConfig,
+    GeideaSerialPortInfo
+} from '../../../../core/services/geidea-payment.service';
 import { ZatcaService } from '../../../../core/services/zatca.service';
 import { TenantService } from '../../../../core/services/tenant.service';
 import { M2mTokenService } from '../../../../core/services/m2m-token.service';
@@ -92,6 +96,9 @@ export class SetupComponent implements OnInit, OnDestroy {
     };
     geideaTestStatus: 'idle' | 'testing' | 'success' | 'failed' = 'idle';
     geideaTestMessage = '';
+    availableSerialPorts: GeideaSerialPortInfo[] = [];
+    loadingSerialPorts = false;
+    autoDetectingGeidea = false;
 
     // Stage 3: DigitalPersona fingerprint scanner
     enableBiometric = true;
@@ -178,6 +185,9 @@ export class SetupComponent implements OnInit, OnDestroy {
             this.enableGeidea = this.geideaService.isEnabled();
             if (this.enableGeidea) {
                 this.geideaConfig = { ...this.geideaService.getSettings(), enabled: true };
+                if (this.geideaConfig.mode === 'serial') {
+                    void this.refreshGeideaSerialPorts();
+                }
             }
         }
 
@@ -760,6 +770,61 @@ export class SetupComponent implements OnInit, OnDestroy {
             }
         } catch (err) {
             console.warn('Unable to read the physical device serial from Wails:', err);
+        }
+    }
+
+    async onGeideaModeChange(mode: 'network' | 'serial') {
+        this.geideaConfig.mode = mode;
+        if (mode === 'serial') {
+            await this.refreshGeideaSerialPorts();
+        }
+    }
+
+    async refreshGeideaSerialPorts() {
+        this.loadingSerialPorts = true;
+        try {
+            this.availableSerialPorts = await this.geideaService.listSerialPorts();
+            if (this.availableSerialPorts.length > 0 && !this.availableSerialPorts.some(p => p.port === this.geideaConfig.serial_port)) {
+                this.geideaConfig.serial_port = this.availableSerialPorts[0].port;
+            }
+        } catch {
+            this.availableSerialPorts = [];
+        } finally {
+            this.loadingSerialPorts = false;
+        }
+    }
+
+    async autoDetectGeideaTerminal() {
+        this.geideaConfig.mode = 'serial';
+        this.autoDetectingGeidea = true;
+        this.geideaTestStatus = 'testing';
+        this.geideaTestMessage = 'Scanning USB / COM ports for Geidea terminal...';
+
+        try {
+            const res = await this.geideaService.autoDetectSerial();
+            if (res.ports_scanned?.length) {
+                this.availableSerialPorts = res.ports_scanned;
+            }
+            if (res.found && res.serial_port) {
+                this.geideaConfig.serial_port = res.serial_port;
+                this.geideaConfig.baud_rate = res.baud_rate || 38400;
+                if (res.terminal_id) {
+                    this.geideaConfig.terminal_id = res.terminal_id;
+                }
+                if (res.merchant_id) {
+                    this.geideaConfig.merchant_id = res.merchant_id;
+                }
+                this.geideaTestStatus = 'success';
+                this.geideaTestMessage = res.message || `Detected Geidea terminal on ${res.serial_port}`;
+            } else {
+                this.geideaTestStatus = 'failed';
+                this.geideaTestMessage = res.message || 'No Geidea terminal responded on any COM port.';
+            }
+        } catch (err: any) {
+            this.geideaTestStatus = 'failed';
+            this.geideaTestMessage = err?.message || String(err);
+        } finally {
+            this.autoDetectingGeidea = false;
         }
     }
 

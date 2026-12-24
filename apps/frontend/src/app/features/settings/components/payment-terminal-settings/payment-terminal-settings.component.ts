@@ -3,7 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { GeideaPaymentService, GeideaTerminalConfig, GeideaConnectionCheckResult } from '../../../../core/services/geidea-payment.service';
+import {
+  GeideaPaymentService,
+  GeideaTerminalConfig,
+  GeideaConnectionCheckResult,
+  GeideaSerialPortInfo
+} from '../../../../core/services/geidea-payment.service';
 import { DeviceConfigService } from '../../../../core/services/device-config.service';
 
 @Component({
@@ -25,6 +30,9 @@ export class PaymentTerminalSettingsComponent implements OnInit {
   };
 
   public lastProbe: GeideaConnectionCheckResult | null = null;
+  public availableSerialPorts: GeideaSerialPortInfo[] = [];
+  public loadingSerialPorts = false;
+  public autoDetecting = false;
 
   public testStatus: 'idle' | 'testing' | 'success' | 'failed' = 'idle';
   public testMessage: string = '';
@@ -45,6 +53,79 @@ export class PaymentTerminalSettingsComponent implements OnInit {
     this.config = this.geideaService.getSettings();
     if (this.geideaEnabled) {
       this.config.enabled = true;
+    }
+    if (this.config.mode === 'serial') {
+      void this.refreshSerialPorts();
+    }
+  }
+
+  async onModeChange(mode: 'network' | 'serial'): Promise<void> {
+    this.config.mode = mode;
+    if (mode === 'serial') {
+      await this.refreshSerialPorts();
+    }
+  }
+
+  async refreshSerialPorts(): Promise<void> {
+    this.loadingSerialPorts = true;
+    try {
+      this.availableSerialPorts = await this.geideaService.listSerialPorts();
+      if (this.availableSerialPorts.length > 0 && !this.availableSerialPorts.some(p => p.port === this.config.serial_port)) {
+        this.config.serial_port = this.availableSerialPorts[0].port;
+      }
+    } catch {
+      this.availableSerialPorts = [];
+    } finally {
+      this.loadingSerialPorts = false;
+    }
+  }
+
+  async autoDetectTerminal(): Promise<void> {
+    if (!this.geideaEnabled) {
+      this.toastr.warning('Enable Geidea payments before auto-detecting the terminal.');
+      return;
+    }
+    this.config.mode = 'serial';
+    this.autoDetecting = true;
+    this.testStatus = 'testing';
+    this.testMessage = 'Scanning USB / COM ports for Geidea terminal...';
+    this.lastProbe = null;
+
+    try {
+      const res = await this.geideaService.autoDetectSerial();
+      if (res.ports_scanned?.length) {
+        this.availableSerialPorts = res.ports_scanned;
+      }
+      if (res.found && res.serial_port) {
+        this.config.serial_port = res.serial_port;
+        this.config.baud_rate = res.baud_rate || 38400;
+        if (res.terminal_id) {
+          this.config.terminal_id = res.terminal_id;
+        }
+        if (res.merchant_id) {
+          this.config.merchant_id = res.merchant_id;
+        }
+        this.lastProbe = {
+          ok: true,
+          message: res.message,
+          terminal_id: res.terminal_id,
+          merchant_id: res.merchant_id,
+          merchant_info: res.merchant_info
+        };
+        this.testStatus = 'success';
+        this.testMessage = res.message;
+        this.toastr.success(res.message);
+      } else {
+        this.testStatus = 'failed';
+        this.testMessage = res.message || 'No Geidea terminal responded on any COM port.';
+        this.toastr.error(this.testMessage);
+      }
+    } catch (err: any) {
+      this.testStatus = 'failed';
+      this.testMessage = err?.message || 'USB auto-detection failed';
+      this.toastr.error(this.testMessage);
+    } finally {
+      this.autoDetecting = false;
     }
   }
 

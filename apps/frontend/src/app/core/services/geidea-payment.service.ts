@@ -29,6 +29,31 @@ export interface GeideaConnectionCheckResult {
   merchant_info?: string;
 }
 
+export interface GeideaSerialPortInfo {
+  port: string;
+  device_name?: string;
+  label: string;
+  is_usb: boolean;
+}
+
+export interface GeideaAutoDetectAttempt {
+  port: string;
+  baud_rate: number;
+  error?: string;
+}
+
+export interface GeideaAutoDetectResult {
+  found: boolean;
+  serial_port?: string;
+  baud_rate?: number;
+  terminal_id?: string;
+  merchant_id?: string;
+  merchant_info?: string;
+  message: string;
+  ports_scanned?: GeideaSerialPortInfo[];
+  attempts?: GeideaAutoDetectAttempt[];
+}
+
 export interface GeideaPurchaseRequest {
   amount: number;
   cashback_amount?: number;
@@ -204,6 +229,50 @@ export class GeideaPaymentService {
     const res: GeideaConnectionCheckResult = await this.getWailsApp().GeideaCheckStatus();
     if (!res?.ok) {
       throw new Error(res?.message || 'Terminal did not respond to check status');
+    }
+    return res;
+  }
+
+  /**
+   * Lists active Windows COM/USB serial ports (USB-CDC ports prioritized first).
+   */
+  public async listSerialPorts(): Promise<GeideaSerialPortInfo[]> {
+    if (!this.isWails()) {
+      return [];
+    }
+    const app = this.getWailsApp();
+    if (typeof app.GeideaListSerialPorts !== 'function') {
+      return [];
+    }
+    const ports = await app.GeideaListSerialPorts();
+    return Array.isArray(ports) ? ports : [];
+  }
+
+  /**
+   * Automatically scans active USB/Serial COM ports and standard baud rates,
+   * configures and persists the detected Geidea terminal if found.
+   */
+  public async autoDetectSerial(): Promise<GeideaAutoDetectResult> {
+    if (!this.isWails()) {
+      throw new Error('Geidea USB auto-detection requires the Nembus POS desktop app (Wails).');
+    }
+    const app = this.getWailsApp();
+    if (typeof app.GeideaAutoDetect !== 'function') {
+      throw new Error('Auto-detection is not available in this POS client build.');
+    }
+    const res: GeideaAutoDetectResult = await app.GeideaAutoDetect();
+    if (res?.found && res.serial_port) {
+      const updated: GeideaTerminalConfig = {
+        ...this.getSettings(),
+        enabled: true,
+        mode: 'serial',
+        serial_port: res.serial_port,
+        baud_rate: res.baud_rate || 38400,
+        terminal_id: res.terminal_id || this.getSettings().terminal_id,
+        merchant_id: res.merchant_id || this.getSettings().merchant_id
+      };
+      localStorage.setItem('geidea_settings', JSON.stringify(updated));
+      await this.deviceConfig.save();
     }
     return res;
   }
