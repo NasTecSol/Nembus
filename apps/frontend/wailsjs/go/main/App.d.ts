@@ -25,11 +25,15 @@ export function DiscardQuarantinedSyncItems(arg1:Array<number>):Promise<number>;
 
 export function FetchCloudTenants(arg1:string):Promise<any>;
 
+export function GeideaAutoDetect():Promise<geidea.AutoDetectResult>;
+
 export function GeideaCancel():Promise<void>;
 
 export function GeideaCheckStatus():Promise<geidea.ConnectionCheckResult>;
 
 export function GeideaConfigure(arg1:geidea.TerminalConfig):Promise<string>;
+
+export function GeideaListSerialPorts():Promise<Array<geidea.SerialPortInfo>>;
 
 export function GeideaPurchase(arg1:geidea.PurchaseRequest):Promise<geidea.TransactionResult>;
 

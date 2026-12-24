@@ -125,8 +125,12 @@ func (uc *ZatcaUseCase) validatePOSCheckout(ctx context.Context, input *PosCreat
 	if key.X.Cmp(cert.PublicKey.X) != 0 || key.Y.Cmp(cert.PublicKey.Y) != 0 {
 		return fmt.Errorf("ZATCA certificate and private key do not match")
 	}
-	if time.Now().Before(cert.NotBefore) || !time.Now().Before(cert.NotAfter) {
-		return fmt.Errorf("ZATCA signing certificate is not currently valid")
+	now := time.Now()
+	if now.Before(cert.NotBefore) {
+		return fmt.Errorf("ZATCA signing certificate is not yet valid: not_before=%s, server_time=%s", cert.NotBefore.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
+	}
+	if !now.Before(cert.NotAfter) {
+		return fmt.Errorf("ZATCA signing certificate has expired: not_after=%s, server_time=%s", cert.NotAfter.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
 	}
 	return nil
 }

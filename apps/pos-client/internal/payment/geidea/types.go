@@ -210,6 +210,34 @@ type ConnectionCheckResult struct {
 	MerchantInfo string `json:"merchant_info,omitempty"`
 }
 
+// SerialPortInfo describes a detected serial/USB-CDC COM port on the host
+type SerialPortInfo struct {
+	Port       string `json:"port"`
+	DeviceName string `json:"device_name,omitempty"`
+	Label      string `json:"label"`
+	IsUSB      bool   `json:"is_usb"`
+}
+
+// AutoDetectAttempt records a single port/baud probe attempt during auto-detection
+type AutoDetectAttempt struct {
+	Port     string `json:"port"`
+	BaudRate int    `json:"baud_rate"`
+	Error    string `json:"error,omitempty"`
+}
+
+// AutoDetectResult is returned after scanning available COM ports for a Geidea terminal
+type AutoDetectResult struct {
+	Found        bool                `json:"found"`
+	SerialPort   string              `json:"serial_port,omitempty"`
+	BaudRate     int                 `json:"baud_rate,omitempty"`
+	TerminalID   string              `json:"terminal_id,omitempty"`
+	MerchantID   string              `json:"merchant_id,omitempty"`
+	MerchantInfo string              `json:"merchant_info,omitempty"`
+	Message      string              `json:"message"`
+	PortsScanned []SerialPortInfo    `json:"ports_scanned,omitempty"`
+	Attempts     []AutoDetectAttempt `json:"attempts,omitempty"`
+}
+
 // TerminalConfig holds connection parameters
 type TerminalConfig struct {
 	// Enabled turns Geidea EFT integration on for this device (defaults true when unset)
