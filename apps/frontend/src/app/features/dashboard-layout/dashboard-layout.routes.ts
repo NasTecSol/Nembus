@@ -183,8 +183,10 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           },
           {
             path: "roles/permissions",
-            redirectTo: "../users/permissions",
-            pathMatch: "full",
+            loadComponent: () =>
+              import("../user-roles/components/permission-matrix/permission-matrix.component").then(
+                (m) => m.PermissionMatrixComponent
+              ),
           },
           {
             path: "roles/activity",

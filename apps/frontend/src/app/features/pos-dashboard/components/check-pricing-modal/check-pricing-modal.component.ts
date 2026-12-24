@@ -135,6 +135,20 @@ export class CheckPricingModalComponent implements OnInit, OnChanges {
     this.focusAndSelectInput();
   }
 
+  public getPriceIncludingTax(product: Product | null | undefined, price: number | null | undefined): number | null {
+    if (price === null || price === undefined || !Number.isFinite(Number(price))) {
+      return null;
+    }
+
+    const amount = Number(price);
+    const taxRate = Number(product?.taxRate ?? 0);
+    if (product?.taxIsInclusive !== false || !Number.isFinite(taxRate) || taxRate <= 0) {
+      return amount;
+    }
+
+    return Number((amount * (1 + taxRate / 100)).toFixed(2));
+  }
+
   private focusAndSelectInput() {
     setTimeout(() => {
       if (this.searchInputRef?.nativeElement) {
