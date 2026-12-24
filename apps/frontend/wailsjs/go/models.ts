@@ -1,37 +1,37 @@
 export namespace geidea {
 	
+	export class AutoDetectAttempt {
+	    port: string;
+	    baud_rate: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutoDetectAttempt(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.port = source["port"];
+	        this.baud_rate = source["baud_rate"];
+	        this.error = source["error"];
+	    }
+	}
 	export class SerialPortInfo {
 	    port: string;
 	    device_name?: string;
 	    label: string;
 	    is_usb: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new SerialPortInfo(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.port = source["port"];
 	        this.device_name = source["device_name"];
 	        this.label = source["label"];
 	        this.is_usb = source["is_usb"];
-	    }
-	}
-	export class AutoDetectAttempt {
-	    port: string;
-	    baud_rate: number;
-	    error?: string;
-
-	    static createFrom(source: any = {}) {
-	        return new AutoDetectAttempt(source);
-	    }
-
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.port = source["port"];
-	        this.baud_rate = source["baud_rate"];
-	        this.error = source["error"];
 	    }
 	}
 	export class AutoDetectResult {
@@ -44,11 +44,11 @@ export namespace geidea {
 	    message: string;
 	    ports_scanned?: SerialPortInfo[];
 	    attempts?: AutoDetectAttempt[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AutoDetectResult(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.found = source["found"];
@@ -61,7 +61,7 @@ export namespace geidea {
 	        this.ports_scanned = this.convertValues(source["ports_scanned"], SerialPortInfo);
 	        this.attempts = this.convertValues(source["attempts"], AutoDetectAttempt);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -201,6 +201,7 @@ export namespace geidea {
 	        this.masked_card_number = source["masked_card_number"];
 	    }
 	}
+	
 	
 	export class TerminalConfig {
 	    enabled?: boolean;
