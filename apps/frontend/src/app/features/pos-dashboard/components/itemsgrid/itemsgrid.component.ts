@@ -510,7 +510,26 @@ getCategoryEmoji(code: string): string {
             return;
         }
 
-        await this.addToCart(matchedProduct);
+        const matchedPackage = matchedProduct.packages?.find((pkg) =>
+            (pkg.barcodes || []).some(
+                (barcode) => String(barcode).trim().toLowerCase() === queryLower
+            )
+        );
+
+        if (matchedPackage) {
+            // Preserve the package identified by the barcode. addToCart() defaults
+            // to packages[0], which is sorted with cartons first.
+            await this.addToCartWithPackage(
+                matchedProduct,
+                matchedPackage,
+                this.getPackageQuantityStep(matchedPackage)
+            );
+        } else if (matchedProduct.packages?.length) {
+            // A product-level barcode match is not enough to infer its package.
+            this.toasty.error('No package is mapped to this barcode.');
+        } else {
+            await this.addToCart(matchedProduct);
+        }
     }
 
     private applySearchFilter(): void {

@@ -200,14 +200,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
           ? localMatch.category 
           : ((localMatch.category as any)?.name || '');
 
-        let matchedPkg = localMatch.packages?.find(pkg => 
-          (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)
-        );
-
-        if (!matchedPkg) {
-          // If no package matched the scanned barcode directly, check if any package is promotional
-          matchedPkg = localMatch.packages?.find(pkg => (pkg.price_list_type ?? '') === 'promotional') || localMatch.packages?.[0];
-        }
+        const matchedPkg = this.resolveScannedPackage(localMatch, queryLower);
 
         const uomIdVal = matchedPkg?.uom_id;
         const priceListIdVal = matchedPkg?.price_list_id;
@@ -233,9 +226,7 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
         const fullProduct = await this.productService.getFullProductByBarcode(rawBarcode);
         if (fullProduct) {
           const categoryName = fullProduct.category || '';
-          const matchedPkg = (fullProduct.packages && fullProduct.packages.length > 0)
-            ? (fullProduct.packages.find((pkg: any) => (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)) || fullProduct.packages[0])
-            : undefined;
+          const matchedPkg = this.resolveScannedPackage(fullProduct, queryLower);
           const uomIdVal = matchedPkg?.uom_id;
           const priceListIdVal = matchedPkg?.price_list_id;
           const sizeVal = matchedPkg ? `${matchedPkg.uom_name} (${matchedPkg.uom_code})` : (fullProduct.size || '');
@@ -269,6 +260,38 @@ export class ItemslistComponent implements OnInit, AfterViewInit, OnDestroy {
       this.headerService.requestSearchFocus();
     }
   };
+
+  private resolveScannedPackage(product: Product, queryLower: string): ProductPackage | undefined {
+    const packages = product.packages || [];
+    if (packages.length === 0) return undefined;
+
+    const barcodeMatches = packages.filter((pkg: any) =>
+      (pkg.barcodes || []).some((b: any) => String(b).toLowerCase() === queryLower)
+    );
+    if (barcodeMatches.length === 1) {
+      return barcodeMatches[0];
+    }
+
+    const backendUomCode = String((product as any).__backend_data?.uom_code || '').trim().toLowerCase();
+    if (backendUomCode) {
+      const candidates = barcodeMatches.length > 0 ? barcodeMatches : packages;
+      const uomMatches = candidates.filter((pkg: any) =>
+        String(pkg.uom_code || pkg.uom || '').trim().toLowerCase() === backendUomCode
+      );
+      if (uomMatches.length > 0) {
+        return uomMatches.find((pkg: any) => (pkg.price_list_type ?? '') === 'promotional')
+          || uomMatches.find((pkg: any) => (pkg.price_list_type ?? '') === 'retail')
+          || uomMatches[0];
+      }
+    }
+
+    if (barcodeMatches.length > 0) {
+      return barcodeMatches.find((pkg: any) => (pkg.price_list_type ?? '') === 'promotional')
+        || barcodeMatches[0];
+    }
+
+    return packages.find((pkg: any) => (pkg.price_list_type ?? '') === 'promotional') || packages[0];
+  }
 
   private async addScannedItemToCart(
     productId: number,

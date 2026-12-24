@@ -70,6 +70,18 @@ body {
     z-index: 20;
 }
 
+body.wizard-mode .sidebar {
+    display: none;
+}
+
+body.wizard-mode .top-nav-bar {
+    display: none;
+}
+
+body.wizard-mode .main-body {
+    width: 100%;
+}
+
 .sidebar-brand {
     padding: 24px 20px;
     display: flex;

@@ -85,17 +85,59 @@
             });
         });
 
-        document.getElementById('btn-re-run-wizard')?.addEventListener('click', async () => {
-            try {
-                await fetch('/api/v1/config', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ onboarding_completed: false })
-                });
-            } catch (_) { }
+        const openWizard = () => {
             switchTab('tab-onboarding');
             goToWizardStep(1);
-            await loadConfigAndStatus();
+        };
+        document.getElementById('btn-open-wizard')?.addEventListener('click', openWizard);
+        document.getElementById('btn-run-wizard')?.addEventListener('click', openWizard);
+        document.getElementById('btn-exit-wizard')?.addEventListener('click', () => {
+            switchTab('tab-dashboard');
+        });
+
+        document.getElementById('btn-change-store')?.addEventListener('click', async () => {
+            const sapStoreCode = window.prompt('SAP warehouse/store code');
+            if (!sapStoreCode) return;
+            const nembusStoreID = window.prompt('Nembus store ID');
+            if (!nembusStoreID) return;
+            const res = await fetch('/api/v1/onboarding/change-store', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sap_store_code: sapStoreCode.trim(),
+                    nembus_store_id: Number(nembusStoreID)
+                })
+            });
+            const data = await res.json();
+            showToast(data.success ? data.message : (data.error || 'Change store failed'), data.success ? 'success' : 'error');
+            if (data.success) await loadConfigAndStatus();
+        });
+
+        document.getElementById('btn-clean-reset')?.addEventListener('click', async () => {
+            if (!window.confirm('Clean reset local SAP Agent onboarding and runtime state? The Cloud tenant/database will not be deleted.')) return;
+            const res = await fetch('/api/v1/onboarding/reset/clean', { method: 'POST' });
+            const data = await res.json();
+            showToast(data.success ? data.message : (data.error || 'Clean reset failed'), data.success ? 'success' : 'error');
+            if (data.success) {
+                await loadConfigAndStatus();
+                openWizard();
+            }
+        });
+
+        document.getElementById('btn-hard-reset')?.addEventListener('click', async () => {
+            const confirmation = window.prompt('This clears local SAP Agent configuration and runtime state. Type HARD RESET to continue.');
+            if (confirmation !== 'HARD RESET') return;
+            const res = await fetch('/api/v1/onboarding/reset/hard', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ confirmation })
+            });
+            const data = await res.json();
+            showToast(data.success ? data.message : (data.error || 'Hard reset failed'), data.success ? 'success' : 'error');
+            if (data.success) {
+                await loadConfigAndStatus();
+                openWizard();
+            }
         });
 
         document.getElementById('btn-quick-sync')?.addEventListener('click', () => {
@@ -104,6 +146,7 @@
     }
 
     function switchTab(tabId) {
+        document.body.classList.toggle('wizard-mode', tabId === 'tab-onboarding');
         elements.navLinks.forEach(l => l.classList.remove('active'));
         elements.tabViews.forEach(v => v.classList.remove('active'));
 
@@ -1605,10 +1648,11 @@
     function startTelemetryPolling() {
         setInterval(async () => {
             try {
-                const res = await fetch('/api/v1/sync/status');
+                const res = await fetch('/api/v1/operations/dashboard');
                 const data = await res.json();
-                state.syncStatus = data;
-                updateDashboardSyncCards(data);
+                state.syncStatus = data.sync || null;
+                updateDashboardSyncCards(state.syncStatus);
+                updateDashboardHealth(data.health);
             } catch (e) {
                 // Ignore background polling errors
             }
@@ -1616,18 +1660,29 @@
     }
 
     function refreshDashboard() {
-        if (state.syncStatus) {
-            updateDashboardSyncCards(state.syncStatus);
-        }
+        fetch('/api/v1/operations/dashboard')
+            .then(res => res.json())
+            .then(data => {
+                state.syncStatus = data.sync || null;
+                updateDashboardSyncCards(state.syncStatus);
+                updateDashboardHealth(data.health);
+            })
+            .catch(() => {});
+    }
+
+    function updateDashboardHealth(health) {
+        if (!health) return;
+        setTxt('mssql-sidebar-status', `MSSQL: ${health.mssql_status || 'unknown'}`);
+        setTxt('cloud-sidebar-status', `Cloud: ${health.cloud_status || 'unknown'}`);
     }
 
     function updateDashboardSyncCards(status) {
         if (!status) return;
         if (status.downstream) {
-            setTxt('dash-downstream-count', `${(status.downstream.synced_products || 18420).toLocaleString()} Items`);
+            setTxt('dash-downstream-count', `${(status.downstream.synced_products || 0).toLocaleString()} Items`);
         }
         if (status.upstream) {
-            setTxt('dash-upstream-count', `${status.upstream.posted_invoices || 142} Invoices`);
+            setTxt('dash-upstream-count', `${status.upstream.posted_invoices || 0} Invoices`);
         }
     }
 

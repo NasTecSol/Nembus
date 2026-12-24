@@ -8,8 +8,19 @@
     <div class="flex items-center gap-2">
       <button
         type="button"
+        (click)="autoDetectTerminal()"
+        [disabled]="autoDetecting || testStatus === 'testing'"
+        class="px-4 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50"
+      >
+        <i *ngIf="autoDetecting" class="fas fa-spinner fa-spin text-emerald-700"></i>
+        <i *ngIf="!autoDetecting" class="fas fa-magic text-emerald-700"></i>
+        <span>{{ autoDetecting ? 'Detecting USB...' : 'Auto-Detect USB' }}</span>
+      </button>
+
+      <button
+        type="button"
         (click)="testConnection()"
-        [disabled]="testStatus === 'testing'"
+        [disabled]="testStatus === 'testing' || autoDetecting"
         class="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
       >
         <i *ngIf="testStatus === 'testing'" class="fas fa-spinner fa-spin text-primary"></i>
@@ -68,7 +79,7 @@
         [class]="'cursor-pointer p-3.5 rounded-xl border flex items-center gap-3 transition-all ' +
           (config.mode === 'network' ? 'bg-white border-primary shadow-sm ring-1 ring-primary' : 'bg-white/60 border-gray-200 hover:bg-white')"
       >
-        <input type="radio" value="network" [(ngModel)]="config.mode" class="text-primary focus:ring-primary">
+        <input type="radio" value="network" [ngModel]="config.mode" (ngModelChange)="onModeChange($event)" class="text-primary focus:ring-primary">
         <div>
           <span class="text-xs font-bold text-gray-900 block">Ethernet / Wi-Fi (TCP/IP)</span>
           <span class="text-[11px] text-gray-500">Connected via LAN network IP address</span>
@@ -79,7 +90,7 @@
         [class]="'cursor-pointer p-3.5 rounded-xl border flex items-center gap-3 transition-all ' +
           (config.mode === 'serial' ? 'bg-white border-primary shadow-sm ring-1 ring-primary' : 'bg-white/60 border-gray-200 hover:bg-white')"
       >
-        <input type="radio" value="serial" [(ngModel)]="config.mode" class="text-primary focus:ring-primary">
+        <input type="radio" value="serial" [ngModel]="config.mode" (ngModelChange)="onModeChange($event)" class="text-primary focus:ring-primary">
         <div>
           <span class="text-xs font-bold text-gray-900 block">Serial Cable (RS232 / USB COM)</span>
           <span class="text-[11px] text-gray-500">Connected directly to POS hardware COM port</span>
@@ -118,13 +129,38 @@
     <!-- Serial Mode Fields -->
     <div *ngIf="config.mode === 'serial'" class="grid grid-cols-2 gap-4">
       <div class="space-y-1.5">
-        <label class="text-xs font-medium text-gray-700">COM Port</label>
-        <input
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-medium text-gray-700">COM Port</label>
+          <button
+            type="button"
+            (click)="refreshSerialPorts()"
+            [disabled]="loadingSerialPorts"
+            class="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1 disabled:opacity-50"
+          >
+            <i class="fas fa-sync-alt" [class.fa-spin]="loadingSerialPorts"></i>
+            <span>{{ loadingSerialPorts ? 'Scanning...' : 'Refresh Ports' }}</span>
+          </button>
+        </div>
+
+        <select
+          *ngIf="availableSerialPorts.length > 0"
           [(ngModel)]="config.serial_port"
-          placeholder="e.g. COM1, COM3"
+          class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 bg-white font-mono"
+        >
+          <option *ngFor="let p of availableSerialPorts" [ngValue]="p.port">
+            {{ p.label }}
+          </option>
+        </select>
+
+        <input
+          *ngIf="availableSerialPorts.length === 0"
+          [(ngModel)]="config.serial_port"
+          placeholder="e.g. COM1, COM7"
           class="login-input-field w-full text-xs p-2.5 rounded-lg border border-gray-200 font-mono"
         >
-        <span class="text-[10px] text-gray-400">Windows Device Manager COM port identifier</span>
+        <span class="text-[10px] text-gray-400">
+          {{ availableSerialPorts.length > 0 ? availableSerialPorts.length + ' active port(s) detected on this device' : 'No active COM ports detected — plug in USB cable and click Refresh Ports or Auto-Detect USB' }}
+        </span>
       </div>
 
       <div class="space-y-1.5">

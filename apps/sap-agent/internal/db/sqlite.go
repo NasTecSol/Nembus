@@ -691,6 +691,38 @@ func (s *SQLiteStore) ClearLogs(ctx context.Context) error {
 	return err
 }
 
+// ClearRuntimeState removes SAP Agent run, outbox, retry, and sync-watermark
+// state so a tenant/store can be onboarded again from a clean baseline.
+func (s *SQLiteStore) ClearRuntimeState(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, table := range []string{
+		"migration_logs",
+		"migration_steps",
+		"migration_runs",
+		"upstream_dispatches",
+		"upstream_watermarks",
+		"upstream_retries",
+		"downstream_watermarks",
+	} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+";"); err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return s.initSchema()
+}
+
 // GetLastCompletedFullMigrationEndTime returns the finished_at timestamp of the
 // most recent completed (or partial_success) full migration run in which domain succeeded.
 func (s *SQLiteStore) GetLastCompletedFullMigrationEndTime(ctx context.Context, domain contracts.DomainType) (*time.Time, error) {

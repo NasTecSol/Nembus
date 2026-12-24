@@ -42,6 +42,10 @@ export function FetchCloudTenants(arg1) {
   return window['go']['main']['App']['FetchCloudTenants'](arg1);
 }
 
+export function GeideaAutoDetect() {
+  return window['go']['main']['App']['GeideaAutoDetect']();
+}
+
 export function GeideaCancel() {
   return window['go']['main']['App']['GeideaCancel']();
 }
@@ -52,6 +56,10 @@ export function GeideaCheckStatus() {
 
 export function GeideaConfigure(arg1) {
   return window['go']['main']['App']['GeideaConfigure'](arg1);
+}
+
+export function GeideaListSerialPorts() {
+  return window['go']['main']['App']['GeideaListSerialPorts']();
 }
 
 export function GeideaPurchase(arg1) {

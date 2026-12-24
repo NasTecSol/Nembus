@@ -85,8 +85,12 @@ func signZatcaDocument(input InvoiceXMLInput, key *ecdsa.PrivateKey, device *rep
 	if cert.PublicKey.X.Cmp(key.X) != 0 || cert.PublicKey.Y.Cmp(key.Y) != 0 {
 		return nil, fmt.Errorf("device certificate does not match the signing private key")
 	}
-	if time.Now().Before(cert.NotBefore) || !time.Now().Before(cert.NotAfter) {
-		return nil, fmt.Errorf("device signing certificate is not currently valid")
+	now := time.Now()
+	if now.Before(cert.NotBefore) {
+		return nil, fmt.Errorf("device signing certificate is not yet valid: not_before=%s, server_time=%s", cert.NotBefore.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
+	}
+	if !now.Before(cert.NotAfter) {
+		return nil, fmt.Errorf("device signing certificate has expired: not_after=%s, server_time=%s", cert.NotAfter.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339))
 	}
 	input.QRCodeBase64 = ""
 	raw, err := BuildInvoiceXML(input)
