@@ -280,11 +280,11 @@
                   <div>
                     <div *ngIf="hasPromoPackage(product) && product.retail_price && product.retail_price > (product.price ?? 0)"
                       class="text-[11px] text-gray-400 line-through leading-none mb-0.5">
-                      {{ getCurrency(product) }}&nbsp;{{ product.retail_price.toFixed(2) }}
+                      {{ getCurrency(product) }}&nbsp;{{ (getPriceIncludingTax(product, product.retail_price) ?? product.retail_price).toFixed(2) }}
                     </div>
                     <div class="flex items-center gap-1">
                       <p *ngIf="product.price != null; else naGridPrice" class="text-base font-extrabold text-primary leading-none">
-                        {{ getCurrency(product) }}&nbsp;{{ product.price.toFixed(2) }}
+                        {{ getCurrency(product) }}&nbsp;{{ (getPriceIncludingTax(product, product.price) ?? product.price).toFixed(2) }}
                       </p>
                       <ng-template #naGridPrice>
                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -296,6 +296,9 @@
                         {{ sanitizeDiscount(product.discount_percent) }}% OFF
                       </span>
                     </div>
+                    <p *ngIf="product.taxRate" class="text-[10px] text-gray-400 mt-0.5">
+                      {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }} ({{ product.taxRate }}%)
+                    </p>
                     <p class="text-[10px] text-gray-400 mt-0.5">
                       {{ product.stockQuantity }} {{ 'POS.ITEMS_GRID.AVAILABLE' | translate }}
                     </p>
@@ -557,8 +560,14 @@
 
               <!-- Price + Selection Indicator -->
               <div class="ms-3 flex flex-col items-end gap-2">
+                <span *ngIf="variant.price" class="text-[10px] text-slate-400">
+                  {{ formatPrice(variant.price, currencyService.currency()) }}
+                </span>
                 <span *ngIf="variant.price" class="text-base font-bold text-primary">
-                  {{ currencyService.currency() }} {{ variant.price.toFixed(2) }}
+                  {{ formatPrice(getPriceIncludingTax(selectedDetailProduct, variant.price), currencyService.currency()) }}
+                </span>
+                <span *ngIf="variant.price && selectedDetailProduct?.taxRate" class="text-[10px] text-slate-500">
+                  {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}
                 </span>
                 <span *ngIf="!variant.price" class="text-xs text-gray-400">
                   {{ 'POS.ITEMS_GRID.SEE_PACKAGES' | translate }}
@@ -660,6 +669,10 @@
                 <div class="text-base font-bold text-slate-900">
                   {{ pkg.price != null ? (pkg.currency_code || 'SAR') + '\u00a0' + pkg.price.toFixed(2) : 'N/A' }}
                 </div>
+                <p *ngIf="pkg.price != null && selectedDetailProduct.taxRate" class="text-[10px] text-slate-500 mt-0.5">
+                  {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}:
+                  {{ formatPrice(getPriceIncludingTax(selectedDetailProduct, pkg.price), pkg.currency_code) }}
+                </p>
                 <div *ngIf="getDiscountPercent(pkg, selectedDetailProduct)" class="mt-0.5">
                   <span class="bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold text-[9px] px-1.5 py-0.5 rounded-md">
                     {{ getDiscountPercent(pkg, selectedDetailProduct) }}% OFF
@@ -724,6 +737,10 @@
             {{ detailPackage.uom_name }} ({{ detailPackage.uom_code }})
             — {{ detailPackage.price != null ? (detailPackage.currency_code || 'SAR') + ' ' + detailPackage.price.toFixed(2) : 'N/A' }} {{ 'POS.ITEMS_GRID.EACH' | translate }}
           </span>
+          <p *ngIf="detailPackage.price != null && selectedDetailProduct?.taxRate" class="text-[10px] text-gray-400 mt-0.5">
+            {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}:
+            {{ formatPrice(getPriceIncludingTax(selectedDetailProduct, detailPackage.price), detailPackage.currency_code) }} {{ 'POS.ITEMS_GRID.EACH' | translate }}
+          </p>
         </div>
 
         <!-- Total + qty -->
@@ -745,7 +762,10 @@
 
           <!-- Total price -->
           <div class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 flex justify-between items-center">
-            <span class="text-xs text-gray-500">{{ 'POS.ITEMS_GRID.TOTAL_LABEL' | translate }}</span>
+            <span class="text-xs text-gray-500">
+              {{ 'POS.ITEMS_GRID.TOTAL_LABEL' | translate }}
+              <span *ngIf="selectedDetailProduct?.taxRate" class="block text-[10px]">{{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}</span>
+            </span>
             <span class="text-lg font-bold text-primary">{{ getDetailDisplayPrice() }}</span>
           </div>
         </div>
@@ -893,6 +913,11 @@
                 </span>
                 <span class="text-xs text-slate-400 font-normal">/ {{ pkg.uom_code }}</span>
 
+                <span *ngIf="selectedProduct.taxRate" class="basis-full text-[10px] text-slate-500">
+                  {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}:
+                  {{ formatPrice(getPriceIncludingTax(selectedProduct, pkg.price), pkg.currency_code) }} / {{ pkg.uom_code }}
+                </span>
+
                 <!-- Discount Percent Badge (Soft Pastel Rose) -->
                 <span *ngIf="getDiscountPercent(pkg, selectedProduct)"
                   class="bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold text-[10px] px-2 py-0.5 rounded-md">
@@ -950,9 +975,12 @@
 
       <!-- Right: Total Price -->
       <div class="flex items-center gap-2 ms-auto">
-        <span class="text-xs text-gray-500 font-medium">{{ 'POS.ITEMS_GRID.TOTAL_PRICE' | translate }}</span>
+        <span class="text-xs text-gray-500 font-medium">
+          {{ 'POS.ITEMS_GRID.TOTAL_PRICE' | translate }}
+          <span *ngIf="selectedProduct.taxRate" class="block text-[10px]">{{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}</span>
+        </span>
         <span class="text-base sm:text-lg font-extrabold text-primary">
-          {{ formatPrice(selectedPackage.price * selectedQuantity, selectedPackage.currency_code) }}
+          {{ formatPrice((getPriceIncludingTax(selectedProduct, selectedPackage.price) ?? selectedPackage.price) * selectedQuantity, selectedPackage.currency_code) }}
         </span>
       </div>
     </div>

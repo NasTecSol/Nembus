@@ -61,7 +61,10 @@
               <span class="font-bold text-[#0e1726] block">{{ p.name }}</span>
               <span class="text-xs text-gray-light block mt-0.5">SKU: {{ p.sku || 'N/A' }} • {{ p.category || 'N/A' }}</span>
             </div>
-            <span class="font-bold text-selectedobj">{{ p.price != null ? (p.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (p.price | number:'1.2-2') : 'N/A' }}</span>
+            <span class="font-bold text-selectedobj">
+              {{ p.price != null ? (p.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (getPriceIncludingTax(p, p.price) | number:'1.2-2') : 'N/A' }}
+              <small *ngIf="p.taxRate" class="block text-[9px] text-gray-400 font-normal">{{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}</small>
+            </span>
           </button>
         </div>
       </div>
@@ -109,16 +112,18 @@
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.RETAIL' | translate }}</span>
             <span class="text-xl font-extrabold text-[#0e1726]">
-              {{ scannedProduct.retail_price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (scannedProduct.retail_price | number:'1.2-2') : 'N/A' }}
+              {{ scannedProduct.retail_price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (getPriceIncludingTax(scannedProduct, scannedProduct.retail_price) | number:'1.2-2') : 'N/A' }}
             </span>
+            <span *ngIf="scannedProduct.taxRate" class="text-[10px] text-gray-400 mt-1">{{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }} ({{ scannedProduct.taxRate }}%)</span>
           </div>
 
           <!-- Wholesale Price card -->
           <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
             <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">{{ 'POS.CHECK_PRICING.WHOLESALE' | translate }}</span>
             <span class="text-xl font-extrabold text-selectedobj">
-              {{ scannedProduct.price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (scannedProduct.price | number:'1.2-2') : 'N/A' }}
+              {{ scannedProduct.price != null ? (scannedProduct.packages?.[0]?.currency_code || currencyService.currency()) + ' ' + (getPriceIncludingTax(scannedProduct, scannedProduct.price) | number:'1.2-2') : 'N/A' }}
             </span>
+            <span *ngIf="scannedProduct.taxRate" class="text-[10px] text-gray-400 mt-1">{{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }} ({{ scannedProduct.taxRate }}%)</span>
           </div>
 
           <!-- Promotion Price/Percent card -->
@@ -201,7 +206,12 @@
                   </td>
                   <td class="px-4 py-2.5 text-gray font-mono">{{ (pkg.barcodes && pkg.barcodes.length > 0) ? pkg.barcodes.join(', ') : 'N/A' }}</td>
                   <td class="px-4 py-2.5 text-end font-bold text-selectedobj">
-                    {{ pkg.price != null ? (pkg.currency_code || currencyService.currency()) + ' ' + (pkg.price | number:'1.2-2') : 'N/A' }}
+                    <span class="block">
+                      {{ pkg.price != null ? (pkg.currency_code || currencyService.currency()) + ' ' + (getPriceIncludingTax(scannedProduct, pkg.price) | number:'1.2-2') : 'N/A' }}
+                    </span>
+                    <span *ngIf="pkg.price != null && scannedProduct.taxRate" class="block text-[9px] text-gray-400 font-normal">
+                      {{ 'POS.ITEMS_GRID.PRICE_INCL_TAX' | translate }}
+                    </span>
                   </td>
                 </tr>
               </tbody>
