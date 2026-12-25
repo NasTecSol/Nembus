@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS change_log_meta (
 	min_retained_seq    BIGINT NOT NULL DEFAULT 0,
 	updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS change_log_schema_patches (
+	patch_key  TEXT PRIMARY KEY,
+	applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 INSERT INTO change_log_meta (id, compacted_up_to_seq, min_retained_seq)
 VALUES (1, 0, 0)
 ON CONFLICT (id) DO NOTHING;
@@ -122,6 +126,37 @@ BEGIN
 			SELECT 1 FROM change_log c
 			WHERE c.entity_type = 'product_uom_conversions' AND c.entity_id = t.id::text
 		);
+	END IF;
+END $$;
+
+-- Product inserts must still be recorded when a bulk writer temporarily sets
+-- session_replication_role = replica (for example, SAP ingestion). Keep only
+-- the INSERT trigger enabled for all replication roles. UPDATE remains an
+-- ordinary trigger so replica-role imports do not emit repeat events.
+DO $$
+BEGIN
+	IF to_regclass('public.products') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM change_log_schema_patches WHERE patch_key = 'products_insert_trigger_v2'
+		) THEN
+			PERFORM pg_advisory_xact_lock(hashtext('nembus.products_trigger_v2'));
+			IF NOT EXISTS (
+				SELECT 1 FROM change_log_schema_patches WHERE patch_key = 'products_insert_trigger_v2'
+			) THEN
+				DROP TRIGGER IF EXISTS trg_change_log_products ON public.products;
+				DROP TRIGGER IF EXISTS trg_change_log_products_insert ON public.products;
+				CREATE TRIGGER trg_change_log_products
+				AFTER UPDATE ON public.products
+				FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
+				CREATE TRIGGER trg_change_log_products_insert
+				AFTER INSERT ON public.products
+				FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
+				ALTER TABLE public.products ENABLE ALWAYS TRIGGER trg_change_log_products_insert;
+				INSERT INTO change_log_schema_patches (patch_key)
+				VALUES ('products_insert_trigger_v2');
+			END IF;
+		END IF;
 	END IF;
 END $$;
 `
