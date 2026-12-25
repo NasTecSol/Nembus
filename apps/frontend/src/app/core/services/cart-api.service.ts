@@ -497,6 +497,8 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
       tax_amount: (totals.taxAmount || 0).toFixed(2),
       shipping_amount: '0.00',
       total_amount: (totals.totalAmount || 0).toFixed(2),
+      shipping_address: {},
+      billing_address: {},
       payment_method: paymentMethod,
       payment_gateway: paymentGateway,
     };

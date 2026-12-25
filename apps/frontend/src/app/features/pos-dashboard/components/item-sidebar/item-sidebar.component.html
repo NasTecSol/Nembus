@@ -302,9 +302,9 @@
                 [class.ring-[#009689]]="selectedCartPaymentMethod === 'cash'"
                 [style.background]="selectedCartPaymentMethod === 'cash' ? '#ecfdf5' : '#fff'"
                 [style.color]="selectedCartPaymentMethod === 'cash' ? '#009689' : '#475569'"
-                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
-          <i class="fas fa-money-bill-wave text-[10px]"></i>
-          <span>{{ 'POS.CHECKOUT.CASH' | translate }}</span>
+                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
+          <i class="fas fa-money-bill-wave text-[10px] shrink-0"></i>
+          <span>Cash</span>
         </button>
         <button type="button"
                 (click)="selectedCartPaymentMethod = 'card'"
@@ -312,9 +312,9 @@
                 [class.ring-[#009689]]="selectedCartPaymentMethod === 'card'"
                 [style.background]="selectedCartPaymentMethod === 'card' ? '#ecfdf5' : '#fff'"
                 [style.color]="selectedCartPaymentMethod === 'card' ? '#009689' : '#475569'"
-                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
-          <i class="fas fa-credit-card text-[10px]"></i>
-          <span>{{ 'POS.CHECKOUT.CARD' | translate }}</span>
+                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
+          <i class="fas fa-credit-card text-[10px] shrink-0"></i>
+          <span>Card</span>
         </button>
         <button type="button"
                 (click)="selectedCartPaymentMethod = 'partial'"
@@ -322,8 +322,8 @@
                 [class.ring-[#009689]]="selectedCartPaymentMethod === 'partial'"
                 [style.background]="selectedCartPaymentMethod === 'partial' ? '#ecfdf5' : '#fff'"
                 [style.color]="selectedCartPaymentMethod === 'partial' ? '#009689' : '#475569'"
-                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
-          <i class="fas fa-columns text-[10px]"></i>
+                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
+          <i class="fas fa-columns text-[10px] shrink-0"></i>
           <span>Split</span>
         </button>
       </div>
