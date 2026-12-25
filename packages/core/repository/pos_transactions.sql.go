@@ -415,32 +415,6 @@ func (q *Queries) GetPosTransactionBySalesOrderID(ctx context.Context, salesOrde
 	return i, err
 }
 
-const updatePosTransactionPaymentDetails = `-- name: UpdatePosTransactionPaymentDetails :exec
-UPDATE pos_transactions
-SET amount_paid = $2,
-    change_given = $3,
-    metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
-    updated_at = CURRENT_TIMESTAMP
-WHERE id = $1
-`
-
-type UpdatePosTransactionPaymentDetailsParams struct {
-	ID          uuid.UUID       `json:"id"`
-	AmountPaid  pgtype.Numeric  `json:"amount_paid"`
-	ChangeGiven pgtype.Numeric  `json:"change_given"`
-	Column4     json.RawMessage `json:"column_4"`
-}
-
-func (q *Queries) UpdatePosTransactionPaymentDetails(ctx context.Context, arg UpdatePosTransactionPaymentDetailsParams) error {
-	_, err := q.db.Exec(ctx, updatePosTransactionPaymentDetails,
-		arg.ID,
-		arg.AmountPaid,
-		arg.ChangeGiven,
-		arg.Column4,
-	)
-	return err
-}
-
 const getPosTransactionFull = `-- name: GetPosTransactionFull :many
 SELECT 
     t.id, t.transaction_number, t.transaction_date, t.status,
@@ -1562,6 +1536,32 @@ func (q *Queries) MarkPosTransactionSAPSynced(ctx context.Context, arg MarkPosTr
 	var i MarkPosTransactionSAPSyncedRow
 	err := row.Scan(&i.ID, &i.TransactionNumber, &i.Metadata)
 	return i, err
+}
+
+const updatePosTransactionPaymentDetails = `-- name: UpdatePosTransactionPaymentDetails :exec
+UPDATE pos_transactions
+SET amount_paid = $2,
+    change_given = $3,
+    metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+`
+
+type UpdatePosTransactionPaymentDetailsParams struct {
+	ID          uuid.UUID       `json:"id"`
+	AmountPaid  pgtype.Numeric  `json:"amount_paid"`
+	ChangeGiven pgtype.Numeric  `json:"change_given"`
+	Column4     json.RawMessage `json:"column_4"`
+}
+
+func (q *Queries) UpdatePosTransactionPaymentDetails(ctx context.Context, arg UpdatePosTransactionPaymentDetailsParams) error {
+	_, err := q.db.Exec(ctx, updatePosTransactionPaymentDetails,
+		arg.ID,
+		arg.AmountPaid,
+		arg.ChangeGiven,
+		arg.Column4,
+	)
+	return err
 }
 
 const voidPosTransaction = `-- name: VoidPosTransaction :execrows
