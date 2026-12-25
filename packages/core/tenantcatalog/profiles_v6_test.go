@@ -11,6 +11,7 @@ func TestNineOrderedProfiles(t *testing.T) {
 		ProfileCafeRestaurantEnterprise,
 		ProfileHybridRetailWarehouseCafe,
 		ProfileHybridWarehouseRetailClothing,
+		ProfileSME,
 	}
 	got := OrderedProfileCodes()
 	if len(got) != len(want) {

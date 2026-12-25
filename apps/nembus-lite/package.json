@@ -1,0 +1,11 @@
+{
+  "name": "nembus-lite-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nembus Lite (SME) local interactive prototype wired to the Nembus dev backend and live SME Golden Catalog.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}

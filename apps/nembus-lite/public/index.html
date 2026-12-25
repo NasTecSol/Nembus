@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nembus Lite — Local Dev Prototype (Live SME Golden Catalog)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --sme-primary: #009689;
+      --sme-navy: #0f172b;
+      --sme-accent: #10b981;
+      --sme-canvas: #f5f6f8;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .bg-sme-primary { background-color: var(--sme-primary); }
+    .text-sme-primary { color: var(--sme-primary); }
+    .border-sme-primary { border-color: var(--sme-primary); }
+    .bg-sme-navy { background-color: var(--sme-navy); }
+    .bg-sme-canvas { background-color: var(--sme-canvas); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased min-h-screen m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+    <!-- Top Dev Backend & Catalog Control Bar -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sme-primary text-white font-extrabold text-sm">NL</span>
+          <div>
+            <h1 class="text-base font-bold leading-tight">Nembus Lite — Local Dev Prototype</h1>
+            <p class="text-xs text-slate-500">Live Tenant Auth • Live <code class="font-mono text-slate-700">sme</code> Golden Catalog Sync &amp; Editor</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span id="backend-status" class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold">● Checking Backend...</span>
+          <button onclick="openCatalogEditor()" class="px-3 py-1.5 rounded-xl bg-sme-primary text-white font-bold shadow-sm hover:opacity-90">🎨 Edit Live SME Catalog</button>
+          <button onclick="refreshFromBackend()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold hover:bg-slate-50">↻ Sync Catalog &amp; Data</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-slate-100">
+        <label class="font-semibold text-slate-500">Dev Backend:</label>
+        <input id="backend-url" type="text" value="http://localhost:8080" class="px-3 py-1.5 rounded-xl border border-slate-300 font-mono text-xs w-56" />
+        <button onclick="setBackendPreset('http://localhost:8080')" class="px-2 py-1 rounded-lg bg-slate-100 font-semibold hover:bg-slate-200">:8080 (Go)</button>
+        <button onclick="setBackendPreset('http://localhost:3000')" class="px-2 py-1 rounded-lg bg-slate-100 font-semibold hover:bg-slate-200">:3000 (Docker)</button>
+        <button onclick="pingBackend()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold">Connect</button>
+
+        <div class="ms-auto flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50">
+            <button id="btn-vp-phone" onclick="setViewport('phone')" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-900 text-white">Phone</button>
+            <button id="btn-vp-tablet" onclick="setViewport('tablet')" class="px-2.5 py-1 rounded-lg font-semibold text-slate-600">Tablet</button>
+          </div>
+          <div class="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50">
+            <button id="btn-dir-ltr" onclick="setDir('ltr')" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-900 text-white">EN (LTR)</button>
+            <button id="btn-dir-rtl" onclick="setDir('rtl')" class="px-2.5 py-1 rounded-lg font-semibold text-slate-600">AR (RTL)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Workspace: Device Frame + Live Catalog Inspector -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Device Frame -->
+      <div id="device-col" class="lg:col-span-7 flex justify-center">
+        <div id="device-shell" class="w-full max-w-[420px] transition-all duration-300">
+          <div id="device-dir" dir="ltr" class="relative rounded-[28px] border-4 border-slate-900 bg-sme-canvas text-slate-900 shadow-xl overflow-hidden flex flex-col min-h-[740px]">
+            <!-- Status Bar -->
+            <div class="bg-sme-navy text-white px-5 py-2 flex items-center justify-between text-xs font-medium z-20">
+              <span class="tabular">9:41 AM</span>
+              <span id="status-tenant-pill" class="font-semibold tracking-wide">Nembus Lite • SME</span>
+              <span id="status-mode-dot" class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Live</span>
+            </div>
+
+            <!-- Auth / Splash Stage -->
+            <div id="auth-stage" class="flex-1 flex flex-col"></div>
+
+            <!-- Main App Shell -->
+            <div id="app-shell" class="hidden flex-1 flex flex-col relative">
+              <div class="flex flex-1 min-h-[620px] relative">
+                <aside id="tablet-rail" class="hidden w-52 bg-sme-navy text-white flex-col justify-between p-3 shrink-0">
+                  <div class="space-y-1">
+                    <div class="px-3 py-2 mb-2 border-b border-white/10">
+                      <div id="rail-shop-name" class="text-sm font-bold">Nembus SME</div>
+                      <div id="rail-shift-badge" class="text-xs text-emerald-400 mt-0.5">● Online</div>
+                    </div>
+                    <button onclick="switchTab('home')" data-rail="home" class="rail-btn w-full text-start px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5">🏠 Home</button>
+                    <button onclick="switchTab('sell')" data-rail="sell" class="rail-btn w-full text-start px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5">🧾 Sell</button>
+                    <button onclick="switchTab('tab3')" data-rail="tab3" id="rail-tab3" class="rail-btn w-full text-start px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5">🍽️ Tables</button>
+                    <button onclick="switchTab('stock')" data-rail="stock" class="rail-btn w-full text-start px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5">📦 Stock</button>
+                    <button onclick="switchTab('more')" data-rail="more" class="rail-btn w-full text-start px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2.5">☰ More</button>
+                  </div>
+                  <button onclick="signOut()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">Sign Out</button>
+                </aside>
+                <main id="screen-canvas" class="flex-1 overflow-y-auto p-4 pb-24 space-y-4"></main>
+              </div>
+
+              <!-- Mobile Bottom Tab Bar with Elevated Center Sell FAB -->
+              <nav id="mobile-bottom-bar" class="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-2 pt-1.5 pb-2.5 flex items-end justify-around z-20">
+                <button onclick="switchTab('home')" data-tab="home" class="tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-semibold min-w-[56px]"><span class="text-lg leading-none">🏠</span><span>Home</span></button>
+                <button onclick="switchTab('tab3')" data-tab="tab3" class="tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-semibold min-w-[56px]"><span class="text-lg leading-none" id="mobile-tab3-icon">🍽️</span><span id="mobile-tab3-label">Tables</span></button>
+                <button onclick="switchTab('sell')" data-tab="sell" class="-mt-6 flex flex-col items-center">
+                  <span class="w-14 h-14 rounded-full bg-sme-primary text-white shadow-lg border-4 border-slate-100 flex items-center justify-center text-2xl font-bold">+</span>
+                  <span class="text-xs font-bold text-sme-primary mt-0.5">Sell</span>
+                </button>
+                <button onclick="switchTab('stock')" data-tab="stock" class="tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-semibold min-w-[56px]"><span class="text-lg leading-none">📦</span><span>Stock</span></button>
+                <button onclick="switchTab('more')" data-tab="more" class="tab-btn flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-semibold min-w-[56px]"><span class="text-lg leading-none">☰</span><span>More</span></button>
+              </nav>
+            </div>
+
+            <!-- 3-Second Undo Snackbar -->
+            <div id="undo-snackbar" class="hidden absolute bottom-20 left-4 right-4 z-30 bg-sme-navy text-white px-4 py-3 rounded-xl shadow-lg flex items-center justify-between text-sm">
+              <span id="undo-text">Done</span>
+              <button id="undo-btn" onclick="triggerUndo()" class="font-bold text-emerald-400 uppercase px-2 py-1">UNDO</button>
+            </div>
+
+            <!-- Modal / Bottom Sheet Overlay -->
+            <div id="sheet-backdrop" class="hidden absolute inset-0 bg-black/50 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <div id="sheet-container" class="bg-white text-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[88%] overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side: Live SME Catalog & Dev Backend Inspector -->
+      <div id="inspector-col" class="lg:col-span-5 space-y-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Live <code class="font-mono text-teal-700">sme</code> Golden Catalog Inspector</h2>
+            <span id="catalog-source-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Local Defaults</span>
+          </div>
+          <div id="catalog-summary" class="text-xs space-y-2 text-slate-600"></div>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+            <button onclick="publishCatalogOnBackend()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">🚀 Publish Catalog to Master DB</button>
+            <button onclick="loadCatalogFromBackend()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold">⬇ Fetch Profile `sme`</button>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Live API Activity Log</h2>
+            <button onclick="clearLogs()" class="text-xs text-slate-400 hover:text-slate-600">Clear</button>
+          </div>
+          <div id="api-log" class="font-mono text-[11px] bg-slate-950 text-emerald-300 rounded-xl p-3 max-h-72 overflow-y-auto space-y-1">
+            <div>[init] Nembus Lite prototype ready. Connect to dev backend above.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
