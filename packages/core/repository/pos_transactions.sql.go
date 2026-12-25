@@ -376,6 +376,45 @@ func (q *Queries) GetPosTransaction(ctx context.Context, id uuid.UUID) (PosTrans
 	return i, err
 }
 
+const getPosTransactionBySalesOrderID = `-- name: GetPosTransactionBySalesOrderID :one
+SELECT id, store_id, cashier_id, cashier_session_id, customer_id, pos_terminal_id, transaction_number, transaction_date, transaction_type, subtotal, discount_amount, tax_amount, total_amount, total_cost, amount_paid, change_given, status, price_list_id, sales_order_id, source_cart_id, voided_by, voided_at, metadata, created_at, updated_at FROM pos_transactions
+WHERE sales_order_id = $1
+LIMIT 1
+`
+
+func (q *Queries) GetPosTransactionBySalesOrderID(ctx context.Context, salesOrderID pgtype.UUID) (PosTransaction, error) {
+	row := q.db.QueryRow(ctx, getPosTransactionBySalesOrderID, salesOrderID)
+	var i PosTransaction
+	err := row.Scan(
+		&i.ID,
+		&i.StoreID,
+		&i.CashierID,
+		&i.CashierSessionID,
+		&i.CustomerID,
+		&i.PosTerminalID,
+		&i.TransactionNumber,
+		&i.TransactionDate,
+		&i.TransactionType,
+		&i.Subtotal,
+		&i.DiscountAmount,
+		&i.TaxAmount,
+		&i.TotalAmount,
+		&i.TotalCost,
+		&i.AmountPaid,
+		&i.ChangeGiven,
+		&i.Status,
+		&i.PriceListID,
+		&i.SalesOrderID,
+		&i.SourceCartID,
+		&i.VoidedBy,
+		&i.VoidedAt,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getPosTransactionFull = `-- name: GetPosTransactionFull :many
 SELECT 
     t.id, t.transaction_number, t.transaction_date, t.status,
@@ -404,12 +443,41 @@ SELECT
     COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
     COALESCE(puc.conversion_factor, 1)::numeric AS uom_conversion_factor,
     (tl.uom_id IS NULL OR tl.uom_id = p.base_uom_id)::boolean AS is_base_uom,
-    COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code
+    COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code,
+    COALESCE(
+        (SELECT CASE
+            WHEN COUNT(*) > 1 THEN 'partial'
+            WHEN COUNT(*) = 1 THEN MAX(LOWER(pp.payment_method))
+            ELSE NULL
+        END
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        NULLIF(LOWER(so.payment_method), ''),
+        ''
+    )::text AS payment_method,
+    COALESCE(
+        (SELECT json_agg(json_build_object(
+            'id', pp.id,
+            'transaction_id', pp.transaction_id,
+            'payment_method', pp.payment_method,
+            'payment_gateway', pp.payment_gateway,
+            'amount', pp.amount,
+            'reference_number', pp.reference_number,
+            'rrn', pp.rrn,
+            'auth_code', pp.auth_code,
+            'card_scheme', pp.card_scheme,
+            'masked_pan', pp.masked_pan,
+            'status', pp.status,
+            'created_at', pp.created_at
+        ) ORDER BY pp.created_at)
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        '[]'::json
+    )::jsonb AS payments
 FROM pos_transactions t
 JOIN cashiers          cshr  ON t.cashier_id         = cshr.id
 JOIN users             cashier ON cshr.user_id        = cashier.id
 JOIN pos_terminals     term  ON t.pos_terminal_id     = term.id
 JOIN cashier_sessions  sess  ON t.cashier_session_id  = sess.id
+LEFT JOIN sales_orders_v2 so ON t.sales_order_id      = so.id
 LEFT JOIN customers    cust  ON t.customer_id         = cust.id
 LEFT JOIN pos_transaction_lines tl   ON tl.transaction_id = t.id
 LEFT JOIN products          p     ON tl.product_id         = p.id
@@ -465,6 +533,8 @@ type GetPosTransactionFullRow struct {
 	UomConversionFactor pgtype.Numeric   `json:"uom_conversion_factor"`
 	IsBaseUom           bool             `json:"is_base_uom"`
 	SapTaxCode          string           `json:"sap_tax_code"`
+	PaymentMethod       string           `json:"payment_method"`
+	Payments            json.RawMessage  `json:"payments"`
 }
 
 func (q *Queries) GetPosTransactionFull(ctx context.Context, id uuid.UUID) ([]GetPosTransactionFullRow, error) {
@@ -510,6 +580,8 @@ func (q *Queries) GetPosTransactionFull(ctx context.Context, id uuid.UUID) ([]Ge
 			&i.UomConversionFactor,
 			&i.IsBaseUom,
 			&i.SapTaxCode,
+			&i.PaymentMethod,
+			&i.Payments,
 		); err != nil {
 			return nil, err
 		}
@@ -1227,17 +1299,46 @@ SELECT
     COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
     COALESCE(term.terminal_name, '') AS terminal_name,
     COALESCE(COUNT(tl.id), 0) AS items_count,
-    COALESCE(SUM(tl.quantity), 0) AS total_quantity
+    COALESCE(SUM(tl.quantity), 0) AS total_quantity,
+    COALESCE(
+        (SELECT CASE
+            WHEN COUNT(*) > 1 THEN 'partial'
+            WHEN COUNT(*) = 1 THEN MAX(LOWER(pp.payment_method))
+            ELSE NULL
+        END
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        NULLIF(LOWER(so.payment_method), ''),
+        ''
+    )::text AS payment_method,
+    COALESCE(
+        (SELECT json_agg(json_build_object(
+            'id', pp.id,
+            'transaction_id', pp.transaction_id,
+            'payment_method', pp.payment_method,
+            'payment_gateway', pp.payment_gateway,
+            'amount', pp.amount,
+            'reference_number', pp.reference_number,
+            'rrn', pp.rrn,
+            'auth_code', pp.auth_code,
+            'card_scheme', pp.card_scheme,
+            'masked_pan', pp.masked_pan,
+            'status', pp.status,
+            'created_at', pp.created_at
+        ) ORDER BY pp.created_at)
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        '[]'::json
+    )::jsonb AS payments
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id
 LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
+LEFT JOIN sales_orders_v2 so ON t.sales_order_id = so.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
 WHERE t.store_id = $1
   AND ($2::timestamp IS NULL OR t.transaction_date >= $2)
   AND ($3::timestamp IS NULL OR t.transaction_date <= $3)
-GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
+GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata, so.payment_method
 ORDER BY t.transaction_date DESC, t.id DESC
 LIMIT $5 OFFSET $4
 `
@@ -1271,6 +1372,8 @@ type ListTodaysPosTransactionsRow struct {
 	TerminalName      string           `json:"terminal_name"`
 	ItemsCount        interface{}      `json:"items_count"`
 	TotalQuantity     interface{}      `json:"total_quantity"`
+	PaymentMethod     string           `json:"payment_method"`
+	Payments          json.RawMessage  `json:"payments"`
 }
 
 func (q *Queries) ListTodaysPosTransactions(ctx context.Context, arg ListTodaysPosTransactionsParams) ([]ListTodaysPosTransactionsRow, error) {
@@ -1309,6 +1412,8 @@ func (q *Queries) ListTodaysPosTransactions(ctx context.Context, arg ListTodaysP
 			&i.TerminalName,
 			&i.ItemsCount,
 			&i.TotalQuantity,
+			&i.PaymentMethod,
+			&i.Payments,
 		); err != nil {
 			return nil, err
 		}
@@ -1431,6 +1536,32 @@ func (q *Queries) MarkPosTransactionSAPSynced(ctx context.Context, arg MarkPosTr
 	var i MarkPosTransactionSAPSyncedRow
 	err := row.Scan(&i.ID, &i.TransactionNumber, &i.Metadata)
 	return i, err
+}
+
+const updatePosTransactionPaymentDetails = `-- name: UpdatePosTransactionPaymentDetails :exec
+UPDATE pos_transactions
+SET amount_paid = $2,
+    change_given = $3,
+    metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+`
+
+type UpdatePosTransactionPaymentDetailsParams struct {
+	ID          uuid.UUID       `json:"id"`
+	AmountPaid  pgtype.Numeric  `json:"amount_paid"`
+	ChangeGiven pgtype.Numeric  `json:"change_given"`
+	Column4     json.RawMessage `json:"column_4"`
+}
+
+func (q *Queries) UpdatePosTransactionPaymentDetails(ctx context.Context, arg UpdatePosTransactionPaymentDetailsParams) error {
+	_, err := q.db.Exec(ctx, updatePosTransactionPaymentDetails,
+		arg.ID,
+		arg.AmountPaid,
+		arg.ChangeGiven,
+		arg.Column4,
+	)
+	return err
 }
 
 const voidPosTransaction = `-- name: VoidPosTransaction :execrows

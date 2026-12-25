@@ -3,6 +3,8 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/NasTecSol/nembus-core/utils"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -160,14 +163,207 @@ func (uc *OrderUseCase) UpdateOrderStatus(ctx context.Context, arg repository.Up
 	return utils.NewResponse(utils.CodeOK, "order status updated", order)
 }
 
+type OrderPaymentLegInput struct {
+	PaymentID       *uuid.UUID
+	PaymentMethod   string
+	PaymentGateway  *string
+	Amount          pgtype.Numeric
+	AmountFloat     float64
+	ReferenceNumber *string
+	Metadata        json.RawMessage
+}
+
+type OrderPaymentSettlementInput struct {
+	AmountTendered *pgtype.Numeric
+	ChangeGiven    pgtype.Numeric
+	ChangeFloat    float64
+	PaidFloat      float64
+	Payments       []OrderPaymentLegInput
+}
+
 func (uc *OrderUseCase) UpdateOrderPaymentStatus(ctx context.Context, arg repository.UpdateOrderPaymentStatusParams) *repository.Response {
+	return uc.UpdateOrderPaymentStatusWithDetails(ctx, arg, nil)
+}
+
+func (uc *OrderUseCase) UpdateOrderPaymentStatusWithDetails(
+	ctx context.Context,
+	arg repository.UpdateOrderPaymentStatusParams,
+	settlement *OrderPaymentSettlementInput,
+) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp
 	}
-	order, err := uc.repo.UpdateOrderPaymentStatus(ctx, arg)
+
+	activeRepo := uc.repo
+	var tx pgx.Tx
+	if pool := resolvePoolFromContext(ctx, nil); pool != nil {
+		startedTx, err := pool.Begin(ctx)
+		if err != nil {
+			return utils.NewResponse(utils.CodeError, "failed to begin payment status transaction", err.Error())
+		}
+		tx = startedTx
+		defer func() { _ = tx.Rollback(ctx) }()
+		activeRepo = uc.repo.WithTx(tx)
+	}
+
+	order, err := activeRepo.UpdateOrderPaymentStatus(ctx, arg)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to update payment status", err.Error())
 	}
+
+	if arg.PaymentStatus == repository.PaymentStatusPaid {
+		posTxn, txnErr := activeRepo.GetPosTransactionBySalesOrderID(ctx, pgtype.UUID{Bytes: arg.ID, Valid: true})
+		if txnErr == nil {
+			var changeNum pgtype.Numeric
+			_ = changeNum.Scan("0.00")
+			changeFloat := 0.0
+			paidFloat := 0.0
+			if val, err := arg.PaidAmount.Value(); err == nil {
+				if s, ok := val.(string); ok {
+					paidFloat, _ = strconv.ParseFloat(s, 64)
+				}
+			}
+			if settlement != nil {
+				if settlement.ChangeGiven.Valid {
+					changeNum = settlement.ChangeGiven
+				}
+				changeFloat = settlement.ChangeFloat
+				if settlement.PaidFloat > 0 {
+					paidFloat = settlement.PaidFloat
+				}
+			}
+
+			metaPatch := map[string]interface{}{
+				"change_given": fmt.Sprintf("%.2f", changeFloat),
+			}
+			if arg.PaymentMethod.Valid && arg.PaymentMethod.String != "" {
+				metaPatch["payment_method"] = arg.PaymentMethod.String
+			}
+			if settlement != nil && settlement.AmountTendered != nil && settlement.AmountTendered.Valid {
+				if val, err := settlement.AmountTendered.Value(); err == nil {
+					metaPatch["amount_tendered"] = val
+				}
+			}
+			if settlement != nil && len(settlement.Payments) > 0 {
+				var legsMeta []map[string]interface{}
+				for _, leg := range settlement.Payments {
+					legsMeta = append(legsMeta, map[string]interface{}{
+						"payment_method": leg.PaymentMethod,
+						"amount":         leg.AmountFloat,
+					})
+				}
+				metaPatch["payments"] = legsMeta
+			}
+			metaBytes, _ := json.Marshal(metaPatch)
+
+			if err := activeRepo.UpdatePosTransactionPaymentDetails(ctx, repository.UpdatePosTransactionPaymentDetailsParams{
+				ID:          posTxn.ID,
+				AmountPaid:  arg.PaidAmount,
+				ChangeGiven: changeNum,
+				Column4:     metaBytes,
+			}); err != nil {
+				return utils.NewResponse(utils.CodeError, "failed to update pos transaction payment details", err.Error())
+			}
+
+			existingPayments, _ := activeRepo.GetPaymentsForTransactionFull(ctx, posTxn.ID)
+			existingByID := make(map[uuid.UUID]repository.PosPayment, len(existingPayments))
+			hasExistingCash := false
+			for _, ep := range existingPayments {
+				existingByID[ep.ID] = ep
+				if strings.EqualFold(strings.TrimSpace(ep.PaymentMethod), "cash") {
+					hasExistingCash = true
+				}
+			}
+
+			if settlement != nil && len(settlement.Payments) > 0 {
+				cashTotal := 0.0
+				for _, leg := range settlement.Payments {
+					method := strings.ToLower(strings.TrimSpace(leg.PaymentMethod))
+					if method == "cash" {
+						cashTotal += leg.AmountFloat
+					}
+					if leg.PaymentID != nil {
+						if _, exists := existingByID[*leg.PaymentID]; exists {
+							continue
+						}
+					}
+					var gateway pgtype.Text
+					if leg.PaymentGateway != nil && *leg.PaymentGateway != "" {
+						gateway = pgtype.Text{String: *leg.PaymentGateway, Valid: true}
+					}
+					var refNum pgtype.Text
+					if leg.ReferenceNumber != nil && *leg.ReferenceNumber != "" {
+						refNum = pgtype.Text{String: *leg.ReferenceNumber, Valid: true}
+					}
+					legMeta := leg.Metadata
+					if len(legMeta) == 0 {
+						legMeta = []byte("{}")
+					}
+					if _, err := activeRepo.CreatePosPayment(ctx, repository.CreatePosPaymentParams{
+						TransactionID:    posTxn.ID,
+						PaymentMethod:    method,
+						PaymentGateway:   gateway,
+						Amount:           leg.Amount,
+						PaymentReference: pgtype.Text{},
+						ReferenceNumber:  refNum,
+						Metadata:         legMeta,
+					}); err != nil {
+						return utils.NewResponse(utils.CodeError, "failed to create pos payment leg", err.Error())
+					}
+				}
+				if !hasExistingCash && cashTotal > 0 && posTxn.CashierSessionID != uuid.Nil {
+					netCash := cashTotal - changeFloat
+					if netCash < 0 {
+						netCash = 0
+					}
+					if netCash > 0 {
+						var netNum pgtype.Numeric
+						if err := netNum.Scan(fmt.Sprintf("%.2f", netCash)); err == nil {
+							_ = activeRepo.UpdateSessionExpectedBalance(ctx, repository.UpdateSessionExpectedBalanceParams{
+								ID:              posTxn.CashierSessionID,
+								ExpectedBalance: netNum,
+							})
+						}
+					}
+				}
+			} else if len(existingPayments) == 0 && arg.PaymentMethod.Valid && arg.PaymentMethod.String != "" {
+				method := strings.ToLower(strings.TrimSpace(arg.PaymentMethod.String))
+				if _, err := activeRepo.CreatePosPayment(ctx, repository.CreatePosPaymentParams{
+					TransactionID:    posTxn.ID,
+					PaymentMethod:    method,
+					PaymentGateway:   arg.PaymentGateway,
+					Amount:           arg.PaidAmount,
+					PaymentReference: pgtype.Text{},
+					ReferenceNumber:  pgtype.Text{},
+					Metadata:         metaBytes,
+				}); err != nil {
+					return utils.NewResponse(utils.CodeError, "failed to create pos payment", err.Error())
+				}
+				if method == "cash" && posTxn.CashierSessionID != uuid.Nil {
+					netCash := paidFloat - changeFloat
+					if netCash < 0 {
+						netCash = 0
+					}
+					if netCash > 0 {
+						var netNum pgtype.Numeric
+						if err := netNum.Scan(fmt.Sprintf("%.2f", netCash)); err == nil {
+							_ = activeRepo.UpdateSessionExpectedBalance(ctx, repository.UpdateSessionExpectedBalanceParams{
+								ID:              posTxn.CashierSessionID,
+								ExpectedBalance: netNum,
+							})
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if tx != nil {
+		if err := tx.Commit(ctx); err != nil {
+			return utils.NewResponse(utils.CodeError, "failed to commit payment status transaction", err.Error())
+		}
+	}
+
 	return utils.NewResponse(utils.CodeOK, "payment status updated", order)
 }
 

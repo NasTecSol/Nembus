@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -445,6 +446,72 @@ func (h *OrderHandler) UpdateOrderPaymentStatus(c *gin.Context) {
 		return
 	}
 
+	paidFloat, _ := strconv.ParseFloat(req.PaidAmount, 64)
+	settlement := &usecase.OrderPaymentSettlementInput{
+		PaidFloat: paidFloat,
+	}
+
+	if req.AmountTendered != nil && strings.TrimSpace(*req.AmountTendered) != "" {
+		tenderedNum, err := numericFromString(*req.AmountTendered)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid amount_tendered", nil))
+			return
+		}
+		settlement.AmountTendered = &tenderedNum
+	}
+
+	if req.ChangeGiven != nil && strings.TrimSpace(*req.ChangeGiven) != "" {
+		changeNum, err := numericFromString(*req.ChangeGiven)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid change_given", nil))
+			return
+		}
+		settlement.ChangeGiven = changeNum
+		settlement.ChangeFloat, _ = strconv.ParseFloat(*req.ChangeGiven, 64)
+	}
+
+	for _, leg := range req.Payments {
+		legAmt, err := numericFromString(leg.Amount)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid payment leg amount", nil))
+			return
+		}
+		legAmtFloat, _ := strconv.ParseFloat(leg.Amount, 64)
+		var legPaymentID *uuid.UUID
+		if leg.PaymentID != nil && strings.TrimSpace(*leg.PaymentID) != "" {
+			if parsed, err := uuid.Parse(strings.TrimSpace(*leg.PaymentID)); err == nil {
+				legPaymentID = &parsed
+			}
+		}
+		metaMap := make(map[string]interface{})
+		for k, v := range leg.Metadata {
+			metaMap[k] = v
+		}
+		if leg.RRN != nil && *leg.RRN != "" {
+			metaMap["rrn"] = *leg.RRN
+		}
+		if leg.AuthCode != nil && *leg.AuthCode != "" {
+			metaMap["auth_code"] = *leg.AuthCode
+		}
+		if leg.CardScheme != nil && *leg.CardScheme != "" {
+			metaMap["card_scheme"] = *leg.CardScheme
+		}
+		if leg.MaskedPAN != nil && *leg.MaskedPAN != "" {
+			metaMap["masked_pan"] = *leg.MaskedPAN
+		}
+		metaBytes, _ := json.Marshal(metaMap)
+
+		settlement.Payments = append(settlement.Payments, usecase.OrderPaymentLegInput{
+			PaymentID:       legPaymentID,
+			PaymentMethod:   leg.PaymentMethod,
+			PaymentGateway:  leg.PaymentGateway,
+			Amount:          legAmt,
+			AmountFloat:     legAmtFloat,
+			ReferenceNumber: leg.ReferenceNumber,
+			Metadata:        metaBytes,
+		})
+	}
+
 	arg := repository.UpdateOrderPaymentStatusParams{
 		ID:             orderID,
 		PaymentStatus:  repository.PaymentStatus(req.PaymentStatus),
@@ -453,7 +520,7 @@ func (h *OrderHandler) UpdateOrderPaymentStatus(c *gin.Context) {
 		PaymentGateway: textPtr(req.PaymentGateway),
 	}
 
-	resp := uc.UpdateOrderPaymentStatus(c.Request.Context(), arg)
+	resp := uc.UpdateOrderPaymentStatusWithDetails(c.Request.Context(), arg, settlement)
 	c.JSON(resp.StatusCode, resp)
 }
 
