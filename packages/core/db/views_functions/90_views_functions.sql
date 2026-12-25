@@ -4864,7 +4864,10 @@ DROP TRIGGER IF EXISTS trg_change_log_tax_categories ON tax_categories;
 CREATE TRIGGER trg_change_log_tax_categories AFTER INSERT OR UPDATE ON tax_categories FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('tax_categories');
 
 DROP TRIGGER IF EXISTS trg_change_log_products ON products;
-CREATE TRIGGER trg_change_log_products AFTER INSERT OR UPDATE ON products FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
+DROP TRIGGER IF EXISTS trg_change_log_products_insert ON products;
+CREATE TRIGGER trg_change_log_products AFTER UPDATE ON products FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
+CREATE TRIGGER trg_change_log_products_insert AFTER INSERT ON products FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('products');
+ALTER TABLE public.products ENABLE ALWAYS TRIGGER trg_change_log_products_insert;
 
 DROP TRIGGER IF EXISTS trg_change_log_product_variants ON product_variants;
 CREATE TRIGGER trg_change_log_product_variants AFTER INSERT OR UPDATE ON product_variants FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('product_variants');
