@@ -893,7 +893,32 @@ export class PosSignInComponent implements OnInit {
             localStorage.setItem("cashier_id", String(this.selectedCashier.id));
 
             try {
-              await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+              const localSession = await this.sessionService.fetchActiveSession(this.selectedCashier.id);
+              if (!localSession) {
+                // A tenant clone does not include cashier sessions in the general
+                // master-data pull. Recover only this cashier's open session.
+                try {
+                  const cloudSessionResponse: any = await firstValueFrom(this.http.get(
+                    `${lookupApiUrl}/api/cashier-sessions/active/${this.selectedCashier.id}`,
+                    { headers }
+                  ));
+                  const cloudSession = cloudSessionResponse?.data?.session
+                    ?? cloudSessionResponse?.data?.data?.session
+                    ?? cloudSessionResponse?.data?.data
+                    ?? cloudSessionResponse?.data
+                    ?? cloudSessionResponse?.session
+                    ?? cloudSessionResponse;
+                  const terminalId = this.sessionService.getTerminalId();
+                  if (cloudSession
+                    && String(cloudSession.status || '').toLowerCase() === 'open'
+                    && Number(cloudSession.cashier_id) === Number(this.selectedCashier.id)
+                    && Number(cloudSession.pos_terminal_id) === Number(terminalId)) {
+                    await this.sessionService.restoreOpenSession(cloudSession);
+                  }
+                } catch (restoreError) {
+                  console.warn('Could not restore an open cashier session from Cloud:', restoreError);
+                }
+              }
             } catch (err) {
               console.warn('No active session found or error checking active session on login:', err);
             }
