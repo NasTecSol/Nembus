@@ -226,36 +226,52 @@ export class SetupComponent implements OnInit, OnDestroy {
     // ==========================================
 
     async fetchTenants() {
-        if (!this.searchSlug.trim()) {
+        const sanitizedQuery = this.searchSlug
+            .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '')
+            .trim();
+        if (!sanitizedQuery) {
             this.statusMessage = 'Please enter a tenant slug or code.';
             return;
         }
+        this.searchSlug = sanitizedQuery;
 
         this.isSearchingTenants = true;
-        this.statusMessage = `Searching for "${this.searchSlug}"...`;
+        this.statusMessage = `Searching for "${sanitizedQuery}"...`;
         this.tenants = [];
         this.selectedTenant = null;
 
         try {
             const wailsApp = (window as any).go?.main?.App;
-            const query = this.searchSlug.trim();
+            const query = sanitizedQuery;
             let result: any;
 
             if (wailsApp?.FetchCloudTenants) {
+                console.log('[TenantSearch] Calling Wails FetchCloudTenants with query:', query);
                 result = await wailsApp.FetchCloudTenants(query);
+                console.log('[TenantSearch] Wails FetchCloudTenants response:', result);
             } else if (this.isMobileMode) {
                 // Follow the exact pos-client cloud lookup flow via the local mobile engine proxy:
                 // 1. Direct slug lookup (GET ${cloudURL}/api/tenants/:slug with x-tenant-id: masterdb)
                 // 2. Fallback to active tenants list filtered by slug or name.
+                const engineBase = (this.mobileEngine?.baseUrl?.() || '').replace(/\/+$/, '');
+                const directPath = `/api/mobile/cloud/tenants/${encodeURIComponent(query)}`;
+                const directUrl = engineBase ? `${engineBase}${directPath}` : directPath;
                 try {
+                    console.log('[TenantSearch] Request URL:', directUrl);
                     const directResp = await firstValueFrom(
-                        this.http.get<any>(`/api/mobile/cloud/tenants/${encodeURIComponent(query)}`)
+                        this.http.get<any>(directPath)
                     );
+                    console.log('[TenantSearch] Response:', { url: directUrl, response: directResp });
                     result = directResp?.data ?? directResp;
-                } catch {
+                } catch (directErr) {
+                    console.warn('[TenantSearch] Direct lookup failed:', { url: directUrl, error: directErr });
+                    const activePath = '/api/mobile/cloud/tenants/active';
+                    const activeUrl = engineBase ? `${engineBase}${activePath}` : activePath;
+                    console.log('[TenantSearch] Fallback Request URL:', activeUrl);
                     const activeResp = await firstValueFrom(
-                        this.http.get<any>('/api/mobile/cloud/tenants/active')
+                        this.http.get<any>(activePath)
                     );
+                    console.log('[TenantSearch] Fallback Response:', { url: activeUrl, response: activeResp });
                     const activeList: any[] = Array.isArray(activeResp?.data)
                         ? activeResp.data
                         : Array.isArray(activeResp)
@@ -276,6 +292,7 @@ export class SetupComponent implements OnInit, OnDestroy {
                     String(tenant.tenant_name || '').toLowerCase().includes(normalizedQuery) ||
                     String(tenant.slug || '').toLowerCase().includes(normalizedQuery)
                 );
+                console.log('[TenantSearch] Filtered active tenants:', result);
             }
 
             if (result && !Array.isArray(result) && typeof result === 'object' && result.error) {

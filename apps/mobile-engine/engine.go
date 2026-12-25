@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/middleware/manager"
@@ -485,17 +486,30 @@ func (e *EngineInstance) registerCloudTenantProxy(api *gin.RouterGroup) {
 	if api == nil {
 		return
 	}
+	api.GET("/tenants/active", func(c *gin.Context) {
+		e.proxyCloudTenantGET(c, "/api/tenants/active")
+	})
 	api.GET("/mobile/cloud/tenants/active", func(c *gin.Context) {
 		e.proxyCloudTenantGET(c, "/api/tenants/active")
 	})
 	api.GET("/mobile/cloud/tenants/:slug", func(c *gin.Context) {
-		slug := strings.TrimSpace(c.Param("slug"))
+		slug := sanitizeTenantSlug(c.Param("slug"))
 		if slug == "" {
 			c.JSON(http.StatusBadRequest, apiResponse{Code: http.StatusBadRequest, Message: "slug is required", Data: nil})
 			return
 		}
 		e.proxyCloudTenantGET(c, "/api/tenants/"+url.PathEscape(slug))
 	})
+}
+
+func sanitizeTenantSlug(raw string) string {
+	cleaned := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Cc, r) {
+			return -1
+		}
+		return r
+	}, raw)
+	return strings.TrimSpace(cleaned)
 }
 
 func (e *EngineInstance) proxyCloudTenantGET(c *gin.Context, path string) {

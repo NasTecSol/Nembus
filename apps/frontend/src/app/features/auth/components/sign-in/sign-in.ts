@@ -83,10 +83,13 @@ export class SignInComponent implements OnInit {
   }
 
   filterTenants() {
-    if (!this.searchKeyword) {
+    const keyword = this.searchKeyword
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '')
+      .trim()
+      .toLowerCase();
+    if (!keyword) {
       this.filteredTenants = [...this.tenants];
     } else {
-      const keyword = this.searchKeyword.toLowerCase();
       this.filteredTenants = this.tenants.filter(t => 
         t.tenant_name.toLowerCase().includes(keyword) || 
         t.slug.toLowerCase().includes(keyword)

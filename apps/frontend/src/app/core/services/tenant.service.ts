@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Inject, Injectable, Optional } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { APP_CAPABILITIES, AppCapabilities } from '../config/app-capabilities';
 
 export interface Tenant {
   id: string;
@@ -27,12 +28,17 @@ export interface TenantApiResponse {
 export class TenantService {
   private baseUrl = environment.baseUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    @Optional() @Inject(APP_CAPABILITIES) private capabilities?: AppCapabilities
+  ) {}
 
   // Get all active tenants
   async getActiveTenants(): Promise<Tenant[]> {
     try {
-      const url = `${this.baseUrl}/api/tenants/active`;
+      const url = this.capabilities?.usesLocalEngine
+        ? '/api/mobile/cloud/tenants/active'
+        : `${this.baseUrl}/api/tenants/active`;
       console.log('🔵 Fetching active tenants from:', url);
 
       const response = await firstValueFrom(

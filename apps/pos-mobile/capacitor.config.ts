@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'http',
     iosScheme: 'capacitor',
-    allowNavigation: ['127.0.0.1'],
+    allowNavigation: ['127.0.0.1', 'nembus.nashrms.com'],
   },
   ios: {
     contentInset: 'always',
