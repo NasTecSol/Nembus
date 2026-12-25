@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { StoreService, StoreData } from '../../../../core/services/store.service';
-import { PosTransactionService, PosTransaction, PosTransactionLine } from '../../../../core/services/pos-transaction.service';
+import { PosTransactionService, PosTransaction, PosTransactionLine, PosPaymentDetail } from '../../../../core/services/pos-transaction.service';
 import { ToastyService } from '../../../../core/services/toasty.service';
 import { environment } from '../../../../../environments/environment';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -261,7 +261,8 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         (t.cashier_name && t.cashier_name.toLowerCase().includes(keyword)) ||
         (t.cashier_code && t.cashier_code.toLowerCase().includes(keyword)) ||
         (t.sales_order_id && String(t.sales_order_id).toLowerCase().includes(keyword)) ||
-        (t.payment_method && t.payment_method.toLowerCase().includes(keyword))
+        (this.getRawPaymentMethod(t).toLowerCase().includes(keyword)) ||
+        this.getTransactionPayments(t).some(p => (p.payment_method || '').toLowerCase().includes(keyword))
       );
     }
 
@@ -444,8 +445,20 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         this.selectedTransaction = {
           ...trx,
           ...full,
+          metadata: full.metadata && Object.keys(full.metadata).length > 0 ? full.metadata : trx.metadata,
+          payments: full.payments && full.payments.length > 0 ? full.payments : trx.payments,
+          payment_method: full.payment_method || trx.payment_method,
           lines: full.lines && full.lines.length > 0 ? full.lines : (trx.lines || [])
         };
+      }
+      if (this.getTransactionPayments(this.selectedTransaction).length === 0) {
+        const fetchedPayments = await this.posTransactionService.getTransactionPayments(trx.id);
+        if (fetchedPayments.length > 0 && this.selectedTransaction) {
+          this.selectedTransaction = {
+            ...this.selectedTransaction,
+            payments: fetchedPayments
+          };
+        }
       }
     } catch (e) {
       console.warn('Using existing line items:', e);
@@ -761,29 +774,44 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
   }
 
-  formatPaymentMethodDisplay(trx: PosTransaction): string {
-    const payments = Array.isArray(trx?.payments) ? trx.payments : [];
-    if (payments.length > 1) {
-      const counts = new Map<string, number>();
-      for (const p of payments) {
-        const label = (p.payment_method || 'other').trim().toLowerCase();
-        counts.set(label, (counts.get(label) || 0) + 1);
-      }
-      const parts = Array.from(counts.entries()).map(([method, count]) => {
-        const cap = method.charAt(0).toUpperCase() + method.slice(1);
-        return count > 1 ? `${count}× ${cap}` : cap;
-      });
-      return `Partial (${parts.join(', ')})`;
+  getTransactionPayments(trx: PosTransaction | null | undefined): PosPaymentDetail[] {
+    if (!trx) return [];
+    if (Array.isArray(trx.payments) && trx.payments.length > 0) {
+      return trx.payments;
     }
+    const metaPayments = trx.metadata?.payments;
+    if (Array.isArray(metaPayments) && metaPayments.length > 0) {
+      return metaPayments;
+    }
+    return [];
+  }
+
+  getRawPaymentMethod(trx: PosTransaction | null | undefined): string {
+    if (!trx) return '';
+    if (trx.payment_method) return String(trx.payment_method).trim();
+    if (trx.metadata?.payment_method) return String(trx.metadata.payment_method).trim();
+    const payments = this.getTransactionPayments(trx);
+    if (payments.length > 1) return 'partial';
     if (payments.length === 1 && payments[0].payment_method) {
-      const m = payments[0].payment_method.trim();
-      return m.charAt(0).toUpperCase() + m.slice(1);
+      return String(payments[0].payment_method).trim();
     }
-    if (trx?.payment_method) {
-      const m = trx.payment_method.trim();
-      return m.charAt(0).toUpperCase() + m.slice(1);
-    }
-    return '—';
+    return '';
+  }
+
+  isPartialPayment(trx: PosTransaction | null | undefined): boolean {
+    const raw = this.getRawPaymentMethod(trx).toLowerCase();
+    return raw === 'partial' || raw === 'split' || this.getTransactionPayments(trx).length > 1;
+  }
+
+  formatPaymentMethodDisplay(trx: PosTransaction): string {
+    const raw = this.getRawPaymentMethod(trx);
+    if (!raw) return '—';
+    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  }
+
+  formatSinglePaymentLabel(method?: string): string {
+    const m = (method || 'other').trim();
+    return m.charAt(0).toUpperCase() + m.slice(1).toLowerCase();
   }
 
   getPaymentMethodIcon(method?: string): string {

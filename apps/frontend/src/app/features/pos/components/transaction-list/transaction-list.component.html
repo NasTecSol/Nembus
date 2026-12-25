@@ -302,9 +302,30 @@
                   </span>
                 </ng-container>
 
-                <div class="flex items-center gap-1.5 text-xs text-gray-600 mt-0.5 font-medium">
-                  <i [class]="'fas ' + getPaymentMethodIcon(item.payment_method)"></i>
-                  <span>{{ formatPaymentMethodDisplay(item) }}</span>
+                <div class="relative inline-flex items-center gap-1.5 text-xs text-gray-600 mt-0.5 font-medium group">
+                  <i [class]="'fas ' + getPaymentMethodIcon(getRawPaymentMethod(item))"></i>
+                  <span [class.underline]="isPartialPayment(item) && getTransactionPayments(item).length > 0"
+                        [class.decoration-dotted]="isPartialPayment(item) && getTransactionPayments(item).length > 0"
+                        [class.cursor-help]="isPartialPayment(item) && getTransactionPayments(item).length > 0">
+                    {{ formatPaymentMethodDisplay(item) }}
+                  </span>
+
+                  <!-- Hover popover for partial payments -->
+                  <div *ngIf="isPartialPayment(item) && getTransactionPayments(item).length > 0"
+                       class="hidden group-hover:block absolute left-0 top-full mt-1.5 z-30 w-52 rounded-xl bg-slate-900 text-white p-2.5 shadow-xl text-[11px] pointer-events-none">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1.5 border-b border-slate-700 pb-1">
+                      Payment Breakdown
+                    </div>
+                    <div *ngFor="let p of getTransactionPayments(item)" class="flex items-center justify-between py-0.5 gap-2">
+                      <span class="flex items-center gap-1.5 text-slate-100">
+                        <i [class]="'fas ' + getPaymentMethodIcon(p.payment_method)"></i>
+                        <span>{{ formatSinglePaymentLabel(p.payment_method) }}</span>
+                      </span>
+                      <span class="font-mono font-semibold text-emerald-300">
+                        {{ currencyService.currency() }} {{ (+p.amount || 0) | number:'1.2-2' }}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </td>
@@ -543,6 +564,36 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Payment Method & Payments Breakdown -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400">Payment Details</h4>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+            <i [class]="'fas ' + getPaymentMethodIcon(getRawPaymentMethod(selectedTransaction))"></i>
+            <span>{{ formatPaymentMethodDisplay(selectedTransaction) }}</span>
+          </span>
+        </div>
+
+        <div class="border border-gray-150 rounded-xl overflow-hidden bg-white divide-y divide-gray-100">
+          <div *ngIf="getTransactionPayments(selectedTransaction).length === 0" class="p-3.5 flex items-center justify-between text-xs">
+            <span class="text-gray-600">Payment Method:</span>
+            <span class="font-semibold text-gray-900">{{ formatPaymentMethodDisplay(selectedTransaction) }}</span>
+          </div>
+
+          <div *ngFor="let p of getTransactionPayments(selectedTransaction); let i = index" class="p-3.5 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <i [class]="'fas ' + getPaymentMethodIcon(p.payment_method)"></i>
+              <span class="font-semibold text-gray-800">{{ formatSinglePaymentLabel(p.payment_method) }}</span>
+              <span *ngIf="getTransactionPayments(selectedTransaction).length > 1" class="text-[10px] text-gray-400">#{{ i + 1 }}</span>
+              <span *ngIf="$any(p).card_scheme || $any(p).masked_pan" class="text-[10px] text-gray-500 font-mono">
+                ({{ $any(p).card_scheme }} {{ $any(p).masked_pan }})
+              </span>
+            </div>
+            <span class="font-mono font-bold text-gray-900">{{ currencyService.currency() }} {{ (+p.amount || 0) | number:'1.2-2' }}</span>
+          </div>
         </div>
       </div>
 
