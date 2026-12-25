@@ -1276,11 +1276,27 @@ type UpdateOrderStatusRequest struct {
 	OrderStatus string `json:"order_status" binding:"required" example:"confirmed"`
 }
 
+type OrderPaymentLegRequest struct {
+	PaymentID       *string                `json:"payment_id,omitempty"`
+	PaymentMethod   string                 `json:"payment_method" binding:"required"`
+	PaymentGateway  *string                `json:"payment_gateway,omitempty"`
+	Amount          string                 `json:"amount" binding:"required"`
+	ReferenceNumber *string                `json:"reference_number,omitempty"`
+	RRN             *string                `json:"rrn,omitempty"`
+	AuthCode        *string                `json:"auth_code,omitempty"`
+	CardScheme      *string                `json:"card_scheme,omitempty"`
+	MaskedPAN       *string                `json:"masked_pan,omitempty"`
+	Metadata        map[string]interface{} `json:"metadata,omitempty"`
+}
+
 type UpdateOrderPaymentStatusRequest struct {
-	PaymentStatus  string  `json:"payment_status" binding:"required" example:"paid"`
-	PaidAmount     string  `json:"paid_amount" binding:"required" example:"95.00"`
-	PaymentMethod  *string `json:"payment_method,omitempty" example:"card"`
-	PaymentGateway *string `json:"payment_gateway,omitempty" example:"stripe"`
+	PaymentStatus  string                   `json:"payment_status" binding:"required" example:"paid"`
+	PaidAmount     string                   `json:"paid_amount" binding:"required" example:"95.00"`
+	PaymentMethod  *string                  `json:"payment_method,omitempty" example:"card"`
+	PaymentGateway *string                  `json:"payment_gateway,omitempty" example:"stripe"`
+	AmountTendered *string                  `json:"amount_tendered,omitempty" example:"100.00"`
+	ChangeGiven    *string                  `json:"change_given,omitempty" example:"5.00"`
+	Payments       []OrderPaymentLegRequest `json:"payments,omitempty"`
 }
 
 type UpdateOrderFulfillmentStatusRequest struct {
