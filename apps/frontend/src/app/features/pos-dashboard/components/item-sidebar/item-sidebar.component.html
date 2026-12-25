@@ -294,6 +294,40 @@
         </div>
       </div>
 
+      <!-- Payment Method Pre-Selection (persisted on cart before creating sales_orders_v2) -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button"
+                (click)="selectedCartPaymentMethod = 'cash'"
+                [class.ring-2]="selectedCartPaymentMethod === 'cash'"
+                [class.ring-[#009689]]="selectedCartPaymentMethod === 'cash'"
+                [style.background]="selectedCartPaymentMethod === 'cash' ? '#ecfdf5' : '#fff'"
+                [style.color]="selectedCartPaymentMethod === 'cash' ? '#009689' : '#475569'"
+                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
+          <i class="fas fa-money-bill-wave text-[10px]"></i>
+          <span>{{ 'POS.CHECKOUT.CASH' | translate }}</span>
+        </button>
+        <button type="button"
+                (click)="selectedCartPaymentMethod = 'card'"
+                [class.ring-2]="selectedCartPaymentMethod === 'card'"
+                [class.ring-[#009689]]="selectedCartPaymentMethod === 'card'"
+                [style.background]="selectedCartPaymentMethod === 'card' ? '#ecfdf5' : '#fff'"
+                [style.color]="selectedCartPaymentMethod === 'card' ? '#009689' : '#475569'"
+                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
+          <i class="fas fa-credit-card text-[10px]"></i>
+          <span>{{ 'POS.CHECKOUT.CARD' | translate }}</span>
+        </button>
+        <button type="button"
+                (click)="selectedCartPaymentMethod = 'partial'"
+                [class.ring-2]="selectedCartPaymentMethod === 'partial'"
+                [class.ring-[#009689]]="selectedCartPaymentMethod === 'partial'"
+                [style.background]="selectedCartPaymentMethod === 'partial' ? '#ecfdf5' : '#fff'"
+                [style.color]="selectedCartPaymentMethod === 'partial' ? '#009689' : '#475569'"
+                class="h-8 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all">
+          <i class="fas fa-columns text-[10px]"></i>
+          <span>Split</span>
+        </button>
+      </div>
+
       <!-- Actions -->
       <div class="flex gap-2">
         <button (click)="parkSale()"

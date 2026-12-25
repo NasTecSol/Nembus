@@ -552,7 +552,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
       `"${t.cashier_name || t.cashier_code || ''}"`,
       `"${t.customer_name || 'Walk-in Customer'}"`,
       `"${t.transaction_type || 'retail'}"`,
-      `"${t.payment_method || 'Cash'}"`,
+      `"${this.formatPaymentMethodDisplay(t)}"`,
       (t.subtotal || 0).toFixed(2),
       (t.discount_amount || 0).toFixed(2),
       (t.tax_amount || 0).toFixed(2),
@@ -646,7 +646,7 @@ export class TransactionListComponent implements OnInit, OnDestroy {
             <div class="row" style="color: red;"><span>Refunded:</span><span>-SAR ${this.getTotalRefunded(trx).toFixed(2)}</span></div>
             <div class="row bold" style="font-size: 14px; margin-top: 4px;"><span>NET TOTAL:</span><span>SAR ${this.getNetTotal(trx).toFixed(2)}</span></div>
           ` : ''}
-          <div class="row"><span>Payment Method:</span><span>${trx.payment_method || 'Cash'}</span></div>
+          <div class="row"><span>Payment Method:</span><span>${this.formatPaymentMethodDisplay(trx)}</span></div>
           <div class="row"><span>Paid:</span><span>SAR ${(trx.amount_paid || trx.total_amount).toFixed(2)}</span></div>
           <div class="row"><span>Change:</span><span>SAR ${(trx.change_given || 0).toFixed(2)}</span></div>
         </div>
@@ -761,8 +761,34 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     }
   }
 
+  formatPaymentMethodDisplay(trx: PosTransaction): string {
+    const payments = Array.isArray(trx?.payments) ? trx.payments : [];
+    if (payments.length > 1) {
+      const counts = new Map<string, number>();
+      for (const p of payments) {
+        const label = (p.payment_method || 'other').trim().toLowerCase();
+        counts.set(label, (counts.get(label) || 0) + 1);
+      }
+      const parts = Array.from(counts.entries()).map(([method, count]) => {
+        const cap = method.charAt(0).toUpperCase() + method.slice(1);
+        return count > 1 ? `${count}× ${cap}` : cap;
+      });
+      return `Partial (${parts.join(', ')})`;
+    }
+    if (payments.length === 1 && payments[0].payment_method) {
+      const m = payments[0].payment_method.trim();
+      return m.charAt(0).toUpperCase() + m.slice(1);
+    }
+    if (trx?.payment_method) {
+      const m = trx.payment_method.trim();
+      return m.charAt(0).toUpperCase() + m.slice(1);
+    }
+    return '—';
+  }
+
   getPaymentMethodIcon(method?: string): string {
-    const m = (method || 'cash').toLowerCase();
+    const m = (method || '').toLowerCase();
+    if (m.includes('partial') || m.includes('split')) return 'fa-columns text-indigo-600';
     if (m.includes('cash')) return 'fa-money-bill-wave text-emerald-600';
     if (m.includes('mada')) return 'fa-credit-card text-sky-600';
     if (m.includes('card') || m.includes('visa') || m.includes('master')) return 'fa-credit-card text-sky-700';

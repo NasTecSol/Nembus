@@ -9,6 +9,19 @@ import { CartStateModel } from '../store/cart/cart.model';
 import { CashierSessionService } from './cashier-session.service';
 import { NavPermissionService } from './nav-permission.service';
 
+export interface OrderPaymentLegPayload {
+  payment_id?: string;
+  payment_method: string;
+  payment_gateway?: string;
+  amount: string;
+  reference_number?: string;
+  rrn?: string;
+  auth_code?: string;
+  card_scheme?: string;
+  masked_pan?: string;
+  metadata?: Record<string, any>;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -468,6 +481,29 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
   }
 
   /**
+   * PUT /api/carts/{id}
+   * Persists the selected payment method/gateway on the cart before checkout creates sales_orders_v2.
+   */
+  async updateCartPaymentMethod(
+    cartId: string | number,
+    totals: { subtotal: number; discountAmount: number; taxAmount: number; totalAmount: number },
+    paymentMethod: string,
+    paymentGateway: string = 'pos'
+  ): Promise<any> {
+    const url = `${this.apiUrl}/api/carts/${cartId}`;
+    const payload = {
+      subtotal: (totals.subtotal || 0).toFixed(2),
+      discount_amount: (totals.discountAmount || 0).toFixed(2),
+      tax_amount: (totals.taxAmount || 0).toFixed(2),
+      shipping_amount: '0.00',
+      total_amount: (totals.totalAmount || 0).toFixed(2),
+      payment_method: paymentMethod,
+      payment_gateway: paymentGateway,
+    };
+    return firstValueFrom(this.http.put<any>(url, payload));
+  }
+
+  /**
    * POST /api/carts/{id}/checkout
    * Initiates checkout for the given cart. Returns the checkout/order response.
    */
@@ -497,7 +533,8 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     paymentMethod: string,
     paymentGateway: string = 'pos',
     amountTendered?: number,
-    changeGiven?: number
+    changeGiven?: number,
+    payments?: OrderPaymentLegPayload[]
   ): Promise<any> {
     const url = `${this.apiUrl}/api/orders/${orderId}/payment-status`;
     const payload: any = {
@@ -515,6 +552,9 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
       payload.change_given = changeGiven.toFixed(2);
       payload.change_amount = changeGiven.toFixed(2);
       payload.change = changeGiven.toFixed(2);
+    }
+    if (payments && payments.length > 0) {
+      payload.payments = payments;
     }
 
     console.log(`💳 Step 1 — Updating payment status for order #${orderId}`, payload);
@@ -562,7 +602,8 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
     paymentMethod: string,
     paymentGateway: string = 'pos',
     amountTendered?: number,
-    changeGiven?: number
+    changeGiven?: number,
+    payments?: OrderPaymentLegPayload[]
   ): Promise<void> {
     if (!this.navPermission.canProcessSales()) {
       throw new Error('You do not have permission to process sales.');
@@ -574,7 +615,7 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
       throw new Error('A valid saved order is required to complete this transaction.');
     }
 
-    await this.updatePaymentStatus(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway, amountTendered, changeGiven);
+    await this.updatePaymentStatus(orderId, paymentStatus, paidAmount, paymentMethod, paymentGateway, amountTendered, changeGiven, payments);
     await this.updateFulfillmentStatus(orderId);
     await this.updateOrderStatus(orderId);
     console.log(`🎉 Order #${orderId} fully completed`);
