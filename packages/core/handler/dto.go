@@ -1419,6 +1419,12 @@ type OpenCashierSessionRequest struct {
 	SupervisorID   *int32 `json:"supervisor_id,omitempty"`
 }
 
+// RestoreOpenCashierSessionRequest restores one Cloud-confirmed open session
+// into a freshly cloned POS database without opening a new session.
+type RestoreOpenCashierSessionRequest struct {
+	Session json.RawMessage `json:"session" binding:"required"`
+}
+
 type CloseCashierSessionRequest struct {
 	ClosingBalance  string          `json:"closing_balance" binding:"required" example:"500.00"` // Physical count; server computes variance = closing_balance - expected_balance
 	ExpectedBalance string          `json:"expected_balance,omitempty" example:"500.00"`         // Optional; server uses DB value for reconciliation
