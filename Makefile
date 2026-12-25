@@ -35,7 +35,7 @@ sync-core:
 # Build & Run Commands
 build-server:
 	@echo "==> Building cloud server..."
-	@cd apps/cloud-server && go build -o bin/nembus-server .
+	@cd apps/cloud-server && go build -o bin/nembus-server main.go
 
 build-client:
 	@echo "==> Building POS client (Wails)..."
@@ -50,7 +50,7 @@ build-biometric-agent:
 	@cd apps/biometric-agent && go build -o bin/nembus-biometric-agent.exe .
 
 dev-server:
-	@cd apps/cloud-server && go run . dev
+	@cd apps/cloud-server && go run main.go dev
 
 dev-client:
 	@cd apps/pos-client && wails dev

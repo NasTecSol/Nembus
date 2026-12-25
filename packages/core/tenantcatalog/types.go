@@ -25,9 +25,6 @@ const (
 	// ProfileHybridWarehouseRetailClothing combines warehouse inventory, retail POS,
 	// size/color variant matrix, and headless online clothing storefront.
 	ProfileHybridWarehouseRetailClothing ProfileCode = "hybrid_warehouse_retail_clothing"
-	// ProfileSME is the Nembus Lite SME-first Golden Catalog for small and medium
-	// enterprises (Retail & Restaurant/Cafe) running the React Native online app.
-	ProfileSME ProfileCode = "sme"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:

@@ -34,7 +34,6 @@ func TestNineProfilesUniqueCoolPalettes(t *testing.T) {
 		ProfileCafeRestaurantEnterprise:      {"sage-roast", "#059669", "#f59e0b", "#17211d", "#ecfdf5", "ar", "rtl", "ar-SA", "SAR", []string{"ar", "en"}},
 		ProfileHybridRetailWarehouseCafe:     {"harbor-sky", "#0369a1", "#38bdf8", "#0b1e2d", "#f0f9ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
 		ProfileHybridWarehouseRetailClothing: {"velvet-iris", "#6d28d9", "#ec4899", "#1a1030", "#faf5ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
-		ProfileSME:                           {"nembus-lite-sme", "#009689", "#10b981", "#0f172b", "#f5f6f8", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
 	}
 
 	if len(want) != len(Profiles) {
