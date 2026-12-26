@@ -111,6 +111,13 @@ func (uc *NavigationUseCase) GetUserNavigation(ctx context.Context, userID int32
 		if codeBytes, err := json.Marshal(profileCode); err == nil {
 			metadata["profile_code"] = codeBytes
 		}
+		if prof, ok := tenantcatalog.ProfileByCode(profile); ok && prof.Metadata != nil {
+			if smeCat, has := prof.Metadata["sme_catalog"]; has {
+				if smeBytes, err := json.Marshal(smeCat); err == nil {
+					metadata["sme_catalog"] = smeBytes
+				}
+			}
+		}
 	}
 
 	response := utils.NewResponse(utils.CodeOK, "navigation fetched successfully", navigation)

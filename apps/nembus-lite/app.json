@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Nembus Lite",
+    "slug": "nembus-lite",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0F172B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nastecsol.nembuslite"
+    },
+    "android": {
+      "package": "com.nastecsol.nembuslite",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F172B"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

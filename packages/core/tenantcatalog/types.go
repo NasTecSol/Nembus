@@ -25,6 +25,14 @@ const (
 	// ProfileHybridWarehouseRetailClothing combines warehouse inventory, retail POS,
 	// size/color variant matrix, and headless online clothing storefront.
 	ProfileHybridWarehouseRetailClothing ProfileCode = "hybrid_warehouse_retail_clothing"
+	// ProfileSMERetail is the specialized Nembus Lite SME Golden Catalog for small
+	// retail shops (mini-marts, groceries, boutiques) with Customers (Credit/Udhaar)
+	// promoted to Bottom Tab 3 and zero restaurant/table clutter.
+	ProfileSMERetail ProfileCode = "sme_retail"
+	// ProfileSMECafe is the specialized Nembus Lite SME Golden Catalog for small
+	// cafes, coffee shops, and casual restaurants with Orders & Tables, KDS,
+	// Menu & Modifiers, and Spoilage in Bottom Tab 3.
+	ProfileSMECafe ProfileCode = "sme_cafe"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:
