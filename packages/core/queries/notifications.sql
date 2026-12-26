@@ -241,3 +241,8 @@ JOIN user_roles ur ON ur.user_id = u.id
 WHERE u.organization_id = $1
   AND ur.role_id = $2
   AND u.is_active = true;
+
+-- name: EnsureNotificationEventType :exec
+INSERT INTO notification_event_types (id, category, description)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO NOTHING;

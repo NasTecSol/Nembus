@@ -264,6 +264,23 @@ func (q *Queries) EnqueueNotificationEvent(ctx context.Context, arg EnqueueNotif
 	return i, err
 }
 
+const ensureNotificationEventType = `-- name: EnsureNotificationEventType :exec
+INSERT INTO notification_event_types (id, category, description)
+VALUES ($1, $2, $3)
+ON CONFLICT (id) DO NOTHING
+`
+
+type EnsureNotificationEventTypeParams struct {
+	ID          string      `json:"id"`
+	Category    string      `json:"category"`
+	Description pgtype.Text `json:"description"`
+}
+
+func (q *Queries) EnsureNotificationEventType(ctx context.Context, arg EnsureNotificationEventTypeParams) error {
+	_, err := q.db.Exec(ctx, ensureNotificationEventType, arg.ID, arg.Category, arg.Description)
+	return err
+}
+
 const getNotificationChannel = `-- name: GetNotificationChannel :one
 
 SELECT id, organization_id, channel_type, is_active, config, created_at, updated_at FROM notification_channels

@@ -1,4 +1,4 @@
-export type SMEVertical = 'retail' | 'cafe';
+export type SMEVertical = 'retail' | 'cafe' | 'general';
 
 export interface Tenant {
   id?: string;
@@ -30,12 +30,22 @@ export interface CatalogTheme {
   whatsapp: string;
 }
 
+export interface RoleCapabilities {
+  role_mode: 'manager' | 'operator';
+  can_approve: boolean;
+  can_close_shift: boolean;
+  can_view_reports: boolean;
+  can_switch_store: boolean;
+  has_work_orders: boolean;
+}
+
 export interface SMECatalogEnvelope {
   app_name: string;
   platform: string;
   mode: string;
-  business_vertical: SMEVertical;
+  business_vertical: SMEVertical | string;
   version: string;
+  role_capabilities?: RoleCapabilities;
   opt_in_addons?: Array<{
     code: string;
     name: string;
@@ -47,10 +57,16 @@ export interface SMECatalogEnvelope {
   microcopy_overrides?: Record<string, string>;
 }
 
+export interface StoreOption {
+  id: number;
+  name: string;
+  code?: string;
+}
+
 export interface BackendCatalogConfig {
   loadedFromBackend: boolean;
   profileCode: string;
-  businessVertical: SMEVertical;
+  businessVertical: SMEVertical | string;
   releaseVersion?: number;
   themePreset: string;
   theme: CatalogTheme;
@@ -58,6 +74,7 @@ export interface BackendCatalogConfig {
   textDirection: 'ltr' | 'rtl';
   featureFlags: Record<string, boolean>;
   labelOverrides: Record<string, string>;
+  roleCapabilities: RoleCapabilities;
   smeCatalog?: SMECatalogEnvelope;
   navModules: Array<{
     code: string;
@@ -131,4 +148,30 @@ export interface ApprovalRequest {
   title: string;
   requestedBy: string;
   reference: string;
+}
+
+export interface WorkOrderStage {
+  id?: number;
+  code: string;
+  name: string;
+  sequence?: number;
+  notify_customer?: boolean;
+}
+
+export interface WorkOrder {
+  id: number;
+  wo_number?: string;
+  status: string;
+  stage_code?: string;
+  stage_name?: string;
+  customer_name?: string;
+  product_name?: string;
+  sales_order_id?: number;
+  sales_order_number?: string;
+  quantity?: number;
+  due_date?: string;
+  assigned_partner_name?: string;
+  spec_snapshot?: Record<string, any> | null;
+  notes?: string;
+  updated_at?: string;
 }

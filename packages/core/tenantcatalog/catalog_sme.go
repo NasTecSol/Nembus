@@ -98,6 +98,16 @@ type SMEGoldenCatalogEnvelope struct {
 	Tabs               []SMETabModule        `json:"tabs"`
 	OptInAddons        []SMEAddonToggle      `json:"opt_in_addons"`
 	MicrocopyOverrides map[string]string     `json:"microcopy_overrides"`
+	RoleCapabilities   RoleCapabilities      `json:"role_capabilities"`
+}
+
+type RoleCapabilities struct {
+	RoleMode         string `json:"role_mode"`         // "manager" | "operator"
+	CanApprove       bool   `json:"can_approve"`
+	CanCloseShift    bool   `json:"can_close_shift"`
+	CanViewReports   bool   `json:"can_view_reports"`
+	CanSwitchStore   bool   `json:"can_switch_store"`
+	HasWorkOrders    bool   `json:"has_work_orders"`
 }
 
 func smeSemanticStatusMap(includeRestaurant bool) map[string]string {
@@ -896,19 +906,149 @@ func smeOptInAddons(primary, navy string) []SMEAddonToggle {
 	}
 }
 
-func smeMicrocopyOverrides(includeRestaurant bool) map[string]string {
-	m := map[string]string{
-		"Create Goods Receipt Note (GRN)":          "Receive New Stock",
-		"Stock Count & Variance Reconciliation":    "Check & Fix Stock",
-		"Business Partner Ledger / Outstanding AR": "Customers (Who Owes Me)",
-		"Open Cashier Session / Opening Float":     "Start Day (Cash in Drawer)",
-		"Close Session / Z-Report Reconciliation":  "End Day & Count Cash",
-		"Supervisor Override Required":             "Ask Owner (Enter PIN)",
+// SMEGoldenCatalogAtelier returns the specialized Nembus Lite Atelier SME Golden
+// Catalog. Supports work orders, fabric allocation, karigar workflow, and quality
+// finishing. Role-gated: Manager (Approvals, Shift Close, Store Switcher) vs
+// Operator (Sell, Stock, Customers / Orders / Work Orders).
+func SMEGoldenCatalogAtelier() SMEGoldenCatalogEnvelope {
+	const primary = "#7C3AED"
+	const navy = "#1E1333"
+	return SMEGoldenCatalogEnvelope{
+		AppName:          "Nembus Lite",
+		Platform:         "react_native",
+		Mode:             "online_sme",
+		BusinessVertical: "atelier",
+		Version:          "2.0.0",
+		Theme: SMEThemePalette{
+			Preset:             "atelier-plum",
+			Primary:            primary,
+			Navy:               navy,
+			Accent:             "#10B981",
+			Canvas:             "#F5F3FF",
+			Surface:            "#FFFFFF",
+			Border:             "#E5E7EB",
+			Success:            "#10B981",
+			Warning:            "#F79009",
+			Danger:             "#EA2929",
+			BillPrinted:        "#7C3AED",
+			WhatsApp:           "#16A34A",
+			MinTapTargetDP:     48,
+			BodyFontSP:         15,
+			TabletBreakpointDP: 768,
+			UndoSnackbarMS:     3200,
+			OwnerPINDigits:     4,
+			SemanticStatusMap:  smeSemanticStatusMap(false),
+		},
+		OnboardingFlow: smeOnboardingFlow(primary, navy),
+		Tabs: []SMETabModule{
+			smeTabHomeAtelier(primary, navy),
+			smeTabSell(primary, navy),
+			smeTabCustomersAtelier(primary),
+			smeTabStock(primary, navy),
+			smeTabMore(primary, navy, false),
+		},
+		OptInAddons:        smeOptInAddons(primary, navy),
+		MicrocopyOverrides: smeMicrocopyOverrides(false),
+		RoleCapabilities: RoleCapabilities{
+			RoleMode:         "manager",
+			CanApprove:       true,
+			CanCloseShift:    true,
+			CanViewReports:   true,
+			CanSwitchStore:   true,
+			HasWorkOrders:    true,
+		},
 	}
-	if includeRestaurant {
-		m["Waste Log Entry"] = "Log Spoilage / Broken Items"
+}
+
+func smeTabHomeAtelier(primary, navy string) SMETabModule {
+	return SMETabModule{
+		TabPosition: 1,
+		Code:        "sme_home",
+		Name:        "Home (Dashboard)",
+		ShortLabel:  "Home",
+		RouteKey:    "/sme/home",
+		Icon:        "home",
+		Color:       primary,
+		Menus: []SMEMenu{
+			{
+				Order:    1,
+				Code:     "home_todays_overview",
+				Name:     "Today's Overview",
+				RouteKey: "/sme/home/overview",
+				Icon:     "bar-chart-2",
+				Color:    navy,
+				Submenus: []SMESubmenu{
+					{
+						Order:        1,
+						Code:         "check_todays_sales",
+						Name:         "Check Today's Sales",
+						RouteKey:     "/sme/home/sales",
+						Icon:         "trending-up",
+						Color:        "#10B981",
+						APIEndpoints: []string{"GET /api/pos/stores/:store_id/transactions"},
+						Presentation: "inline",
+					},
+					{
+						Order:        2,
+						Code:         "review_alerts",
+						Name:         "Review Alerts",
+						RouteKey:     "/sme/home/alerts",
+						Icon:         "bell",
+						Color:        "#EA2929",
+						APIEndpoints: []string{"WS /api/ws/notifications", "GET /api/approvals"},
+						Presentation: "screen",
+					},
+				},
+			},
+			{
+				Order:    2,
+				Code:     "home_my_shift",
+				Name:     "My Shift",
+				RouteKey: "/sme/home/shift",
+				Icon:     "clock",
+				Color:    primary,
+				Submenus: []SMESubmenu{
+					{
+						Order:           1,
+						Code:            "start_day",
+						Name:            "Start Day (Cash in Drawer)",
+						EnterpriseLabel: "Open Atelier Session / Opening Float",
+						RouteKey:        "/sme/home/shift/start",
+						Icon:            "play-circle",
+						Color:           "#10B981",
+						APIEndpoints:    []string{"POST /api/cashier-sessions", "GET /api/cashier-sessions/active/:cashier_id"},
+						Presentation:    "bottom_sheet",
+					},
+					{
+						Order:           2,
+						Code:            "end_day_count_cash",
+						Name:            "End Day & Count Cash",
+						EnterpriseLabel: "Close Session / Z-Report Reconciliation",
+						RouteKey:        "/sme/home/shift/end",
+						Icon:            "check-circle",
+						Color:           primary,
+						APIEndpoints:    []string{"PUT /api/cashier-sessions/:id/close", "GET /api/reports/z-report"},
+						Presentation:    "bottom_sheet",
+					},
+				},
+			},
+		},
 	}
-	return m
+}
+
+func smeTabCustomersAtelier(primary string) SMETabModule {
+	return SMETabModule{
+		TabPosition: 3,
+		Code:        "sme_customers",
+		Name:        "Customers (Credit / Udhaar)",
+		ShortLabel:  "Customers",
+		RouteKey:    "/sme/customers",
+		Icon:        "users",
+		Color:       "#F79009",
+		Menus: []SMEMenu{
+			smeCustomersMenu(primary),
+		},
+	}
 }
 
 // SMEGoldenCatalogRetail returns the specialized Nembus Lite Retail SME Golden
@@ -953,6 +1093,14 @@ func SMEGoldenCatalogRetail() SMEGoldenCatalogEnvelope {
 		},
 		OptInAddons:        smeOptInAddons(primary, navy),
 		MicrocopyOverrides: smeMicrocopyOverrides(false),
+		RoleCapabilities: RoleCapabilities{
+			RoleMode:         "operator",
+			CanApprove:       false,
+			CanCloseShift:    false,
+			CanViewReports:   true,
+			CanSwitchStore:   true,
+			HasWorkOrders:    false,
+		},
 	}
 }
 
@@ -998,5 +1146,30 @@ func SMEGoldenCatalogCafe() SMEGoldenCatalogEnvelope {
 		},
 		OptInAddons:        smeOptInAddons(primary, navy),
 		MicrocopyOverrides: smeMicrocopyOverrides(true),
+		RoleCapabilities: RoleCapabilities{
+			RoleMode:         "manager",
+			CanApprove:       true,
+			CanCloseShift:    true,
+			CanViewReports:   true,
+			CanSwitchStore:   true,
+			HasWorkOrders:    false,
+		},
 	}
+}
+
+// smeMicrocopyOverrides returns the microcopy override map for SME catalogs.
+// Additional entries are added when includeRestaurant is true.
+func smeMicrocopyOverrides(includeRestaurant bool) map[string]string {
+	m := map[string]string{
+		"Create Goods Receipt Note (GRN)":          "Receive New Stock",
+		"Stock Count & Variance Reconciliation":    "Check & Fix Stock",
+		"Business Partner Ledger / Outstanding AR": "Customers (Who Owes Me)",
+		"Open Cashier Session / Opening Float":     "Start Day (Cash in Drawer)",
+		"Close Session / Z-Report Reconciliation":  "End Day & Count Cash",
+		"Supervisor Override Required":             "Ask Owner (Enter PIN)",
+	}
+	if includeRestaurant {
+		m["Waste Log Entry"] = "Log Spoilage / Broken Items"
+	}
+	return m
 }

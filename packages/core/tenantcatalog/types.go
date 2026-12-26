@@ -33,6 +33,7 @@ const (
 	// cafes, coffee shops, and casual restaurants with Orders & Tables, KDS,
 	// Menu & Modifiers, and Spoilage in Bottom Tab 3.
 	ProfileSMECafe ProfileCode = "sme_cafe"
+	ProfileApparelBespokeAtelier ProfileCode = "apparel_bespoke_atelier"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:

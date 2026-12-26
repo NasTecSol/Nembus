@@ -1,11 +1,14 @@
 {
-  "content_hash": "a2a19b14af2f8d2a7167d34ecaa129a450ef5766a84a579ad4f4336b530d5862",
+  "content_hash": "fe8b6de2cb369eb087465c42e1722997f3e7e0943906e3f42d2434f2a7b40056",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "saudia_full_enterprise",
     "cafe_restaurant_enterprise",
     "hybrid_retail_warehouse_cafe",
-    "hybrid_warehouse_retail_clothing"
+    "hybrid_warehouse_retail_clothing",
+    "sme_retail",
+    "sme_cafe",
+    "apparel_bespoke_atelier"
   ],
   "schema_version": 1
 }

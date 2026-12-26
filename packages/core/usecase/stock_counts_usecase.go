@@ -690,6 +690,17 @@ func (uc *StockCountsUseCase) ApproveStockCount(ctx context.Context, id uuid.UUI
 		return utils.NewResponse(utils.CodeError, fmt.Sprintf("failed to approve stock count: %v", err), nil)
 	}
 
+	// Accounting hook: negative material variance recognized at approval maps to
+	// debit cogs_material_variance / credit inventory_raw_materials. Best-effort
+	// and idempotent per stock count.
+	if store, sErr := uc.repo.GetStore(ctx, current.StoreID); sErr == nil && store.OrganizationID > 0 {
+		if lines, lErr := uc.repo.ListStockCountLines(ctx, id); lErr == nil {
+			if jErr := PostStockCountVarianceJournal(ctx, uc.repo, store.OrganizationID, current.StoreID, id, current.CountNumber, lines); jErr != nil {
+				fmt.Printf("Warning: stock count variance journal failed for count %s: %v\n", id, jErr)
+			}
+		}
+	}
+
 	return uc.GetStockCount(ctx, id)
 }
 

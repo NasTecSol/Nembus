@@ -108,7 +108,7 @@ func (h *CartHandler) AddToCart(c *gin.Context) {
 		return
 	}
 
-	resp := uc.AddToCart(c.Request.Context(), id, req.OrganizationID, req.ProductID, req.ProductVariantID, req.Quantity, req.UomID, req.PriceListID, req.BatchNumber)
+	resp := uc.AddToCartWithOptions(c.Request.Context(), id, req.OrganizationID, req.ProductID, req.ProductVariantID, req.Quantity, req.UomID, req.PriceListID, req.BatchNumber, req.CustomizationDetails, req.SpecTemplateID)
 	c.JSON(resp.StatusCode, resp)
 }
 

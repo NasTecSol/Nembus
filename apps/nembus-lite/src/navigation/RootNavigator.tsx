@@ -13,6 +13,7 @@ import { OrdersTablesScreen } from '../screens/OrdersTablesScreen';
 import { CustomersScreen } from '../screens/CustomersScreen';
 import { StockScreen } from '../screens/StockScreen';
 import { MoreScreen } from '../screens/MoreScreen';
+import { WorkOrdersScreen } from '../screens/WorkOrdersScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -20,6 +21,8 @@ const Tab = createBottomTabNavigator();
 const MainTabs: React.FC = () => {
   const { catalog } = useApp();
   const isCafe = catalog.businessVertical === 'cafe' || catalog.featureFlags.table_service === true;
+  const hasWorkOrders = !!catalog.roleCapabilities?.has_work_orders;
+  const showCustomersTab = !isCafe && (catalog.featureFlags.customers_tab !== false);
 
   return (
     <Tab.Navigator
@@ -44,9 +47,7 @@ const MainTabs: React.FC = () => {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
         }}
       />
 
@@ -55,19 +56,25 @@ const MainTabs: React.FC = () => {
           name="Tables"
           component={OrdersTablesScreen}
           options={{
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="restaurant-outline" size={size} color={color} />
-            ),
+            tabBarLabel: catalog.labelOverrides?.restaurant_dining || 'Tables',
+            tabBarIcon: ({ color, size }) => <Ionicons name="restaurant-outline" size={size} color={color} />,
           }}
         />
-      ) : (
+      ) : showCustomersTab ? (
         <Tab.Screen
           name="Customers"
           component={CustomersScreen}
           options={{
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="people-outline" size={size} color={color} />
-            ),
+            tabBarLabel: catalog.labelOverrides?.customers || 'Customers',
+            tabBarIcon: ({ color, size }) => <Ionicons name="people-outline" size={size} color={color} />,
+          }}
+        />
+      ) : (
+        <Tab.Screen
+          name="Orders"
+          component={OrdersTablesScreen}
+          options={{
+            tabBarIcon: ({ color, size }) => <Ionicons name="receipt-outline" size={size} color={color} />,
           }}
         />
       )}
@@ -78,11 +85,7 @@ const MainTabs: React.FC = () => {
         options={{
           tabBarLabel: () => null,
           tabBarButton: (props) => (
-            <TouchableOpacity
-              onPress={props.onPress}
-              activeOpacity={0.85}
-              style={styles.fabWrap}
-            >
+            <TouchableOpacity onPress={props.onPress} activeOpacity={0.85} style={styles.fabWrap}>
               <View style={[styles.fab, { backgroundColor: catalog.theme.primary }]}>
                 <Ionicons name="add" size={30} color="#FFFFFF" />
               </View>
@@ -96,19 +99,26 @@ const MainTabs: React.FC = () => {
         name="Stock"
         component={StockScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cube-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Ionicons name="cube-outline" size={size} color={color} />,
         }}
       />
+
+      {hasWorkOrders ? (
+        <Tab.Screen
+          name="Jobs"
+          component={WorkOrdersScreen}
+          options={{
+            tabBarLabel: 'Jobs',
+            tabBarIcon: ({ color, size }) => <Ionicons name="construct-outline" size={size} color={color} />,
+          }}
+        />
+      ) : null}
 
       <Tab.Screen
         name="More"
         component={MoreScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="menu-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Ionicons name="menu-outline" size={size} color={color} />,
         }}
       />
     </Tab.Navigator>

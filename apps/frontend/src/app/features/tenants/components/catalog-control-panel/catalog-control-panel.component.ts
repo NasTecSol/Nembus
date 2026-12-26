@@ -1150,6 +1150,9 @@ export class CatalogControlPanelComponent implements OnInit {
     { name: 'terracotta-noir', label: 'Restaurant · Terracotta Noir', sidebar: '#1c1917', primary: '#c2410c', accent: '#f59e0b', surface: '#fff7ed' },
     { name: 'clinical-mint', label: 'Pharmacy · Clinical Mint', sidebar: '#082f49', primary: '#0891b2', accent: '#14b8a6', surface: '#ecfeff' },
     { name: 'atelier-plum', label: 'Clothing · Atelier Plum', sidebar: '#1e1333', primary: '#7c3aed', accent: '#a855f7', surface: '#f5f3ff' },
+    { name: 'atelier-forest', label: 'Clothing · Atelier Forest', sidebar: '#1e1333', primary: '#7c3aed', accent: '#a855f7', surface: '#faf5ff' },
+    { name: 'nembus-lite-retail', label: 'Retail SME · Nembus Lite Retail', sidebar: '#0f172b', primary: '#009689', accent: '#10b981', surface: '#f5f6f8' },
+    { name: 'nembus-lite-cafe', label: 'Cafe SME · Nembus Lite Cafe', sidebar: '#18181b', primary: '#d97706', accent: '#10b981', surface: '#fafaf9' },
   ];
 
   readonly languageOptions = [

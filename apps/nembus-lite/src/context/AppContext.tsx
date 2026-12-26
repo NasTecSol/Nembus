@@ -11,11 +11,24 @@ import {
   ParkedBill,
   PastBill,
   ProductItem,
+  RoleCapabilities,
   SMECatalogEnvelope,
   SMEVertical,
+  StoreOption,
   Tenant,
   UserProfile,
+  WorkOrder,
+  WorkOrderStage,
 } from '../types';
+
+const DEFAULT_ROLE_CAPS: RoleCapabilities = {
+  role_mode: 'manager',
+  can_approve: true,
+  can_close_shift: true,
+  can_view_reports: true,
+  can_switch_store: true,
+  has_work_orders: false,
+};
 
 const RETAIL_FALLBACK_CATALOG: BackendCatalogConfig = {
   loadedFromBackend: false,
@@ -51,6 +64,7 @@ const RETAIL_FALLBACK_CATALOG: BackendCatalogConfig = {
     inventory_counts: 'Check & Fix Stock',
     customers: 'Customers (Who Owes Me)',
   },
+  roleCapabilities: { ...DEFAULT_ROLE_CAPS, has_work_orders: false },
   navModules: [],
 };
 
@@ -89,6 +103,7 @@ const CAFE_FALLBACK_CATALOG: BackendCatalogConfig = {
     restaurant_catalog: 'Menu & Modifiers',
     restaurant_dining: 'Orders & Tables',
   },
+  roleCapabilities: { ...DEFAULT_ROLE_CAPS, has_work_orders: false },
   navModules: [],
 };
 
@@ -153,17 +168,36 @@ function inferVertical(
   smeCat?: SMECatalogEnvelope,
   featureFlags?: Record<string, boolean>
 ): SMEVertical {
-  if (smeCat?.business_vertical === 'cafe' || smeCat?.business_vertical === 'retail') {
-    return smeCat.business_vertical;
-  }
+  const v = (smeCat?.business_vertical || '').toLowerCase();
+  if (v === 'cafe' || v === 'retail') return v;
   const code = (profileCode || '').toLowerCase();
-  if (code.includes('cafe') || code.includes('restaurant') || code.includes('coffee')) {
-    return 'cafe';
-  }
-  if (code.includes('retail')) {
-    return 'retail';
-  }
-  return featureFlags?.table_service ? 'cafe' : 'retail';
+  if (code.includes('cafe') || code.includes('restaurant') || code.includes('coffee')) return 'cafe';
+  if (code.includes('retail')) return 'retail';
+  if (featureFlags?.table_service) return 'cafe';
+  // clothing_garment, apparel_bespoke_atelier, wholesale, enterprise, etc. use general operator shell
+  return 'general';
+}
+
+function inferRoleCapabilities(
+  smeCat?: SMECatalogEnvelope,
+  ui?: any,
+  profileCode?: string
+): RoleCapabilities {
+  const fromSme = smeCat?.role_capabilities;
+  const fromUi = ui?.role_capabilities;
+  const src = fromSme || fromUi;
+  const code = (profileCode || '').toLowerCase();
+  const hasWorkOrders =
+    src?.has_work_orders ??
+    (code.includes('clothing') || code.includes('atelier') || code.includes('garment'));
+  return {
+    role_mode: (src?.role_mode as any) || 'manager',
+    can_approve: src?.can_approve ?? true,
+    can_close_shift: src?.can_close_shift ?? true,
+    can_view_reports: src?.can_view_reports ?? true,
+    can_switch_store: src?.can_switch_store ?? true,
+    has_work_orders: !!hasWorkOrders,
+  };
 }
 
 interface SnackbarState {
@@ -180,6 +214,8 @@ interface AppContextValue {
   token: string;
   user: UserProfile | null;
   activeStoreId: number;
+  stores: StoreOption[];
+  switchStore: (storeId: number) => Promise<void>;
   catalog: BackendCatalogConfig;
   setPreviewVertical: (v: SMEVertical) => void;
   isSyncing: boolean;
@@ -212,6 +248,11 @@ interface AppContextValue {
   decideApproval: (id: string | number, decision: 'approve' | 'reject') => Promise<void>;
   openShift: (floatAmt: number) => Promise<void>;
   closeShift: (countedCash: number) => Promise<void>;
+  // Work Orders (clothing/atelier)
+  workOrders: WorkOrder[];
+  workOrderStages: WorkOrderStage[];
+  refreshWorkOrders: () => Promise<void>;
+  transitionWorkOrder: (id: number, toStageCode: string, note?: string) => Promise<void>;
   // Auth & Backend Catalog Sync
   login: (slug: string, userLogin: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -230,10 +271,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [token, setToken] = useState('');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [activeStoreId, setActiveStoreId] = useState(1);
+  const [stores, setStores] = useState<StoreOption[]>([]);
   const [activeTerminalId, setActiveTerminalId] = useState<number | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<BackendCatalogConfig>(RETAIL_FALLBACK_CATALOG);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [workOrderStages, setWorkOrderStages] = useState<WorkOrderStage[]>([]);
 
   const [shiftOpen, setShiftOpen] = useState(true);
   const [openingFloat, setOpeningFloat] = useState(500);
@@ -274,7 +318,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!authToken || !slug) return;
 
       setIsSyncing(true);
-      let resolvedVertical: SMEVertical = catalog.businessVertical;
+      let resolvedVertical: SMEVertical | string = catalog.businessVertical;
 
       try {
         // 1. Fetch tenant's live mobile navigation + metadata (profile_code, ui_config, sme_catalog)
@@ -293,6 +337,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const flags: Record<string, boolean> = ui?.feature_flags || {};
             const vertical = inferVertical(profileCode, smeCat, flags);
             resolvedVertical = vertical;
+            const roleCaps = inferRoleCapabilities(smeCat, ui, profileCode);
 
             const baseFallback = vertical === 'cafe' ? CAFE_FALLBACK_CATALOG : RETAIL_FALLBACK_CATALOG;
             const tokens = ui?.theme_tokens || {};
@@ -306,6 +351,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               textDirection: ui?.text_direction === 'rtl' ? 'rtl' : 'ltr',
               featureFlags: { ...baseFallback.featureFlags, ...flags },
               labelOverrides: { ...baseFallback.labelOverrides, ...(ui?.label_overrides || {}) },
+              roleCapabilities: roleCaps,
               smeCatalog: smeCat,
               navModules: mods,
               theme: {
@@ -337,9 +383,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             token: authToken,
           });
           const list = Array.isArray(storesRes) ? storesRes : storesRes?.data || [];
-          if (list[0]?.id) {
-            storeId = Number(list[0].id);
-            setActiveStoreId(storeId);
+          if (list.length > 0) {
+            const mapped: StoreOption[] = list.map((st: any) => ({ id: Number(st.id), name: st.name || st.store_name || `Store ${st.id}`, code: st.code }));
+            setStores(mapped);
+            const exists = mapped.find((m) => m.id === storeId);
+            if (!exists) {
+              storeId = mapped[0].id;
+              setActiveStoreId(storeId);
+            }
           }
         } catch {}
 
@@ -503,12 +554,138 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           } catch {}
         }
+
+        // 8. Work Orders (clothing/atelier/manufacturing profiles)
+        const shouldLoadWorkOrders = (() => {
+          const code = (catalog.profileCode || '').toLowerCase();
+          return (
+            catalog.roleCapabilities?.has_work_orders ||
+            code.includes('clothing') || code.includes('atelier') || code.includes('garment')
+          );
+        })();
+        if (shouldLoadWorkOrders || resolvedVertical === 'general') {
+          try {
+            const woRes = await apiRequest<any>('/api/v1/work-orders', {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            });
+            const list = Array.isArray(woRes) ? woRes : woRes?.data || [];
+            setWorkOrders(
+              list.slice(0, 50).map((w: any) => ({
+                id: Number(w.id),
+                wo_number: w.wo_number || w.number || `WO-${w.id}`,
+                status: w.status || 'open',
+                stage_code: w.stage_code || w.current_stage_code || '',
+                stage_name: w.stage_name || w.current_stage_name || w.stage_code || '',
+                customer_name: w.customer_name || w.customer?.name || '',
+                product_name: w.product_name || w.item_name || '',
+                sales_order_id: w.sales_order_id ? Number(w.sales_order_id) : undefined,
+                sales_order_number: w.sales_order_number || '',
+                quantity: w.quantity != null ? Number(w.quantity) : undefined,
+                due_date: w.due_date || w.promised_date || '',
+                assigned_partner_name: w.assigned_partner_name || w.partner_name || '',
+                spec_snapshot: w.spec_snapshot || w.customization_details || null,
+                notes: w.notes || '',
+                updated_at: w.updated_at || w.created_at || '',
+              }))
+            );
+          } catch {
+            // keep existing work orders if endpoint unavailable for this profile
+          }
+          try {
+            const stRes = await apiRequest<any>('/api/v1/work-order-stages', {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            });
+            const sList = Array.isArray(stRes) ? stRes : stRes?.data || [];
+            if (sList.length > 0) {
+              setWorkOrderStages(sList.map((st: any) => ({ id: st.id ? Number(st.id) : undefined, code: st.code, name: st.name || st.code, sequence: st.sequence, notify_customer: !!st.notify_customer })));
+            }
+          } catch {}
+        }
       } finally {
         setIsSyncing(false);
       }
     },
-    [apiBaseUrl, token, selectedTenant, user, activeStoreId, catalog.businessVertical]
+    [apiBaseUrl, token, selectedTenant, user, activeStoreId, catalog.businessVertical, catalog.profileCode, catalog.roleCapabilities?.has_work_orders]
   );
+
+  const refreshWorkOrders = useCallback(async () => {
+    if (!token || !selectedTenant?.slug) return;
+    try {
+      const woRes = await apiRequest<any>('/api/v1/work-orders', {
+        baseUrl: apiBaseUrl,
+        tenantSlug: selectedTenant.slug,
+        token,
+      });
+      const list = Array.isArray(woRes) ? woRes : woRes?.data || [];
+      setWorkOrders(
+        list.slice(0, 50).map((w: any) => ({
+          id: Number(w.id),
+          wo_number: w.wo_number || w.number || `WO-${w.id}`,
+          status: w.status || 'open',
+          stage_code: w.stage_code || w.current_stage_code || '',
+          stage_name: w.stage_name || w.current_stage_name || w.stage_code || '',
+          customer_name: w.customer_name || w.customer?.name || '',
+          product_name: w.product_name || w.item_name || '',
+          sales_order_id: w.sales_order_id ? Number(w.sales_order_id) : undefined,
+          sales_order_number: w.sales_order_number || '',
+          quantity: w.quantity != null ? Number(w.quantity) : undefined,
+          due_date: w.due_date || w.promised_date || '',
+          assigned_partner_name: w.assigned_partner_name || w.partner_name || '',
+          spec_snapshot: w.spec_snapshot || w.customization_details || null,
+          notes: w.notes || '',
+          updated_at: w.updated_at || w.created_at || '',
+        }))
+      );
+    } catch (e: any) {
+      showSnackbar(e?.message || 'Could not load work orders');
+    }
+  }, [apiBaseUrl, token, selectedTenant, showSnackbar]);
+
+  const transitionWorkOrder = useCallback(async (id: number, toStageCode: string, note?: string) => {
+    if (!token || !selectedTenant?.slug) return;
+    try {
+      await apiRequest(`/api/v1/work-orders/${id}/transition`, {
+        method: 'POST',
+        baseUrl: apiBaseUrl,
+        tenantSlug: selectedTenant.slug,
+        token,
+        body: { to_stage_code: toStageCode, note: note || 'Updated from Nembus Lite' },
+      });
+      showSnackbar(`Work order moved to ${toStageCode}`);
+      await refreshWorkOrders();
+    } catch (e: any) {
+      showSnackbar(e?.message || 'Failed to transition work order');
+      throw e;
+    }
+  }, [apiBaseUrl, token, selectedTenant, refreshWorkOrders, showSnackbar]);
+
+  const switchStore = useCallback(async (storeId: number) => {
+    setActiveStoreId(storeId);
+    showSnackbar('Switched store');
+    // Re-sync data for the new store
+    if (token && selectedTenant?.slug) {
+      try {
+        const prodRes = await apiRequest<any>(`/api/pos/stores/${storeId}/products?include_out_of_stock=true`, {
+          baseUrl: apiBaseUrl, tenantSlug: selectedTenant.slug, token,
+        });
+        const list = Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
+        if (list.length > 0) {
+          setProducts(list.slice(0, 40).map((p: any) => {
+            const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 0);
+            return { id: Number(p.id || p.product_id), name: p.name || p.product_name || 'Item', category: p.category_name || 'All', price: Number(p.price || p.unit_price || p.retail_price || 0), stock: qty, systemStock: qty, countedStock: qty };
+          }));
+          setCart([]);
+        } else {
+          setProducts([]);
+          setCart([]);
+        }
+      } catch {}
+    }
+  }, [apiBaseUrl, token, selectedTenant, showSnackbar]);
 
   const login = useCallback(
     async (slug: string, userLogin: string, password: string) => {
@@ -798,6 +975,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         token,
         user,
         activeStoreId,
+        stores,
+        switchStore,
         catalog,
         setPreviewVertical,
         isSyncing,
@@ -829,6 +1008,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         decideApproval,
         openShift,
         closeShift,
+        workOrders,
+        workOrderStages,
+        refreshWorkOrders,
+        transitionWorkOrder,
         login,
         logout,
         syncBackendCatalogAndData,

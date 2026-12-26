@@ -1150,13 +1150,15 @@ type UpdateCartCustomerRequest struct {
 }
 
 type AddToCartRequest struct {
-	OrganizationID   int32   `json:"organization_id" binding:"required" example:"1"`
-	ProductID        int32   `json:"product_id" binding:"required" example:"1001"`
-	ProductVariantID *int32  `json:"product_variant_id"` // optional
-	Quantity         float64 `json:"quantity" binding:"required" example:"2"`
-	UomID            int32   `json:"uom_id" binding:"required" example:"1"`
-	PriceListID      int32   `json:"price_list_id" binding:"required" example:"1"`
-	BatchNumber      *string `json:"batch_number,omitempty" example:"BATCH-001"`
+	OrganizationID       int32           `json:"organization_id" binding:"required" example:"1"`
+	ProductID            int32           `json:"product_id" binding:"required" example:"1001"`
+	ProductVariantID     *int32          `json:"product_variant_id"` // optional
+	Quantity             float64         `json:"quantity" binding:"required" example:"2"`
+	UomID                int32           `json:"uom_id" binding:"required" example:"1"`
+	PriceListID          int32           `json:"price_list_id" binding:"required" example:"1"`
+	BatchNumber          *string         `json:"batch_number,omitempty" example:"BATCH-001"`
+	SpecTemplateID       *uuid.UUID      `json:"spec_template_id,omitempty"`
+	CustomizationDetails json.RawMessage `json:"customization_details,omitempty"`
 }
 
 // CartItemUpsertRequest is for directly creating cart item via SQLC CreateCartItem.

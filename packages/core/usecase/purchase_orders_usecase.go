@@ -898,10 +898,48 @@ func (uc *PurchaseOrdersUseCase) UpdatePurchaseOrderStatus(ctx context.Context, 
 		}
 	}
 
+	// Service PO billing hook: when a service purchase order (metadata
+	// is_service_po=true) is approved, received, or closed, post the billing
+	// journal (debit subcontract labor expense / credit accounts payable).
+	// PostServicePOBillingJournal is idempotent per purchase order.
+	if (input.Status == "approved" || input.Status == "received" || input.Status == "closed") && isServicePOMetadata(existing.Metadata) {
+		amount := journalNumericToFloat(existing.TotalAmount)
+		if amount <= 0 {
+			amount = journalNumericToFloat(existing.Subtotal)
+		}
+		if jErr := PostServicePOBillingJournal(ctx, uc.repo, existing.OrganizationID, existing.StoreID, existing.ID, existing.PoNumber, amount); jErr != nil {
+			fmt.Printf("Warning: service PO billing journal failed for PO %d: %v\n", existing.ID, jErr)
+		}
+	}
+
 	return uc.GetPurchaseOrder(ctx, id)
 }
 
-// DeletePurchaseOrder deletes a draft purchase order.
+// isServicePOMetadata reports whether a purchase order's metadata marks it as a
+// subcontract service purchase order (is_service_po=true).
+func isServicePOMetadata(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var meta map[string]any
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		return false
+	}
+	v, ok := meta["is_service_po"]
+	if !ok {
+		return false
+	}
+	switch t := v.(type) {
+	case bool:
+		return t
+	case string:
+		return t == "true" || t == "1"
+	case float64:
+		return t != 0
+	default:
+		return false
+	}
+}
 func (uc *PurchaseOrdersUseCase) DeletePurchaseOrder(ctx context.Context, id int32) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp

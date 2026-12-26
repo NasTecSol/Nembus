@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-12-26T18:46:28.311374+00:00",
+  "repo": "/Users/nastecsol/Development/harness/worktrees/sprint-sync-17-12-2026",
+  "catalog_release": {
+    "schema_version": 1,
+    "content_hash": "741531b4bff5230675bfaa8bcb49d3527da4c1fec90a8c270abc301189e64955"
+  },
+  "live_cloud_navigable": 171,
+  "live_cloud_redirects": 84,
+  "catalog_cloud_entries": 160,
+  "catalog_cloud_unique_routes": 153,
+  "broken_cloud_routes": [],
+  "broken_any_routes": [],
+  "redirect_catalog_routes": [],
+  "required_missing": [],
+  "restaurant_pos_dashboard_leaks": [],
+  "unmapped_listing_routes": [],
+  "internal_routes_not_in_catalog": [
+    "/admin/organizations/:id/edit",
+    "/admin/tenants/config/:id",
+    "/auth/login",
+    "/inventory/edit-product/:id",
+    "/pos-dashboard/cashcollection/detail",
+    "/products/brands/edit/:id",
+    "/products/categories/edit/:id",
+    "/products/edit",
+    "/products/edit/:id",
+    "/products/new",
+    "/products/price-lists/edit/:id",
+    "/restaurant/catalog/promotion/create",
+    "/restaurant/catalog/promotion/edit/:id",
+    "/suppliers/priceContract/edit/:id"
+  ],
+  "pos_dashboard_routes_not_in_catalog": [
+    "/pos-dashboard/active-orders",
+    "/pos-dashboard/restaurant-tables"
+  ],
+  "duplicate_catalog_routes": {
+    "/admin/organizations/approvals": [
+      "organizations>org_approvals",
+      "organizations>org_approvals>pending_approvals"
+    ],
+    "/pos-dashboard/pos": [
+      "pos>pos_dashboard>pos_pos",
+      "pos>pos_home"
+    ],
+    "/products/list": [
+      "products>products",
+      "inventory>inventory_products"
+    ],
+    "/inventory/overview/levels": [
+      "inventory>inventory_overview",
+      "inventory>inventory_overview>stock_levels"
+    ],
+    "/restaurant/dining/table": [
+      "restaurant>restaurant_dining",
+      "restaurant>restaurant_dining>restaurant_tables"
+    ],
+    "/reports/valuation": [
+      "reports>report_inventory",
+      "reports>report_inventory>valuation"
+    ],
+    "/admin/ui-modules/permissions": [
+      "admin>ui_modules",
+      "admin>ui_modules>permissions_manage"
+    ]
+  },
+  "live_db": null,
+  "ok": true
+}

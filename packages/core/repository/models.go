@@ -556,6 +556,40 @@ type AuditLog struct {
 	CreatedAt      pgtype.Timestamp `json:"created_at"`
 }
 
+type BomLine struct {
+	ID                 uuid.UUID        `json:"id"`
+	BomTemplateID      uuid.UUID        `json:"bom_template_id"`
+	OrganizationID     int32            `json:"organization_id"`
+	ComponentProductID int32            `json:"component_product_id"`
+	ComponentVariantID pgtype.Int4      `json:"component_variant_id"`
+	Quantity           pgtype.Numeric   `json:"quantity"`
+	UomID              pgtype.Int4      `json:"uom_id"`
+	ScrapPercentage    pgtype.Numeric   `json:"scrap_percentage"`
+	IsOptional         bool             `json:"is_optional"`
+	SortOrder          int32            `json:"sort_order"`
+	Metadata           json.RawMessage  `json:"metadata"`
+	CreatedAt          pgtype.Timestamp `json:"created_at"`
+	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
+}
+
+type BomTemplate struct {
+	ID               uuid.UUID        `json:"id"`
+	OrganizationID   int32            `json:"organization_id"`
+	ProductID        int32            `json:"product_id"`
+	ProductVariantID pgtype.Int4      `json:"product_variant_id"`
+	Code             string           `json:"code"`
+	Name             string           `json:"name"`
+	Version          int32            `json:"version"`
+	IsDefault        bool             `json:"is_default"`
+	OutputQuantity   pgtype.Numeric   `json:"output_quantity"`
+	OutputUomID      pgtype.Int4      `json:"output_uom_id"`
+	IsActive         bool             `json:"is_active"`
+	Metadata         json.RawMessage  `json:"metadata"`
+	CreatedBy        pgtype.Int4      `json:"created_by"`
+	CreatedAt        pgtype.Timestamp `json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+}
+
 type BpPriceContract struct {
 	ID                 int32            `json:"id"`
 	OrganizationID     int32            `json:"organization_id"`
@@ -859,6 +893,20 @@ type CustomerPayment struct {
 	Notes            pgtype.Text      `json:"notes"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
+}
+
+type CustomerSpecProfile struct {
+	ID             uuid.UUID        `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	CustomerID     uuid.UUID        `json:"customer_id"`
+	SpecTemplateID uuid.UUID        `json:"spec_template_id"`
+	ProfileName    string           `json:"profile_name"`
+	SpecValues     json.RawMessage  `json:"spec_values"`
+	IsDefault      bool             `json:"is_default"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedBy      pgtype.Int4      `json:"created_by"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
 }
 
 type DiscountAnalytic struct {
@@ -1852,6 +1900,21 @@ type ProductSerialNumber struct {
 	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
 }
 
+type ProductSpecLink struct {
+	ID                    uuid.UUID        `json:"id"`
+	OrganizationID        int32            `json:"organization_id"`
+	ProductID             int32            `json:"product_id"`
+	ProductVariantID      pgtype.Int4      `json:"product_variant_id"`
+	SpecTemplateID        uuid.UUID        `json:"spec_template_id"`
+	AddonServiceProductID pgtype.Int4      `json:"addon_service_product_id"`
+	IsRequired            bool             `json:"is_required"`
+	IsActive              bool             `json:"is_active"`
+	SortOrder             int32            `json:"sort_order"`
+	Metadata              json.RawMessage  `json:"metadata"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+}
+
 type ProductUomConversion struct {
 	ID               int32            `json:"id"`
 	ProductID        int32            `json:"product_id"`
@@ -2611,6 +2674,23 @@ type SalesReturnLine struct {
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+}
+
+type SpecTemplate struct {
+	ID             uuid.UUID        `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	Code           string           `json:"code"`
+	Name           string           `json:"name"`
+	Description    pgtype.Text      `json:"description"`
+	Schema         json.RawMessage  `json:"schema"`
+	PricingRules   json.RawMessage  `json:"pricing_rules"`
+	UiSchema       json.RawMessage  `json:"ui_schema"`
+	Version        int32            `json:"version"`
+	IsActive       bool             `json:"is_active"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedBy      pgtype.Int4      `json:"created_by"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
 }
 
 type StagingSapBpAddress struct {
@@ -3766,6 +3846,74 @@ type WasteLog struct {
 	WastedAt    pgtype.Timestamp `json:"wasted_at"`
 	Metadata    json.RawMessage  `json:"metadata"`
 	CreatedAt   pgtype.Timestamp `json:"created_at"`
+}
+
+type WorkOrder struct {
+	ID                    uuid.UUID        `json:"id"`
+	OrganizationID        int32            `json:"organization_id"`
+	StoreID               pgtype.Int4      `json:"store_id"`
+	WorkOrderNumber       string           `json:"work_order_number"`
+	SalesOrderID          pgtype.UUID      `json:"sales_order_id"`
+	SalesOrderLineID      pgtype.UUID      `json:"sales_order_line_id"`
+	CustomerID            pgtype.UUID      `json:"customer_id"`
+	ProductID             int32            `json:"product_id"`
+	ProductVariantID      pgtype.Int4      `json:"product_variant_id"`
+	BomTemplateID         pgtype.UUID      `json:"bom_template_id"`
+	SpecTemplateID        pgtype.UUID      `json:"spec_template_id"`
+	CustomerSpecProfileID pgtype.UUID      `json:"customer_spec_profile_id"`
+	StageID               pgtype.UUID      `json:"stage_id"`
+	StageCode             string           `json:"stage_code"`
+	Status                string           `json:"status"`
+	Quantity              pgtype.Numeric   `json:"quantity"`
+	UomID                 pgtype.Int4      `json:"uom_id"`
+	PartnerID             pgtype.Int4      `json:"partner_id"`
+	ServicePoID           pgtype.Int4      `json:"service_po_id"`
+	SpecSnapshot          json.RawMessage  `json:"spec_snapshot"`
+	PriceAdjustment       pgtype.Numeric   `json:"price_adjustment"`
+	LeadTimeDays          pgtype.Int4      `json:"lead_time_days"`
+	DueDate               pgtype.Date      `json:"due_date"`
+	StartedAt             pgtype.Timestamp `json:"started_at"`
+	CompletedAt           pgtype.Timestamp `json:"completed_at"`
+	Notes                 pgtype.Text      `json:"notes"`
+	Metadata              json.RawMessage  `json:"metadata"`
+	CreatedBy             pgtype.Int4      `json:"created_by"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+}
+
+type WorkOrderStage struct {
+	ID                    uuid.UUID        `json:"id"`
+	OrganizationID        int32            `json:"organization_id"`
+	Code                  string           `json:"code"`
+	Name                  string           `json:"name"`
+	Description           pgtype.Text      `json:"description"`
+	SortOrder             int32            `json:"sort_order"`
+	IsInitial             bool             `json:"is_initial"`
+	IsTerminal            bool             `json:"is_terminal"`
+	AllowedNext           json.RawMessage  `json:"allowed_next"`
+	DefaultNotifyCustomer bool             `json:"default_notify_customer"`
+	IsActive              bool             `json:"is_active"`
+	Metadata              json.RawMessage  `json:"metadata"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+}
+
+type WorkOrderStageHistory struct {
+	ID             int64            `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	WorkOrderID    uuid.UUID        `json:"work_order_id"`
+	FromStageID    pgtype.UUID      `json:"from_stage_id"`
+	ToStageID      pgtype.UUID      `json:"to_stage_id"`
+	FromStageCode  pgtype.Text      `json:"from_stage_code"`
+	ToStageCode    string           `json:"to_stage_code"`
+	FromStatus     pgtype.Text      `json:"from_status"`
+	ToStatus       string           `json:"to_status"`
+	Notes          pgtype.Text      `json:"notes"`
+	NotifyCustomer bool             `json:"notify_customer"`
+	ChangedBy      pgtype.Int4      `json:"changed_by"`
+	ChangedAt      pgtype.Timestamp `json:"changed_at"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
 }
 
 type ZatcaDeviceConfig struct {

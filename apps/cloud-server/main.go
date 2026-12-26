@@ -296,6 +296,15 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		orgPoliciesHandler := handler.NewOrgPoliciesHandler(orgPoliciesUC)
 		router.RegisterOrgPolicyRoutes(api, orgPoliciesHandler)
 
+		// Manufacturing specs, BOM and work order ERP APIs under /api/v1
+		apiV1Authed := api.Group("/v1")
+		specTemplatesHandler := handler.NewSpecTemplatesHandler(usecase.NewSpecTemplateUseCase(nil))
+		router.RegisterSpecTemplateRoutes(apiV1Authed, specTemplatesHandler)
+		bomHandler := handler.NewBOMHandler(usecase.NewBOMUseCase(nil))
+		router.RegisterBOMRoutes(apiV1Authed, bomHandler)
+		workOrdersHandler := handler.NewWorkOrdersHandler(usecase.NewWorkOrderUseCase(nil))
+		router.RegisterWorkOrderRoutes(apiV1Authed, workOrdersHandler)
+
 		// [NEW] Cart and Order Modules
 		cartHandler := handler.NewCartHandler(cartUC)
 		router.RegisterCartRoutes(api, cartHandler)
@@ -428,6 +437,9 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 
 	storefrontHandler := handler.NewStorefrontCatalogHandler()
 	router.RegisterStorefrontRoutes(r, masterRepo, tenantManager, storefrontHandler)
+
+	storefrontManufacturingHandler := handler.NewStorefrontManufacturingHandler()
+	router.RegisterStorefrontManufacturingRoutes(r, masterRepo, tenantManager, storefrontManufacturingHandler)
 
 	storefrontAppsHandler := handler.NewStorefrontAppsHandler(usecase.NewStorefrontAppsUseCase(masterRepo))
 	router.RegisterStorefrontAppsAdminRoutes(api, storefrontAppsHandler)

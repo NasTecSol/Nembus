@@ -1,0 +1,1021 @@
+{
+  "scanner": "angular-scanner",
+  "version": 1,
+  "timestamp": "2026-12-26T18:06:54Z",
+  "repo": "/Users/nastecsol/Development/harness/worktrees/sprint-sync-17-12-2026",
+  "target": "apps/frontend/src/app",
+  "summary": {
+    "files_scanned": 831,
+    "total_findings": 99,
+    "by_severity": {
+      "high": 6,
+      "medium": 78,
+      "low": 15
+    },
+    "by_category": {
+      "architecture": 10,
+      "stubs": 79,
+      "ui_debt": 10
+    },
+    "by_rule": {
+      "cloud-pos-boundary-leak": 5,
+      "localstorage-data-mock": 64,
+      "fake-export-save": 1,
+      "legacy-ui-markers": 10,
+      "silent-catch-error": 14,
+      "orphan-component": 5
+    }
+  },
+  "findings": [
+    {
+      "file": "apps/frontend/src/app/app.component.ts",
+      "line": 3,
+      "rule_id": "cloud-pos-boundary-leak",
+      "category": "architecture",
+      "severity": "high",
+      "frozen": false,
+      "message": "Cloud Web file imports POS/Wails/PGlite-only module.",
+      "snippet": "   1 | // Backwards-compatible root component alias (POS shell).\n   2 | // Prefer PosAppComponent (src/app/shells/pos) or CloudAppComponent (src/app/shells/cloud).\n   3 | export { PosAppComponent as AppComponent } from './shells/pos/pos-app.component';"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/auth.service.ts",
+      "line": 33,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  31 |       if (email === this.mockEmail && password === this.mockPassword) {\n  32 |         localStorage.setItem('token', 'mock-jwt-token');\n  33 |         localStorage.setItem('decoded', JSON.stringify({ user_id: 'mock', organization_id: 1 }));\n  34 |         localStorage.setItem('organization_id', '1');\n  35 |         return true;"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/auth.service.ts",
+      "line": 44,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  42 |     const decodedToken = b;\n  43 |     localStorage.setItem('token', token);\n  44 |     localStorage.setItem('decoded', JSON.stringify(decodedToken));\n  45 |     const orgId = decodedToken?.organization_id ?? decodedToken?.organizationId ?? decodedToken?.org_id ?? decodedToken?.orgId;\n  46 |     if (orgId !== undefined && orgId !== null) {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/auth.service.ts",
+      "line": 171,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 169 | \n 170 |   getDecodedToken(): any {\n 171 |     const decoded = localStorage.getItem('decoded');\n 172 |     if (decoded) {\n 173 |       try {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/auth.service.ts",
+      "line": 190,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 188 |         );\n 189 |         const decodedObj = JSON.parse(jsonPayload);\n 190 |         localStorage.setItem('decoded', JSON.stringify(decodedObj));\n 191 |         const orgId = decodedObj?.organization_id ?? decodedObj?.organizationId ?? decodedObj?.org_id ?? decodedObj?.orgId;\n 192 |         if (orgId !== undefined && orgId !== null) {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/auth.service.ts",
+      "line": 265,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 263 |   isAuthenticated(): boolean {\n 264 |     const token = localStorage.getItem('token');\n 265 |     const decoded = localStorage.getItem('decoded');\n 266 |     return !!(token && decoded);\n 267 |   }"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/cart-api.service.ts",
+      "line": 44,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  42 | \n  43 |   private getDecodedToken(): any {\n  44 |     const raw = localStorage.getItem('decoded');\n  45 |     if (!raw) return {};\n  46 |     try {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/cashier-session.service.ts",
+      "line": 368,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 366 |       const url = `${this.apiUrl}/api/cashier-sessions/${sessionId}/close`;\n 367 |       \n 368 |       const decoded = localStorage.getItem('decoded');\n 369 |       let closedBy = 1; // Default\n 370 |       if (decoded) {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/customer.service.ts",
+      "line": 34,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  32 | \n  33 |   private getOrganizationId(): number {\n  34 |     const raw = localStorage.getItem('decoded');\n  35 |     if (!raw) return 1;\n  36 |     try {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 163,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 161 |   public isEnabled(): boolean {\n 162 |     try {\n 163 |       const raw = localStorage.getItem('geidea_settings');\n 164 |       if (!raw) {\n 165 |         return true;"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 176,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 174 |   public getSettings(): GeideaTerminalConfig {\n 175 |     try {\n 176 |       const raw = localStorage.getItem('geidea_settings');\n 177 |       if (raw) {\n 178 |         const parsed = JSON.parse(raw) as GeideaTerminalConfig;"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 190,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 188 |   public async saveSettings(cfg: GeideaTerminalConfig): Promise<void> {\n 189 |     const payload: GeideaTerminalConfig = { ...cfg, enabled: true };\n 190 |     localStorage.setItem('geidea_settings', JSON.stringify(payload));\n 191 |     await this.configure(payload);\n 192 |     await this.deviceConfig.save();"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 197,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 195 |   /** Persist Geidea as disabled without applying hardware configuration. */\n 196 |   public async saveDisabled(): Promise<void> {\n 197 |     localStorage.setItem('geidea_settings', JSON.stringify({ enabled: false }));\n 198 |     if (this.isWails()) {\n 199 |       await this.getWailsApp().GeideaConfigure({ enabled: false, mode: 'network' });"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 205,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 203 | \n 204 |   public async configure(cfg: GeideaTerminalConfig): Promise<string> {\n 205 |     localStorage.setItem('geidea_settings', JSON.stringify(cfg));\n 206 |     if (!this.isWails()) {\n 207 |       throw new Error('Geidea hardware configuration requires the Nembus POS desktop app (Wails).');"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/geidea-payment.service.ts",
+      "line": 274,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 272 |         merchant_id: res.merchant_id || this.getSettings().merchant_id\n 273 |       };\n 274 |       localStorage.setItem('geidea_settings', JSON.stringify(updated));\n 275 |       await this.deviceConfig.save();\n 276 |     }"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/kitchen-api.service.ts",
+      "line": 48,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  46 |   private get baseUrl(): string {\n  47 |     const paired = !!sessionStorage.getItem('kitchen_display_token');\n  48 |     const hub = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\\/$/, '');\n  49 |     // Cloud Back Office must always write station configuration to cloud. The\n  50 |     // LAN hub is a mobile-POS transport only; desktop POS talks to its own API."
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/kitchen-api.service.ts",
+      "line": 69,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  67 |     const send = (url: string) => this.http.request(method, `${url}${path}`, options);\n  68 |     return send(this.baseUrl).pipe(catchError(error => {\n  69 |       const hub = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\\/$/, '');\n  70 |       if (displaySession || error?.status !== 0 || !hub || hub === environment.baseUrl.replace(/\\/$/, '')) return throwError(() => error);\n  71 |       return send(`${environment.baseUrl.replace(/\\/$/, '')}/api/kitchen`);"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/kitchen-display.service.ts",
+      "line": 72,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  70 |       ? await wailsApp.GetLocalDisplayBaseURL()\n  71 |       : (window.location.origin.startsWith('http') ? window.location.origin : environment.baseUrl);\n  72 |     let lanBaseUrl = localStorage.getItem('kitchen_hub_url')?.trim().replace(/\\/$/, '') || '';\n  73 |     if (!lanBaseUrl && wailsApp?.GetDisplayLANBaseURL) {\n  74 |       try { lanBaseUrl = (await wailsApp.GetDisplayLANBaseURL())?.trim().replace(/\\/$/, '') || ''; }"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/mobile-engine.service.ts",
+      "line": 7,
+      "rule_id": "cloud-pos-boundary-leak",
+      "category": "architecture",
+      "severity": "high",
+      "frozen": false,
+      "message": "Cloud Web file imports POS/Wails/PGlite-only module.",
+      "snippet": "   5 | import { environment } from '../../../environments/environment';\n   6 | import { APP_CAPABILITIES, AppCapabilities } from '../config/app-capabilities';\n   7 | import { PGliteWebBridgeService } from './pglite-web-bridge.service';\n   8 | \n   9 | export interface NembusEngineStartOptions {"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/pglite-web-bridge.service.ts",
+      "line": 2,
+      "rule_id": "cloud-pos-boundary-leak",
+      "category": "architecture",
+      "severity": "high",
+      "frozen": false,
+      "message": "Cloud Web file imports POS/Wails/PGlite-only module.",
+      "snippet": "   1 | import { Injectable, OnDestroy } from '@angular/core';\n   2 | import { PGlite } from '@electric-sql/pglite';\n   3 | \n   4 | const PGLITE_DATA_DIR = 'idb://nembus-pos';"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/zatca.service.ts",
+      "line": 266,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('zatca_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 264 |   getSettings(): ZatcaDeviceConfig | null {\n 265 |     try {\n 266 |       const raw = localStorage.getItem('zatca_settings');\n 267 |       if (!raw) return null;\n 268 |       return JSON.parse(raw);"
+    },
+    {
+      "file": "apps/frontend/src/app/core/services/zatca.service.ts",
+      "line": 278,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('zatca_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 276 |    */\n 277 |   saveSettings(cfg: ZatcaDeviceConfig): void {\n 278 |     localStorage.setItem('zatca_settings', JSON.stringify(cfg));\n 279 |     void this.deviceConfig.save();\n 280 |   }"
+    },
+    {
+      "file": "apps/frontend/src/app/features/admin/components/org-policies/org-policies.component.ts",
+      "line": 235,
+      "rule_id": "fake-export-save",
+      "category": "stubs",
+      "severity": "high",
+      "frozen": true,
+      "message": "Method `saveTypedPolicy()` shows toast/log without real HTTP, Blob download, or service call.",
+      "snippet": " 233 |   }\n 234 | \n 235 |   async saveTypedPolicy(policy: OrgPolicyOutput): Promise<void> {\n 236 |     const raw = this.draftValues[policy.policy_key] ?? '';\n 237 |     let parsed: unknown = raw;"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/setup/setup.component.ts",
+      "line": 162,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('mobile_setup_completed')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 160 |             !forceSetupForLocalTest &&\n 161 |             this.isMobileMode &&\n 162 |             localStorage.getItem('mobile_setup_completed') === 'true' &&\n 163 |             Boolean(localStorage.getItem('last_cloned_tenant'))\n 164 |         ) {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/setup/setup.component.ts",
+      "line": 961,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('mobile_setup_completed')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 959 |         }\n 960 |         if (this.isMobileMode) {\n 961 |             localStorage.setItem('mobile_setup_completed', 'true');\n 962 |         }\n 963 | "
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/setup/setup.component.ts",
+      "line": 991,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 989 | \n 990 |         let devId = localStorage.getItem('local_device_id') || 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase();\n 991 |         let mac = localStorage.getItem('local_mac_address') || '00:1A:2B:3C:4D:5E';\n 992 |         localStorage.setItem('local_device_id', devId);\n 993 |         localStorage.setItem('local_mac_address', mac);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/setup/setup.component.ts",
+      "line": 993,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 991 |         let mac = localStorage.getItem('local_mac_address') || '00:1A:2B:3C:4D:5E';\n 992 |         localStorage.setItem('local_device_id', devId);\n 993 |         localStorage.setItem('local_mac_address', mac);\n 994 |         void this.deviceConfig.save();\n 995 |         return { deviceId: devId, macAddress: mac };"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 259,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 257 |       localStorage.setItem('local_device_id', devId);\n 258 |     }\n 259 |     let mac = localStorage.getItem('local_mac_address');\n 260 |     if (!mac) {\n 261 |       mac = '00:1A:2B:3C:4D:5E';"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 262,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 260 |     if (!mac) {\n 261 |       mac = '00:1A:2B:3C:4D:5E';\n 262 |       localStorage.setItem('local_mac_address', mac);\n 263 |     }\n 264 |     void this.deviceConfig.save();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 598,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 596 | \n 597 |       localStorage.setItem(\"token\", token);\n 598 |       localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 599 |       this.authService.syncCurrencyAfterLogin(token, decoded);\n 600 |       this.storeService.refreshStorePriceLists();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 748,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 746 |     try {\n 747 |       localStorage.setItem(\"token\", token);\n 748 |       localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 749 |       this.authService.syncCurrencyAfterLogin(token, decoded);\n 750 |       this.storeService.refreshStorePriceLists();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 880,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 878 | \n 879 |             localStorage.setItem(\"token\", token);\n 880 |             localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 881 |             if (this.capabilities.usesLocalEngine && this.mobileEngine) {\n 882 |               await this.mobileEngine.setJwt(token);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in-nembus.ts",
+      "line": 974,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 972 | \n 973 |         localStorage.setItem(\"token\", token);\n 974 |         localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 975 |         if (this.capabilities.usesLocalEngine && this.mobileEngine) {\n 976 |           await this.mobileEngine.setJwt(token);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 259,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 257 |       localStorage.setItem('local_device_id', devId);\n 258 |     }\n 259 |     let mac = localStorage.getItem('local_mac_address');\n 260 |     if (!mac) {\n 261 |       mac = '00:1A:2B:3C:4D:5E';"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 262,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('local_mac_address')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 260 |     if (!mac) {\n 261 |       mac = '00:1A:2B:3C:4D:5E';\n 262 |       localStorage.setItem('local_mac_address', mac);\n 263 |     }\n 264 |     void this.deviceConfig.save();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 598,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 596 | \n 597 |       localStorage.setItem(\"token\", token);\n 598 |       localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 599 |       this.authService.syncCurrencyAfterLogin(token, decoded);\n 600 |       this.storeService.refreshStorePriceLists();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 749,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 747 |     try {\n 748 |       localStorage.setItem(\"token\", token);\n 749 |       localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 750 |       this.authService.syncCurrencyAfterLogin(token, decoded);\n 751 |       this.storeService.refreshStorePriceLists();"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 882,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 880 | \n 881 |             localStorage.setItem(\"token\", token);\n 882 |             localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n 883 |             if (this.capabilities.usesLocalEngine && this.mobileEngine) {\n 884 |               await this.mobileEngine.setJwt(token);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/auth/components/sign-in/pos-sign-in.ts",
+      "line": 1001,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 999 | \n1000 |         localStorage.setItem(\"token\", token);\n1001 |         localStorage.setItem(\"decoded\", JSON.stringify(decoded));\n1002 |         if (this.capabilities.usesLocalEngine && this.mobileEngine) {\n1003 |           await this.mobileEngine.setJwt(token);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/cashier-sessions/active-sessions/active-sessions.component.ts",
+      "line": 345,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 343 | \n 344 |   private loadCashierName(): void {\n 345 |     const decoded = localStorage.getItem('decoded');\n 346 |     if (decoded) {\n 347 |       try {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/cashier-sessions/active-sessions/active-sessions.component.ts",
+      "line": 459,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 457 | \n 458 |       const decoded = (() => {\n 459 |         try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 460 |       })();\n 461 |       const printerSettings = (() => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/customers/components/customer-history/customer-history.component.ts",
+      "line": 370,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 368 |         return storeData.organization_id;\n 369 |       }\n 370 |       const rawDecoded = localStorage.getItem('decoded');\n 371 |       if (rawDecoded) {\n 372 |         const decoded = JSON.parse(rawDecoded);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/customers/components/receipt/receipt.component.ts",
+      "line": 166,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 164 |         }\n 165 |       }\n 166 |       const decodedStr = localStorage.getItem('decoded');\n 167 |       if (decodedStr) {\n 168 |         const decoded = JSON.parse(decodedStr);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/goods-receipts/components/add-goods-receipt/add-goods-receipt.component.ts",
+      "line": 126,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 124 | \n 125 |       // 2. User Info from token\n 126 |       const decodedStr = localStorage.getItem('decoded');\n 127 |       if (decodedStr) {\n 128 |         const decoded = JSON.parse(decodedStr);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/add-product.component.scss",
+      "line": 2,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (::ng-deep) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "   1 | /* Shared input design system used across all Add Product tabs.\n   2 |    Scoped with ::ng-deep so child step components inherit the baseline. */\n   3 | :host ::ng-deep .input,\n   4 | :host ::ng-deep .general-input {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/dimension/dimension.component.html",
+      "line": 60,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "  58 | \n  59 |   <div class=\"mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4\">\n  60 |     <button type=\"submit\" class=\"btn-primary h-10 px-6\" translate>INVENTORY.SUBMIT</button>\n  61 |   </div>\n  62 | </form>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/item-detail/item-detail.component.html",
+      "line": 127,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": " 125 | \n 126 |   <div *ngIf=\"showActions\" class=\"mt-6 border-t border-slate-100 pt-4\">\n 127 |     <button type=\"submit\" class=\"btn-primary h-11 w-full px-6\">{{ (!hasVariantsEnabled && (section === 'catalog' || section === 'all') ? 'INVENTORY.SUBMIT' : 'INVENTORY.NEXT') | translate }}</button>\n 128 |   </div>\n 129 | </form>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/price/price.component.html",
+      "line": 280,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": " 278 |     </ng-container>\n 279 |     <ng-template #createPricingAction>\n 280 |       <button class=\"btn-primary h-10 !w-auto px-6\" type=\"button\" (click)=\"onSubmit()\" translate>INVENTORY.SUBMIT</button>\n 281 |     </ng-template>\n 282 |   </div>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/recipe-detail/recipe-detail.component.html",
+      "line": 710,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": " 708 |   <!-- Bottom Navigation Buttons -->\n 709 |   <div class=\"mt-6 flex h-10 items-center justify-end gap-3 border-t border-slate-100 pt-4\">\n 710 |     <button type=\"button\" class=\"btn-primary h-10 px-6 flex items-center justify-center gap-2 cursor-pointer font-semibold\"\n 711 |       [disabled]=\"isSaving || !recipeName || !recipeCode\"\n 712 |       (click)=\"onSubmit()\">"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/tax-info/tax-info.component.html",
+      "line": 26,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "  24 |   </section>\n  25 |   <div class=\"mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4\">\n  26 |     <button type=\"submit\" class=\"btn-primary h-10 px-6\" translate>INVENTORY.NEXT</button>\n  27 |   </div>\n  28 | </form>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/wholesale/wholesale.component.html",
+      "line": 65,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-primary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "  63 | \n  64 |   <div class=\"mt-6 flex h-10 items-center justify-end border-t border-slate-100 pt-4\">\n  65 |     <button type=\"submit\" class=\"btn-primary h-10 px-6\" translate>INVENTORY.SUBMIT</button>\n  66 |   </div>\n  67 | </form>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/organizations/components/add-org/add-org.component.html",
+      "line": 48,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-secondary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "  46 |       *ngIf=\"isEditMode\"\n  47 |       (click)=\"navigateBack()\"\n  48 |       class=\"btn-secondary flex items-center gap-2\">\n  49 |       <i class=\"fa fa-times\"></i>\n  50 |       <span translate>Cancel</span>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/organizations/components/approvals/approval-reference-resolver.service.ts",
+      "line": 140,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 138 |         }),\n 139 |         map(() => undefined),\n 140 |         catchError(() => of(undefined)),\n 141 |       );\n 142 |   }"
+    },
+    {
+      "file": "apps/frontend/src/app/features/organizations/components/approvals/approval-reference-resolver.service.ts",
+      "line": 154,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 152 |       }),\n 153 |       map(() => undefined),\n 154 |       catchError(() => of(undefined)),\n 155 |     );\n 156 |   }"
+    },
+    {
+      "file": "apps/frontend/src/app/features/organizations/components/org-list/org-list.component.html",
+      "line": 11,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (btn-secondary) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "   9 |       </div>\n  10 | <div class=\"flex items-center gap-3\">\n  11 |   <button (click)=\"onExport()\" class=\"btn-secondary flex items-center gap-2\">\n  12 |     <i class=\"fa fa-download\"></i>\n  13 |     <span translate>ORGANIZATIONS.EXPORT</span>"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos/components/add-terminal/add-terminal.component.ts",
+      "line": 261,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.setItem('geidea_settings')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 259 |           timeout_seconds: 120\n 260 |         });\n 261 |         localStorage.setItem('geidea_settings', JSON.stringify(eftConfig));\n 262 |       }\n 263 | "
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/bills/components/bill-sidebar/bill-sidebar.component.ts",
+      "line": 241,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 239 |             const t = this.transaction as any;\n 240 |             const decoded = (() => {\n 241 |                 try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 242 |             })();\n 243 |             const items = (t.lines || []).map((line: any) => ({"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/bills/components/return-modal/return-modal.component.ts",
+      "line": 513,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 511 |     try {\n 512 |       const decoded = (() => {\n 513 |         try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 514 |       })();\n 515 |       const printerSettings = (() => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component.ts",
+      "line": 211,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 209 |   private loadSessionInfo(): void {\n 210 |     // Get cashier name from decoded token or localStorage\n 211 |     const decoded = localStorage.getItem('decoded');\n 212 |     if (decoded) {\n 213 |       try {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/checkout/checkout.component.ts",
+      "line": 795,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 793 |       // Generate QR code for the order receipt and pass it to the display\n 794 |       const decoded = (() => {\n 795 |         try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 796 |       })();\n 797 |       const storeName = decoded?.org_name_en || decoded?.organization_name || '';"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/checkout/checkout.component.ts",
+      "line": 803,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('business_type')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 801 |         cartSnapshot?.orderType ||\n 802 |         cartSnapshot?.tableName ||\n 803 |         (localStorage.getItem('business_type') || '').toLowerCase().includes('restaurant') ||\n 804 |         (localStorage.getItem('business_type') || '').toLowerCase().includes('cafe')\n 805 |       );"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/checkout/checkout.component.ts",
+      "line": 804,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('business_type')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 802 |         cartSnapshot?.tableName ||\n 803 |         (localStorage.getItem('business_type') || '').toLowerCase().includes('restaurant') ||\n 804 |         (localStorage.getItem('business_type') || '').toLowerCase().includes('cafe')\n 805 |       );\n 806 |       if (isRestaurantOrder) {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/checkout/checkout.component.ts",
+      "line": 838,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 836 |         try {\n 837 |           const decoded = (() => {\n 838 |             try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 839 |           })();\n 840 |           const madaReceiptData = {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/checkout/checkout.component.ts",
+      "line": 902,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 900 |     // \u2500\u2500 Org / printer info from localStorage \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n 901 |     const decoded = (() => {\n 902 |       try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n 903 |     })();\n 904 |     const printerSettings = (() => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/close-session-modal/close-session-modal.component.ts",
+      "line": 818,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 816 |       this.cashierName = session.cashier_name || '';\n 817 |       if (!this.cashierName) {\n 818 |         const decoded = localStorage.getItem('decoded');\n 819 |         if (decoded) {\n 820 |           try {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/pos-dashboard/components/close-session-modal/close-session-modal.component.ts",
+      "line": 1021,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "1019 |       // \u2500\u2500 Build thermal printer payload matching receipt structure \u2500\u2500\n1020 |       const decoded = (() => {\n1021 |         try { return JSON.parse(localStorage.getItem('decoded') ?? '{}'); } catch { return {}; }\n1022 |       })();\n1023 |       const printerSettings = (() => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/approve-po/approve-po.component.ts",
+      "line": 144,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 142 |   getApprovedByUserId(): number {\n 143 |     try {\n 144 |       const decodedStr = localStorage.getItem('decoded');\n 145 |       if (decodedStr) {\n 146 |         const decoded = JSON.parse(decodedStr);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/create-po/create-po.component.ts",
+      "line": 128,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 126 |   getCreatedByUserId(): number {\n 127 |     try {\n 128 |       const decodedStr = localStorage.getItem('decoded');\n 129 |       if (decodedStr) {\n 130 |         const decoded = JSON.parse(decodedStr);"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/po-detail/po-detail.component.ts",
+      "line": 170,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 168 |     // Load stores, suppliers, products in parallel then fetch the PO\n 169 |     forkJoin({\n 170 |       stores: this.poService.getStores(this.organizationId).pipe(catchError(() => of([]))),\n 171 |       suppliers: this.poService.getSuppliers(this.organizationId).pipe(catchError(() => of([]))),\n 172 |       products: this.poService.getProducts(this.organizationId).pipe(catchError(() => of([])))"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/po-detail/po-detail.component.ts",
+      "line": 171,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 169 |     forkJoin({\n 170 |       stores: this.poService.getStores(this.organizationId).pipe(catchError(() => of([]))),\n 171 |       suppliers: this.poService.getSuppliers(this.organizationId).pipe(catchError(() => of([]))),\n 172 |       products: this.poService.getProducts(this.organizationId).pipe(catchError(() => of([])))\n 173 |     }).subscribe({"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/po-detail/po-detail.component.ts",
+      "line": 172,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 170 |       stores: this.poService.getStores(this.organizationId).pipe(catchError(() => of([]))),\n 171 |       suppliers: this.poService.getSuppliers(this.organizationId).pipe(catchError(() => of([]))),\n 172 |       products: this.poService.getProducts(this.organizationId).pipe(catchError(() => of([])))\n 173 |     }).subscribe({\n 174 |       next: ({ stores, suppliers, products }) => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/purchase-orders/components/po-detail/po-detail.component.ts",
+      "line": 494,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 492 |     let userId = 1;\n 493 |     try {\n 494 |       const decoded = JSON.parse(localStorage.getItem('decoded') || '{}');\n 495 |       userId = Number(decoded.id || decoded.user_id || 1);\n 496 |     } catch {}"
+    },
+    {
+      "file": "apps/frontend/src/app/features/reports/components/stock-valuation/stock-valuation.component.ts",
+      "line": 1249,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": "1247 |       .pipe(\n1248 |         map((res) => (res?.data ?? res) as InventoryTotals),\n1249 |         catchError(() => of(null))\n1250 |       );\n1251 |   }"
+    },
+    {
+      "file": "apps/frontend/src/app/features/reports/components/z-report/z-report.component.ts",
+      "line": 163,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 161 |     if (fromTenant) return fromTenant;\n 162 |     try {\n 163 |       const decoded = JSON.parse(localStorage.getItem('decoded') ?? '{}');\n 164 |       return String(decoded?.organization_id ?? decoded?.user_id ?? '1');\n 165 |     } catch {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/active-orders/active-orders.component.ts",
+      "line": 100,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Non-session `localStorage.setItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  98 |     const lanBaseUrl = urlParams.get('lan_base_url')?.trim().replace(/\\/$/, '');\n  99 |     if (lanBaseUrl && /^https?:\\/\\//i.test(lanBaseUrl)) {\n 100 |       localStorage.setItem('kitchen_hub_url', lanBaseUrl);\n 101 |     }\n 102 |     this.stationId = sessionStorage.getItem('kitchen_display_station_id') || urlParams.get('station_id');"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/active-orders/active-orders.component.ts",
+      "line": 245,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 243 |     this.isLoading = true;\n 244 |     forkJoin({\n 245 |       tables: this.restaurantApi.getStoreTables(this.storeId).pipe(catchError(() => of([]))),\n 246 |       orders: this.restaurantApi\n 247 |         .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/active-orders/active-orders.component.ts",
+      "line": 248,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 246 |       orders: this.restaurantApi\n 247 |         .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')\n 248 |         .pipe(catchError(() => of([]))),\n 249 |       menuItems: this.restaurantApi.getStoreMenu(this.storeId).pipe(catchError(() => of([])))\n 250 |     }).subscribe({"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/active-orders/active-orders.component.ts",
+      "line": 249,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 247 |         .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served')\n 248 |         .pipe(catchError(() => of([]))),\n 249 |       menuItems: this.restaurantApi.getStoreMenu(this.storeId).pipe(catchError(() => of([])))\n 250 |     }).subscribe({\n 251 |       next: ({ tables, orders, menuItems }) => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/active-orders/active-orders.component.ts",
+      "line": 344,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Non-session `localStorage.getItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 342 |         // back to the phone when scanned on another device.\n 343 |         let base = displayParams.get('lan_base_url')?.trim().replace(/\\/$/, '') ||\n 344 |           localStorage.getItem('kitchen_hub_url')?.trim().replace(/\\/$/, '') || '';\n 345 |         const bridge = (window as any)?.go?.main?.App;\n 346 |         if (!base && bridge?.GetDisplayLANBaseURL) {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/kitchen-settings/kitchen-settings.component.ts",
+      "line": 196,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Non-session `localStorage.getItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 194 |   hubStatusError = false;\n 195 |   testingHub = false;\n 196 |   hubUrl = localStorage.getItem('kitchen_hub_url') || '';\n 197 |   printerDeviceId = localStorage.getItem('kitchen_printer_device_id') || '';\n 198 |   draft: Partial<KitchenStation> = { code: '', name: '', output_mode: 'display', output_device_id: '', display_order: 0, is_active: true };"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/kitchen-settings/kitchen-settings.component.ts",
+      "line": 264,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Non-session `localStorage.setItem('kitchen_hub_url')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 262 |     const value = this.hubUrl.trim().replace(/\\/$/, '');\n 263 |     if (value && !/^https?:\\/\\//i.test(value)) { this.message = 'Enter a full address starting with http:// or https://.'; return; }\n 264 |     if (value) localStorage.setItem('kitchen_hub_url', value); else localStorage.removeItem('kitchen_hub_url');\n 265 |     this.hubUrl = value;\n 266 |     this.message = value ? 'Cashier computer address saved.' : 'No network address is saved.';"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/menu-items/menu-items.component.ts",
+      "line": 410,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 408 |     // 1. Fetch recipes & products catalog in parallel using searchMasterProductCatalog\n 409 |     forkJoin({\n 410 |       recipes: this.restaurantService.getRecipes(this.storeId).pipe(catchError(() => of([]))),\n 411 |       products: this.restaurantService.searchMasterProductCatalog(this.organizationId, \"\").pipe(catchError(() => of([])))\n 412 |     }).subscribe({"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/menu-items/menu-items.component.ts",
+      "line": 411,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 409 |     forkJoin({\n 410 |       recipes: this.restaurantService.getRecipes(this.storeId).pipe(catchError(() => of([]))),\n 411 |       products: this.restaurantService.searchMasterProductCatalog(this.organizationId, \"\").pipe(catchError(() => of([])))\n 412 |     }).subscribe({\n 413 |       next: ({ recipes, products }) => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/restaurant-promotions/create-promotion/create-promotion.component.ts",
+      "line": 191,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 189 |     this.loading = true;\n 190 |     forkJoin({\n 191 |       items: this.restaurantService.getStoreMenu(this.storeId).pipe(catchError(() => of([]))),\n 192 |       categories: this.restaurantService.getMenuCategories(this.storeId).pipe(catchError(() => of([]))),\n 193 |       modifiers: this.restaurantService.getModifierGroupsByStore(this.storeId).pipe(catchError(() => of([]))),"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/restaurant-promotions/create-promotion/create-promotion.component.ts",
+      "line": 192,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 190 |     forkJoin({\n 191 |       items: this.restaurantService.getStoreMenu(this.storeId).pipe(catchError(() => of([]))),\n 192 |       categories: this.restaurantService.getMenuCategories(this.storeId).pipe(catchError(() => of([]))),\n 193 |       modifiers: this.restaurantService.getModifierGroupsByStore(this.storeId).pipe(catchError(() => of([]))),\n 194 |     }).subscribe({"
+    },
+    {
+      "file": "apps/frontend/src/app/features/restaurant/components/restaurant-promotions/create-promotion/create-promotion.component.ts",
+      "line": 193,
+      "rule_id": "silent-catch-error",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Silent `catchError(() => of(...))` swallows backend failures without logging or user feedback.",
+      "snippet": " 191 |       items: this.restaurantService.getStoreMenu(this.storeId).pipe(catchError(() => of([]))),\n 192 |       categories: this.restaurantService.getMenuCategories(this.storeId).pipe(catchError(() => of([]))),\n 193 |       modifiers: this.restaurantService.getModifierGroupsByStore(this.storeId).pipe(catchError(() => of([]))),\n 194 |     }).subscribe({\n 195 |       next: (res) => {"
+    },
+    {
+      "file": "apps/frontend/src/app/features/settings/components/print-settings/print-settings.component.ts",
+      "line": 30,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": "  28 |       const store = JSON.parse(localStorage.getItem('store_data') || '{}');\n  29 |       this.storeId = Number(localStorage.getItem('store_id') || store.id || 0);\n  30 |       const decoded = JSON.parse(localStorage.getItem('decoded') || '{}') || {};\n  31 |       this.organizationId = Number(store.organization_id || decoded.organization_id || 0);\n  32 |       if (!this.organizationId || !this.storeId) throw new Error('Select a store before managing receipt templates.');"
+    },
+    {
+      "file": "apps/frontend/src/app/layout/pos-header/header/header.component.ts",
+      "line": 28,
+      "rule_id": "cloud-pos-boundary-leak",
+      "category": "architecture",
+      "severity": "high",
+      "frozen": false,
+      "message": "Cloud Web file imports POS/Wails/PGlite-only module.",
+      "snippet": "  26 | import { ClearCart } from '../../../core/store/cart/cart.actions';\n  27 | import { ClearRestaurantOrder } from '../../../core/store/restaurant/restaurant-order.actions';\n  28 | import { CloseSessionModalComponent } from \"../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component\";\n  29 | import { CashierSessionModalComponent } from \"../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component\";\n  30 | import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';"
+    },
+    {
+      "file": "apps/frontend/src/app/layout/pos-header/header/header.component.ts",
+      "line": 29,
+      "rule_id": "cloud-pos-boundary-leak",
+      "category": "architecture",
+      "severity": "high",
+      "frozen": false,
+      "message": "Cloud Web file imports POS/Wails/PGlite-only module.",
+      "snippet": "  27 | import { ClearRestaurantOrder } from '../../../core/store/restaurant/restaurant-order.actions';\n  28 | import { CloseSessionModalComponent } from \"../../../features/pos-dashboard/components/close-session-modal/close-session-modal.component\";\n  29 | import { CashierSessionModalComponent } from \"../../../features/pos-dashboard/components/cashier-session-modal/cashier-session-modal.component\";\n  30 | import { NavMenuItem, NavPermissionService } from '../../../core/services/nav-permission.service';\n  31 | import { TranslateModule, TranslateService } from '@ngx-translate/core';"
+    },
+    {
+      "file": "apps/frontend/src/app/shared/pos-printer-config-modal/pos-printer-config-modal.component.ts",
+      "line": 299,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 297 |     }\n 298 |     try {\n 299 |       decoded = JSON.parse(localStorage.getItem('decoded') || '{}') || {};\n 300 |     } catch {\n 301 |       decoded = {};"
+    },
+    {
+      "file": "apps/frontend/src/app/shared/supervisor-auth-modal/supervisor-auth-modal.component.ts",
+      "line": 108,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 106 | \n 107 |       const decoded = (() => {\n 108 |         try { return JSON.parse(localStorage.getItem('decoded') || '{}'); } catch { return {}; }\n 109 |       })();\n 110 |       const cashierId = parseInt(localStorage.getItem('cashier_id') || decoded?.user_id || '1', 10);"
+    },
+    {
+      "file": "apps/frontend/src/app/shared/supervisor-auth-modal/supervisor-auth-modal.component.ts",
+      "line": 157,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": false,
+      "message": "Non-session `localStorage.getItem('decoded')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 155 |     try {\n 156 |       const decoded = (() => {\n 157 |         try { return JSON.parse(localStorage.getItem('decoded') || '{}'); } catch { return {}; }\n 158 |       })();\n 159 | "
+    },
+    {
+      "file": "apps/frontend/src/app/shells/mobile/mobile-app.component.ts",
+      "line": 135,
+      "rule_id": "localstorage-data-mock",
+      "category": "stubs",
+      "severity": "medium",
+      "frozen": true,
+      "message": "Non-session `localStorage.getItem('mobile_setup_completed')` \u2014 verify it is not mocking backend persistence.",
+      "snippet": " 133 | \n 134 |       const isSetupComplete =\n 135 |         localStorage.getItem('mobile_setup_completed') === 'true' &&\n 136 |         Boolean(localStorage.getItem('last_cloned_tenant'));\n 137 | "
+    },
+    {
+      "file": "apps/frontend/src/app/shells/mobile/components/local-zatca-qr/local-zatca-qr.component.scss",
+      "line": 5,
+      "rule_id": "legacy-ui-markers",
+      "category": "ui_debt",
+      "severity": "low",
+      "frozen": true,
+      "message": "Legacy UI markers (::ng-deep) without ERP_UI_KIT/Tailwind Slate migration [FROZEN \u2014 do not edit markup]",
+      "snippet": "   3 | }\n   4 | \n   5 | .qr-svg-container ::ng-deep svg {\n   6 |   display: block;\n   7 |   width: 100%;"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/tax-info/tax-info.component.ts",
+      "line": 14,
+      "rule_id": "orphan-component",
+      "category": "architecture",
+      "severity": "low",
+      "frozen": true,
+      "message": "Component `TaxInfoComponent` (selector `add-tax-info`) is not referenced in any route, module, or template.",
+      "snippet": "  12 |   templateUrl: './tax-info.component.html',\n  13 | })\n  14 | export class TaxInfoComponent implements OnInit {\n  15 |   @Output() stepComplete = new EventEmitter<void>();\n  16 |   apiUrl = environment.baseUrl;"
+    },
+    {
+      "file": "apps/frontend/src/app/features/inventory/components/add-product/components/wholesale/wholesale.component.ts",
+      "line": 15,
+      "rule_id": "orphan-component",
+      "category": "architecture",
+      "severity": "low",
+      "frozen": true,
+      "message": "Component `WholesaleComponent` (selector `add-wholesale`) is not referenced in any route, module, or template.",
+      "snippet": "  13 |   templateUrl: './wholesale.component.html',\n  14 | })\n  15 | export class WholesaleComponent implements OnInit {\n  16 |   @Output() stepComplete = new EventEmitter<void>();\n  17 |   apiUrl = environment.baseUrl;"
+    },
+    {
+      "file": "apps/frontend/src/app/features/manufacturing-spec-templates/components/spec-template-edit/spec-template-edit.component.ts",
+      "line": 7,
+      "rule_id": "orphan-component",
+      "category": "architecture",
+      "severity": "low",
+      "frozen": false,
+      "message": "Component `SpecTemplateEditComponent` (selector `nembus-spec-template-edit`) is not referenced in any route, module, or template.",
+      "snippet": "   5 |   template: '<p>Spec Template Edit</p>',\n   6 | })\n   7 | export class SpecTemplateEditComponent {}"
+    },
+    {
+      "file": "apps/frontend/src/app/features/manufacturing-spec-templates/components/spec-template-list/spec-template-list.component.ts",
+      "line": 7,
+      "rule_id": "orphan-component",
+      "category": "architecture",
+      "severity": "low",
+      "frozen": false,
+      "message": "Component `SpecTemplateListComponent` (selector `nembus-spec-template-list`) is not referenced in any route, module, or template.",
+      "snippet": "   5 |   template: '<p>Spec Template List</p>',\n   6 | })\n   7 | export class SpecTemplateListComponent {}"
+    },
+    {
+      "file": "apps/frontend/src/app/features/manufacturing-spec-templates/components/spec-template-new/spec-template-new.component.ts",
+      "line": 7,
+      "rule_id": "orphan-component",
+      "category": "architecture",
+      "severity": "low",
+      "frozen": false,
+      "message": "Component `SpecTemplateNewComponent` (selector `nembus-spec-template-new`) is not referenced in any route, module, or template.",
+      "snippet": "   5 |   template: '<p>Spec Template New</p>',\n   6 | })\n   7 | export class SpecTemplateNewComponent {}"
+    }
+  ]
+}

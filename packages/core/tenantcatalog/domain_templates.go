@@ -21,6 +21,9 @@ func DomainPermissions() []PermissionTemplate {
 		{Code: "tax:manage", Name: "Manage Tax Categories", Description: "Configure VAT and tax rules"},
 		{Code: "payments:manage", Name: "Manage Payment Terms", Description: "Configure payment terms and methods"},
 		{Code: "users:enroll", Name: "Enroll Biometrics", Description: "Enroll biometric templates for users"},
+		{Code: "manufacturing_specs:view", Name: "View Manufacturing Specs", Description: "View and review spec templates and work orders", MasterOnly: false},
+		{Code: "work_order_management", Name: "Manage Work Orders", Description: "Create, update and transition work orders", MasterOnly: false},
+		{Code: "spec_approval", Name: "Approve Spec Changes", Description: "Approve or reject specification changes", MasterOnly: false},
 	}
 	return append(perms, moduleCRUDPermissions()...)
 }
@@ -60,6 +63,11 @@ func baseUOMs(profile ProfileCode) []UOMTemplate {
 		{Key: "uom.g", Code: "G", Name: "Gram", UOMType: "weight", DecimalPlaces: 2},
 		{Key: "uom.l", Code: "L", Name: "Liter", UOMType: "volume", DecimalPlaces: 3},
 		{Key: "uom.ml", Code: "ML", Name: "Milliliter", UOMType: "volume", DecimalPlaces: 2},
+		{Key: "uom.pcs", Code: "PCS", Name: "Pieces", UOMType: "unit", DecimalPlaces: 0},
+		{Key: "uom.set3", Code: "SET3", Name: "Set of 3", UOMType: "unit", DecimalPlaces: 0},
+		{Key: "uom.mtr", Code: "MTR", Name: "Meter", UOMType: "length", DecimalPlaces: 2},
+		{Key: "uom.yrd", Code: "YRD", Name: "Yard", UOMType: "length", DecimalPlaces: 2},
+		{Key: "uom.roll", Code: "ROLL", Name: "Roll", UOMType: "packaging", DecimalPlaces: 0},
 	}
 	switch {
 	case hasModule(profile, "wholesale"), profile == ProfilePharmacy:
@@ -70,6 +78,10 @@ func baseUOMs(profile ProfileCode) []UOMTemplate {
 		return []UOMTemplate{all[0], all[1], all[3], all[5], all[6], all[7], all[8]}
 	case profile == ProfileClothingGarment:
 		return []UOMTemplate{all[0], all[1], all[3], all[4]}
+	case hasModule(profile, "manufacturing_specs") || profile == ProfileApparelBespokeAtelier:
+		// Apparel/bespoke atelier needs length/UOMs for measurements.
+		// UOMs: EA, BOX, PACK, PCS, SET3, MTR, YRD, ROLL (aligned with requirement)
+		return []UOMTemplate{all[0], all[1], all[3], all[9], all[10], all[11], all[12], all[13]}
 	default:
 		return []UOMTemplate{all[0], all[1], all[3], all[4], all[5]}
 	}
@@ -114,6 +126,11 @@ func basePolicyDefinitions() []PolicyDefinitionTemplate {
 		{Key: "zatca.reporting_mode", Domain: "zatca", Name: "ZATCA Reporting Mode", Description: "disabled, simulation, or production", ValueType: "string", DefaultValue: "disabled", OverrideLevel: "org"},
 		{Key: "sap.sync_enabled", Domain: "sap", Name: "SAP Sync Enabled", Description: "Enable SAP invoice/document staging", ValueType: "boolean", DefaultValue: false, OverrideLevel: "org"},
 		{Key: "pos.allowed_payment_methods", Domain: "pos", Name: "Allowed Payment Methods", Description: "Payment methods enabled at POS checkout", ValueType: "json", DefaultValue: []string{"cash", "card", "split", "credit"}, OverrideLevel: "store"},
+		{Key: "manufacturing.spec_approval_required", Domain: "manufacturing_specs", Name: "Spec Approval Required", Description: "Require supervisor approval for spec changes", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "hold_mixed_order_until_production_complete", Domain: "manufacturing_specs", Name: "Hold Mixed Order Until Production Complete", Description: "Hold mixed orders until production is complete", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "allow_custom_specs", Domain: "manufacturing_specs", Name: "Allow Custom Specs", Description: "Allow custom specification values beyond template defaults", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "allow_decimal_quantity_on_raw_materials", Domain: "manufacturing_specs", Name: "Allow Decimal Quantity On Raw Materials", Description: "Allow fractional quantities when receiving raw materials", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "cogs_posting_mode", Domain: "accounting", Name: "COGS Posting Mode", Description: "Periodic or perpetual COGS posting mode", ValueType: "string", DefaultValue: "periodic_stock_count", OverrideLevel: "org"},
 	}
 }
 
@@ -134,12 +151,24 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 			Condition: map[string]any{"allow_negative": true}, Action: "allow",
 			RequiredPermission: "inventory:access", TargetRoleCode: "cashier", IsEnabled: true,
 		},
+		{
+			Key: "rule.spec_approval", Domain: "manufacturing_specs", Resource: "spec_template",
+			Condition: map[string]any{"requires_approval": true}, Action: "require_approval",
+			RequiredPermission: "manufacturing_specs:view", TargetRoleCode: "manager", IsEnabled: true,
+		},
 	}
 	if hasModule(profile, "purchasing") {
 		rules = append(rules, PolicyRuleTemplate{
 			Key: "rule.po_threshold", Domain: "purchasing", Resource: "purchase_order",
 			Condition: map[string]any{"min_amount": 5000}, Action: "require_approval",
 			RequiredPermission: "approvals:review", TargetRoleCode: "approver", IsEnabled: true,
+		})
+	}
+	if hasModule(profile, "manufacturing_specs") {
+		rules = append(rules, PolicyRuleTemplate{
+			Key: "rule.decimal_quantity", Domain: "manufacturing_specs", Resource: "raw_material_quantity",
+			Condition: map[string]any{"max_decimal": 2}, Action: "allow",
+			RequiredPermission: "manufacturing_specs:view", TargetRoleCode: "karigar", IsEnabled: true,
 		})
 	}
 	return rules
@@ -302,6 +331,7 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 		}
 	}
 
+	karigarPerms := modPerms("dashboard", "stores", "products", "inventory", "work_order_management", "spec_approval")
 	return []RoleTemplate{
 		{Key: "role.tenant_admin", Code: "tenant_admin", Name: "Tenant Administrator", Description: "Full tenant access", IsSystemRole: true, Permissions: adminPerms},
 		{Key: "role.manager", Code: "manager", Name: "Store Manager", Description: "Store operations, pricing, and approvals", IsSystemRole: true, Permissions: append(modPerms("dashboard", "stores", "pos", "products", "inventory", "customers", "reports"), "approvals:review", "policies:manage", "notifications:manage", "uom:manage")},
@@ -309,6 +339,7 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", "zatca"), "accounting:write", "tax:manage", "payments:manage", "approvals:review")},
 		{Key: "role.approver", Code: "approver", Name: "Approver", Description: "Review and approve threshold requests", IsSystemRole: true, Permissions: append(modPerms("dashboard", "purchasing", "reports"), "approvals:review")},
 		{Key: "role.warehouse", Code: "warehouse", Name: "Warehouse Operator", Description: "Inventory, UOM, and supplier receiving", IsSystemRole: true, Permissions: append(modPerms("dashboard", "inventory", "products", "suppliers", "purchasing"), "uom:manage")},
+		{Key: "role.karigar", Code: "karigar", Name: "Atelier Karigar", Description: "Work order management and spec approval", IsSystemRole: true, Permissions: karigarPerms},
 	}
 }
 
@@ -431,6 +462,25 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 			},
 		}
 	}
+	if profile == ProfileApparelBespokeAtelier {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.womens_suit", SKU: "ATLIER-WS-001", Name: "Women's Suit Measurement Profile", Description: "Seed spec template for bespoke womens suit measurements",
+				BaseUOMCode: "PCS", AltUOMCode: "SET3", AltUOMFactor: 3, TaxCode: "VAT15",
+				CostPrice: 150.00, RetailPrice: 450.00, WholesalePrice: 380.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "ATLIER-WS-001-BST", Name: "Bust", Attributes: map[string]any{"measurement": "bust", "value": "96"}, Retail: 450.00, Wholesale: 380.00},
+					{SKU: "ATLIER-WS-001-WST", Name: "Waist", Attributes: map[string]any{"measurement": "waist", "value": "82"}, Retail: 450.00, Wholesale: 380.00},
+					{SKU: "ATLIER-WS-001-HP", Name: "Hip", Attributes: map[string]any{"measurement": "hip", "value": "98"}, Retail: 450.00, Wholesale: 380.00},
+				},
+			},
+			{
+				Key: "prod.fabric", SKU: "ATLIER-FB-001", Name: "Premium Fabric - Wool blend", Description: "Seed fabric product for atelier production",
+				BaseUOMCode: "MTR", AltUOMCode: "ROLL", AltUOMFactor: 10, TaxCode: "VAT15",
+				CostPrice: 25.00, RetailPrice: 75.00, WholesalePrice: 60.00,
+			},
+		}
+	}
 	return []SampleProductTemplate{
 		{
 			Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Standard Bottled Water 500ml", Description: "Seed plain product with BOX conversion",
@@ -456,12 +506,16 @@ func baseChartOfAccounts() []ChartOfAccountTemplate {
 		{Key: "coa.1020", Code: "1020", Name: "Card & Geidea Clearing", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.1100", Code: "1100", Name: "Accounts Receivable", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.1200", Code: "1200", Name: "Merchandise Inventory", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1310", Code: "1310", Name: "Work In Progress / Raw Materials Inventory", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1320", Code: "1320", Name: "Finished Goods Inventory", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.2000", Code: "2000", Name: "Liabilities", Type: "liability"},
 		{Key: "coa.2010", Code: "2010", Name: "Accounts Payable", Type: "liability", ParentCode: "2000"},
 		{Key: "coa.2100", Code: "2100", Name: "VAT Output Payable (15%)", Type: "liability", ParentCode: "2000"},
 		{Key: "coa.3000", Code: "3000", Name: "Owner Equity", Type: "equity"},
 		{Key: "coa.4000", Code: "4000", Name: "Sales Revenue", Type: "revenue"},
 		{Key: "coa.5000", Code: "5000", Name: "Cost of Goods Sold", Type: "expense"},
+		{Key: "coa.5110", Code: "5110", Name: "COGS Material Variance / Raw Materials", Type: "expense", ParentCode: "5000"},
+		{Key: "coa.5210", Code: "5210", Name: "Subcontract Labor / Manufacturing Cost", Type: "expense", ParentCode: "5000"},
 		{Key: "coa.6000", Code: "6000", Name: "Operating Expenses", Type: "expense"},
 	}
 }
@@ -476,6 +530,13 @@ func baseGLMappings() []GLMappingTemplate {
 		{Key: "glm.vat_payable", MappingType: "vat_payable", AccountCode: "2100"},
 		{Key: "glm.sales_revenue", MappingType: "sales_revenue", AccountCode: "4000"},
 		{Key: "glm.cogs", MappingType: "cogs", AccountCode: "5000"},
+		{Key: "glm.subcontract_labor_expense", MappingType: "subcontract_labor_expense", AccountCode: "5210"},
+		{Key: "glm.manufacturing_cost", MappingType: "manufacturing_cost", AccountCode: "5210"},
+		{Key: "glm.cogs_material_variance", MappingType: "cogs_material_variance", AccountCode: "5110"},
+		{Key: "glm.raw_materials", MappingType: "raw_materials", AccountCode: "5110"},
+		{Key: "glm.inventory_raw_materials", MappingType: "inventory_raw_materials", AccountCode: "1310"},
+		{Key: "glm.work_in_progress", MappingType: "work_in_progress", AccountCode: "1310"},
+		{Key: "glm.finished_goods", MappingType: "finished_goods", AccountCode: "1320"},
 	}
 }
 

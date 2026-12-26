@@ -862,6 +862,15 @@ func (uc *CartUseCase) MergeGuestCartToCustomer(ctx context.Context, arg reposit
 
 // AddToCart adds an item to the cart.
 func (uc *CartUseCase) AddToCart(ctx context.Context, cartID uuid.UUID, orgID int32, productID int32, productVariantID *int32, qty float64, uomID int32, priceListID int32, batchNumber *string) *repository.Response {
+	return uc.AddToCartWithOptions(ctx, cartID, orgID, productID, productVariantID, qty, uomID, priceListID, batchNumber, nil, nil)
+}
+
+// AddToCartWithOptions adds an item to the cart with optional specification
+// customization. When customization_details (or spec_template_id) are provided
+// the payload is validated against the product's active spec template link,
+// snapshotted into customization_details and, when the template link defines an
+// addon_service_product_id, a linked addon cart line is attached.
+func (uc *CartUseCase) AddToCartWithOptions(ctx context.Context, cartID uuid.UUID, orgID int32, productID int32, productVariantID *int32, qty float64, uomID int32, priceListID int32, batchNumber *string, customizationDetails json.RawMessage, specTemplateID *uuid.UUID) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp
 	}
@@ -871,6 +880,21 @@ func (uc *CartUseCase) AddToCart(ctx context.Context, cartID uuid.UUID, orgID in
 	if err != nil {
 		return utils.NewResponse(utils.CodeNotFound, "product not found", nil)
 	}
+
+	// 1b. Validate customization_details / spec_template_id against linked spec templates.
+	var specRes *SpecResolution
+	hasCustomization := len(bytesTrimJSON(customizationDetails)) > 0
+	if hasCustomization || specTemplateID != nil {
+		resolved, specErr := ResolveProductSpec(ctx, uc.repo, orgID, productID, productVariantID, specTemplateID, customizationDetails)
+		if specErr != nil {
+			return utils.NewResponse(utils.CodeBadReq, "invalid customization_details: "+specErr.Error(), nil)
+		}
+		if resolved == nil && hasCustomization {
+			return utils.NewResponse(utils.CodeBadReq, "product has no active spec template link for customization_details", nil)
+		}
+		specRes = resolved
+	}
+	customizationSnapshot := cartSpecSnapshot(customizationDetails, specRes)
 
 	// 2. Convert quantity to pgtype.Numeric for query
 	qtyNumeric := pgtype.Numeric{}
@@ -1012,30 +1036,125 @@ func (uc *CartUseCase) AddToCart(ctx context.Context, cartID uuid.UUID, orgID in
 		UnitPrice:        productPrice.Price,
 		TaxAmount:        taxAmount,
 		LineTotal:        lineTotal,
-		PriceListID:      pgtype.Int4{Int32: productPrice.PriceListID, Valid: true},
-		TaxCategoryID:    pgtype.Int4{Int32: product.TaxCategoryID.Int32, Valid: product.TaxCategoryID.Valid},
-		BatchNumber:      batchNumText,
+		PriceListID:          pgtype.Int4{Int32: productPrice.PriceListID, Valid: true},
+		TaxCategoryID:        pgtype.Int4{Int32: product.TaxCategoryID.Int32, Valid: product.TaxCategoryID.Valid},
+		BatchNumber:          batchNumText,
+		CustomizationDetails: customizationSnapshot,
 	})
 
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, fmt.Sprintf("failed to add item: %v", err), nil)
 	}
 
+	// 5b. Attach the spec template's addon service product as its own cart line.
+	var addonItemID *uuid.UUID
+	var addonProductID *int32
+	if specRes != nil && specRes.AddonServiceProductID != nil && *specRes.AddonServiceProductID > 0 && *specRes.AddonServiceProductID != productID {
+		if addonID, aErr := uc.attachSpecAddonLine(ctx, cartID, orgID, productID, cartItem.ID, *specRes.AddonServiceProductID, qtyNumeric, qty, priceListID, specRes); aErr == nil && addonID != nil {
+			addonItemID = addonID
+			addonProductID = specRes.AddonServiceProductID
+		}
+	}
+
 	// 6. Recalculate cart totals
 	_, _ = uc.repo.RecalculateCartTotals(ctx, cartID)
 
-	return utils.NewResponse(utils.CodeOK, "item added to cart", map[string]interface{}{
+	respData := map[string]interface{}{
 		"item_id":            cartItem.ID,
 		"product_name":       product.Name,
 		"quantity":           qty,
-		"uom_id":             cartItem.UomID.Int32,            // UOM used
-		"price_list_id":      cartItem.PriceListID.Int32,      // price list used
-		"unit_price":         cartItem.UnitPrice,              // unit price
-		"tax_amount":         cartItem.TaxAmount,              // tax amount
-		"line_total":         cartItem.LineTotal,              // line total (includes tax if exclusive)
+		"uom_id":             cartItem.UomID.Int32,       // UOM used
+		"price_list_id":      cartItem.PriceListID.Int32, // price list used
+		"unit_price":         cartItem.UnitPrice,         // unit price
+		"tax_amount":         cartItem.TaxAmount,         // tax amount
+		"line_total":         cartItem.LineTotal,         // line total (includes tax if exclusive)
 		"product_variant_id": cartItem.ProductVariantID.Int32, // variant if any
-	})
+	}
+	if specRes != nil {
+		respData["spec_template_id"] = specRes.SpecTemplateID
+		respData["spec_template_code"] = specRes.TemplateCode
+		respData["price_adjustment"] = specRes.PriceAdjustment
+		respData["lead_time_days"] = specRes.LeadTimeDays
+	}
+	if addonItemID != nil && addonProductID != nil {
+		respData["addon_item_id"] = *addonItemID
+		respData["addon_service_product_id"] = *addonProductID
+		if specRes.AddonSKU != "" {
+			respData["addon_sku"] = specRes.AddonSKU
+		}
+	}
 
+	return utils.NewResponse(utils.CodeOK, "item added to cart", respData)
+}
+
+// attachSpecAddonLine creates an addon service cart line for a spec template
+// with addon_service_product_id. Pricing falls back to zero when the addon
+// service product has no active price in the cart's price list.
+func (uc *CartUseCase) attachSpecAddonLine(
+	ctx context.Context,
+	cartID uuid.UUID,
+	orgID int32,
+	parentProductID int32,
+	parentItemID uuid.UUID,
+	addonProductID int32,
+	qtyNumeric pgtype.Numeric,
+	qty float64,
+	priceListID int32,
+	specRes *SpecResolution,
+) (*uuid.UUID, error) {
+	addonProduct, err := uc.repo.GetProduct(ctx, addonProductID)
+	if err != nil || addonProduct.OrganizationID != orgID {
+		return nil, fmt.Errorf("addon service product %d not found in organization", addonProductID)
+	}
+	if qty <= 0 {
+		qty = 1
+	}
+	unitPrice := floatToNumeric(0)
+	lineTotal := floatToNumeric(0)
+	uomID := addonProduct.BaseUomID
+	var variantID pgtype.Int4
+	if pPrice, pErr := uc.repo.GetProductPriceForList(ctx, repository.GetProductPriceForListParams{
+		ProductID:        addonProductID,
+		PriceListID:      priceListID,
+		UomID:            addonProduct.BaseUomID,
+		ProductVariantID: pgtype.Int4{},
+		Quantity:         qtyNumeric,
+	}); pErr == nil {
+		unitPrice = pPrice.Price
+		uomID = pPrice.UomID
+		variantID = pPrice.ProductVariantID
+		lineTotal = floatToNumeric(specNumericFloat(pPrice.Price) * qty)
+	}
+	metaBytes, _ := json.Marshal(map[string]any{
+		"addon_for_product_id": parentProductID,
+		"addon_for_item_id":    parentItemID.String(),
+		"spec_template_id":     specRes.SpecTemplateID.String(),
+		"spec_template_code":   specRes.TemplateCode,
+	})
+	customBytes, _ := json.Marshal(map[string]any{
+		"addon":              true,
+		"parent_product_id":  parentProductID,
+		"spec_template_id":   specRes.SpecTemplateID.String(),
+		"spec_template_code": specRes.TemplateCode,
+	})
+	addonItem, err := uc.repo.CreateCartItem(ctx, repository.CreateCartItemParams{
+		CartID:               cartID,
+		OrganizationID:       orgID,
+		ProductID:            addonProductID,
+		ProductVariantID:     variantID,
+		Quantity:             qtyNumeric,
+		UomID:                uomID,
+		UnitPrice:            unitPrice,
+		TaxAmount:            floatToNumeric(0),
+		LineTotal:            lineTotal,
+		PriceListID:          pgtype.Int4{Int32: priceListID, Valid: true},
+		CustomizationDetails: customBytes,
+		Metadata:             metaBytes,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &addonItem.ID, nil
 }
 
 // ConvertToOrder converts a cart to an order.
@@ -1088,6 +1207,7 @@ func (uc *CartUseCase) ConvertToOrder(ctx context.Context, cartID uuid.UUID) *re
 	orderID := convertedCart.ConvertedToOrderID
 
 	// 4. Create Order Lines with all fields from cart_items
+	createdLineIDs := make([]uuid.UUID, 0, len(items))
 	for i, item := range items {
 		// Calculate discount percentage if discount exists
 		var discountPercentage pgtype.Numeric
@@ -1174,9 +1294,77 @@ func (uc *CartUseCase) ConvertToOrder(ctx context.Context, cartID uuid.UUID) *re
 			Metadata:             item.Metadata,
 		}
 
-		_, err = activeRepo.CreateSalesOrderLineV2(ctx, arg)
+		createdLine, err := activeRepo.CreateSalesOrderLineV2(ctx, arg)
 		if err != nil {
 			return utils.NewResponse(utils.CodeError, "order created but a line could not be saved; repair the order before ZATCA generation", map[string]interface{}{"order_id": orderID, "error": err.Error()})
+		}
+		createdLineIDs = append(createdLineIDs, createdLine.ID)
+	}
+
+	// 4b. Production / specs hooks:
+	//   - create work orders for spec-linked lines (and evaluate mixed-order hold/release)
+	//   - reserve ready stock for non-production lines via stock_reservations
+	if len(items) > 0 {
+		var createdWOs []repository.WorkOrder
+		var woErr error
+		if spErr := runInSavepoint(ctx, tx, "sp_cart_work_orders", func() error {
+			createdWOs, woErr = CreateFromSalesOrder(ctx, activeRepo, cart.OrganizationID, cart.StoreID, orderID, cart.CreatedByUserID)
+			return woErr
+		}); spErr != nil {
+			woErr = spErr
+		}
+		if woErr != nil {
+			return utils.NewResponse(utils.CodeBadReq, "failed to create production work orders: "+woErr.Error(), nil)
+		}
+
+		productionLineIDs := make(map[uuid.UUID]bool, len(createdWOs))
+		for _, wo := range createdWOs {
+			if wo.SalesOrderLineID.Valid {
+				productionLineIDs[wo.SalesOrderLineID.Bytes] = true
+			}
+		}
+		if cart.StoreID.Valid && cart.StoreID.Int32 > 0 {
+			if rErr := runInSavepoint(ctx, tx, "sp_cart_reserve_stock", func() error {
+				for i, item := range items {
+					if i >= len(createdLineIDs) {
+						break
+					}
+					lineID := createdLineIDs[i]
+					if productionLineIDs[lineID] {
+						continue
+					}
+					qty := specNumericFloat(item.Quantity)
+					if qty <= 0 {
+						qty = 1
+					}
+					resNo := fmt.Sprintf("RES-%s-%d", orderNumber, i+1)
+					if len(resNo) > 50 {
+						resNo = resNo[:50]
+					}
+					resMeta, _ := json.Marshal(map[string]any{
+						"sales_order_id":    orderID.String(),
+						"sales_order_line_id": lineID.String(),
+						"product_id":        item.ProductID,
+					})
+					if _, srErr := activeRepo.CreateStockReservation(ctx, repository.CreateStockReservationParams{
+						ReservationNumber: resNo,
+						ProductID:         item.ProductID,
+						ProductVariantID:  item.ProductVariantID,
+						StoreID:           cart.StoreID.Int32,
+						ReferenceType:     "sales_order",
+						ReferenceID:       orderID.String(),
+						QuantityReserved:  floatToNumeric(qty),
+						ReservedBy:        cart.CreatedByUserID,
+						Notes:             pgtype.Text{String: "Ready stock reserved on cart checkout", Valid: true},
+						Metadata:          resMeta,
+					}); srErr != nil {
+						return srErr
+					}
+				}
+				return nil
+			}); rErr != nil {
+				fmt.Printf("Warning: failed to reserve ready stock for order %s: %v\n", orderID.String(), rErr)
+			}
 		}
 	}
 	var qrCode, zatcaUUID, zatcaError string

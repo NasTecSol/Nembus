@@ -97,7 +97,7 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <Text style={styles.heroLabel}>Today's Sales</Text>
             <View style={styles.growthPill}>
               <Text style={[styles.growthText, { color: catalog.theme.accent }]}>
-                {catalog.businessVertical === 'cafe' ? 'Cafe SME' : 'Retail SME'}
+                {catalog.profileCode === 'sme_cafe' ? 'Cafe SME' : catalog.profileCode === 'sme_retail' ? 'Retail SME' : catalog.profileCode}
                 {catalog.loadedFromBackend ? ' • Live' : ' • Preview'}
               </Text>
             </View>
