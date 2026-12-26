@@ -116,6 +116,30 @@ func TestBuildUIConfigForwardsLocalization(t *testing.T) {
 		t.Fatalf("saudia brand primary = %v, want #047857", tokens["--brand-primary"])
 	}
 
+	// Verify specialized SME profiles (sme_retail & sme_cafe) forward their
+	// vertical-specific feature flags and mobile landing routes.
+	retailCfg := buildUIConfig(map[string]json.RawMessage{
+		"profile_code": json.RawMessage(`"sme_retail"`),
+	}, tenantcatalog.ProfileSMERetail, tenantcatalog.SurfaceMobile)
+	retailFlags, _ := retailCfg["feature_flags"].(map[string]any)
+	if retailFlags["table_service"] != false || retailFlags["customers_tab"] != true {
+		t.Fatalf("sme_retail feature_flags = %v, want table_service=false customers_tab=true", retailFlags)
+	}
+	if retailCfg["default_landing_route"] != "/mobile/retail" {
+		t.Fatalf("sme_retail mobile landing = %v, want /mobile/retail", retailCfg["default_landing_route"])
+	}
+
+	cafeCfg := buildUIConfig(map[string]json.RawMessage{
+		"profile_code": json.RawMessage(`"sme_cafe"`),
+	}, tenantcatalog.ProfileSMECafe, tenantcatalog.SurfaceMobile)
+	cafeFlags, _ := cafeCfg["feature_flags"].(map[string]any)
+	if cafeFlags["table_service"] != true || cafeFlags["mobile_kds"] != true || cafeFlags["customers_tab"] != false {
+		t.Fatalf("sme_cafe feature_flags = %v, want table_service=true mobile_kds=true customers_tab=false", cafeFlags)
+	}
+	if cafeCfg["default_landing_route"] != "/mobile/restaurant" {
+		t.Fatalf("sme_cafe mobile landing = %v, want /mobile/restaurant", cafeCfg["default_landing_route"])
+	}
+
 	// Tenant override wins over the profile default.
 	override := buildUIConfig(map[string]json.RawMessage{
 		"profile_code":     json.RawMessage(`"saudia_full_enterprise"`),

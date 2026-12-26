@@ -523,6 +523,170 @@ var Profiles = map[ProfileCode]Profile{
 			},
 		},
 	},
+	ProfileSMERetail: {
+		Code:        ProfileSMERetail,
+		Label:       "SME Retail (Nembus Lite)",
+		Description: "Task-driven Nembus Lite Retail SME catalog for mini-marts, groceries, and shops with Quick Bill, Customers (Credit/Udhaar) tab, Stock, and ZATCA.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "suppliers", "purchasing", "reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"retail"},
+		ExcludeMenus:        []string{"admin_dashboard"},
+		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+		PinnedShortcuts:     []string{"pos_dashboard", "customers", "inventory_counts"},
+		LabelOverrides: map[string]string{
+			"inventory_products": "My Items",
+			"inventory_counts":   "Check & Fix Stock",
+			"customers":          "Customers (Who Owes Me)",
+		},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: false,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": true},
+			"sme_catalog":  SMEGoldenCatalogRetail(),
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "nembus-lite-retail",
+				ThemeTokens: map[string]string{
+					"--brand-primary":      "#009689",
+					"--brand-accent":       "#10b981",
+					"--sidebar-bg":         "#0f172b",
+					"--surface-tint":       "#f5f6f8",
+					"--color-surface":      "#ffffff",
+					"--color-border":       "#e5e7eb",
+					"--color-success":      "#10b981",
+					"--color-warning":      "#f79009",
+					"--color-danger":       "#ea2929",
+					"--color-bill-printed": "#7c3aed",
+					"--color-whatsapp":     "#16a34a",
+				},
+				PrimaryLanguage:    "en",
+				SupportedLanguages: []string{"en", "ar"},
+				TextDirection:      "ltr",
+				DefaultLocale:      "en-US",
+				DefaultCurrency:    "SAR",
+				FeatureFlags: map[string]bool{
+					"offline_sync":         false,
+					"table_service":        false,
+					"mobile_kds":           false,
+					"customers_tab":        true,
+					"whatsapp_receipts":    true,
+					"owner_pin_override":   true,
+					"progressive_add_item": true,
+					"undo_snackbar":        true,
+					"zatca":                true,
+					"multi_branch":         false,
+					"batch_expiry":         false,
+					"sap_sync":             false,
+				},
+				RolePermissions: map[string][]string{
+					"manager": {"inventory:update", "reports:view", "pos:update", "customers:update"},
+					"cashier": {"pos:create", "customers:view"},
+				},
+				PinnedShortcuts: []string{"pos_dashboard", "customers", "inventory_counts"},
+				LabelOverrides: map[string]string{
+					"inventory_products": "My Items",
+					"inventory_counts":   "Check & Fix Stock",
+					"customers":          "Customers (Who Owes Me)",
+				},
+				ExcludeMenus:       []string{"admin_dashboard"},
+				ExcludeSubmenus:    []string{"add_membership_offer", "pos_zatca_documents"},
+				AllowTenantToggle:  true,
+				AllowTenantReorder: true,
+				AllowTenantRename:  true,
+			},
+		},
+	},
+	ProfileSMECafe: {
+		Code:        ProfileSMECafe,
+		Label:       "SME Cafe & Restaurant (Nembus Lite)",
+		Description: "Task-driven Nembus Lite Cafe & Restaurant SME catalog with Quick Bill, Orders & Tables, Kitchen Screen (KDS), Menu & Modifiers, Spoilage, Stock, and ZATCA.",
+		ModuleCodes: []string{
+			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
+			"customers", "suppliers", "purchasing", "restaurant", "reports", "notifications", "settings",
+		},
+		StoreTypes:          []string{"coffee_shop", "restaurant"},
+		ExcludeMenus:        []string{"admin_dashboard"},
+		ExcludeSubmenus:     []string{"add_membership_offer", "pos_zatca_documents"},
+		DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
+		PinnedShortcuts:     []string{"pos_dashboard", "restaurant_dining", "inventory_counts", "customers"},
+		LabelOverrides: map[string]string{
+			"inventory_products": "My Items",
+			"inventory_counts":   "Check & Fix Stock",
+			"restaurant_catalog": "Menu & Modifiers",
+			"restaurant_dining":  "Orders & Tables",
+		},
+		StorefrontCapabilities: StorefrontCapabilities{
+			Enabled: true, CatalogRead: true,
+			PriceLists: []string{"RETAIL"}, OrderModes: []string{"dine_in", "pickup", "delivery"},
+			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
+		},
+		Metadata: map[string]any{
+			"integrations": map[string]bool{"sap": false, "zatca": true},
+			"sme_catalog":  SMEGoldenCatalogCafe(),
+			"ui_customization": ProfileUICustomization{
+				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
+				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard/restaurant-menu", SurfaceMobile: "/mobile/restaurant"},
+				SidebarDensity:      "comfortable",
+				ThemePreset:         "nembus-lite-cafe",
+				ThemeTokens: map[string]string{
+					"--brand-primary":      "#d97706",
+					"--brand-accent":       "#10b981",
+					"--sidebar-bg":         "#18181b",
+					"--surface-tint":       "#fafaf9",
+					"--color-surface":      "#ffffff",
+					"--color-border":       "#e7e5e4",
+					"--color-success":      "#10b981",
+					"--color-warning":      "#f79009",
+					"--color-danger":       "#ea2929",
+					"--color-bill-printed": "#7c3aed",
+					"--color-whatsapp":     "#16a34a",
+				},
+				PrimaryLanguage:    "en",
+				SupportedLanguages: []string{"en", "ar"},
+				TextDirection:      "ltr",
+				DefaultLocale:      "en-US",
+				DefaultCurrency:    "SAR",
+				FeatureFlags: map[string]bool{
+					"offline_sync":         false,
+					"table_service":        true,
+					"mobile_kds":           true,
+					"customers_tab":        false,
+					"whatsapp_receipts":    true,
+					"owner_pin_override":   true,
+					"progressive_add_item": true,
+					"undo_snackbar":        true,
+					"zatca":                true,
+					"multi_branch":         false,
+					"batch_expiry":         false,
+					"sap_sync":             false,
+				},
+				RolePermissions: map[string][]string{
+					"manager": {"inventory:update", "reports:view", "restaurant:update", "pos:update"},
+					"cashier": {"pos:create", "customers:view"},
+				},
+				PinnedShortcuts: []string{"pos_dashboard", "restaurant_dining", "inventory_counts", "customers"},
+				LabelOverrides: map[string]string{
+					"inventory_products": "My Items",
+					"inventory_counts":   "Check & Fix Stock",
+					"restaurant_catalog": "Menu & Modifiers",
+					"restaurant_dining":  "Orders & Tables",
+				},
+				ExcludeMenus:       []string{"admin_dashboard"},
+				ExcludeSubmenus:    []string{"add_membership_offer", "pos_zatca_documents"},
+				AllowTenantToggle:  true,
+				AllowTenantReorder: true,
+				AllowTenantRename:  true,
+			},
+		},
+	},
 }
 
 func ProfileByCode(code ProfileCode) (Profile, bool) {
@@ -530,16 +694,19 @@ func ProfileByCode(code ProfileCode) (Profile, bool) {
 	return p, ok
 }
 
-// OrderedProfileCodes returns the canonical order of the 4 published v1
-// catalogues (2 generalized enterprise + 2 specialized hybrid) used by
-// publish, seed packs, and the Master Catalog Studio. Legacy profile codes
-// remain in Profiles for backwards-compatible lookup by existing tenants.
+// OrderedProfileCodes returns the canonical order of the 6 published v1
+// catalogues (2 generalized enterprise + 2 specialized hybrid + 2 specialized
+// SME Nembus Lite catalogues) used by publish, seed packs, and the Master
+// Catalog Studio. Legacy profile codes remain in Profiles for backwards-compatible
+// lookup by existing tenants.
 func OrderedProfileCodes() []ProfileCode {
 	return []ProfileCode{
 		ProfileSaudiaFullEnterprise,
 		ProfileCafeRestaurantEnterprise,
 		ProfileHybridRetailWarehouseCafe,
 		ProfileHybridWarehouseRetailClothing,
+		ProfileSMERetail,
+		ProfileSMECafe,
 	}
 }
 
