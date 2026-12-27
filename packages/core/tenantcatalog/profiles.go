@@ -694,7 +694,7 @@ var Profiles = map[ProfileCode]Profile{
 		ModuleCodes: []string{
 			"dashboard", "stores", "pos", "cashiers", "products", "inventory",
 			"customers", "suppliers", "purchasing", "sales", "accounting",
-			"notifications", "settings",
+			"notifications", "settings", "manufacturing_specs",
 		},
 		StoreTypes:          []string{"retail", "warehouse", "online"},
 		ExcludeMenus:        []string{"admin_dashboard"},

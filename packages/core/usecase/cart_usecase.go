@@ -1314,7 +1314,11 @@ func (uc *CartUseCase) ConvertToOrder(ctx context.Context, cartID uuid.UUID) *re
 			woErr = spErr
 		}
 		if woErr != nil {
-			return utils.NewResponse(utils.CodeBadReq, "failed to create production work orders: "+woErr.Error(), nil)
+			if isUndefinedTableError(woErr) {
+				fmt.Printf("Warning: manufacturing tables not migrated for order %s; skipping work order creation: %v\n", orderID.String(), woErr)
+			} else {
+				return utils.NewResponse(utils.CodeBadReq, "failed to create production work orders: "+woErr.Error(), nil)
+			}
 		}
 
 		productionLineIDs := make(map[uuid.UUID]bool, len(createdWOs))

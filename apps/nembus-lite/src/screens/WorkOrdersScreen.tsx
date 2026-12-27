@@ -32,16 +32,26 @@ export const WorkOrdersScreen: React.FC = () => {
     });
   }, [workOrders, filter]);
 
-  const nextStageCode = (wo: WorkOrder): string | null => {
-    if (!workOrderStages.length) return null;
+  const allowedNextStages = (wo: WorkOrder): string[] => {
+    if (!workOrderStages.length) return [];
+    const current = workOrderStages.find((s) => s.code === wo.stage_code);
+    if (current?.is_terminal) return [];
+    if (current?.allowed_next && current.allowed_next.length > 0) {
+      return current.allowed_next;
+    }
     const idx = workOrderStages.findIndex((s) => s.code === wo.stage_code);
-    if (idx >= 0 && idx < workOrderStages.length - 1) return workOrderStages[idx + 1].code;
-    if (idx === -1) return workOrderStages[0].code;
-    return null;
+    if (idx >= 0 && idx < workOrderStages.length - 1) return [workOrderStages[idx + 1].code];
+    if (idx === -1) return [workOrderStages[0].code];
+    return [];
   };
 
-  const onTransition = async (wo: WorkOrder) => {
-    const next = nextStageCode(wo);
+  const nextStageCode = (wo: WorkOrder): string | null => {
+    const nexts = allowedNextStages(wo);
+    return nexts.length > 0 ? nexts[0] : null;
+  };
+
+  const onTransition = async (wo: WorkOrder, targetCode?: string) => {
+    const next = targetCode || nextStageCode(wo);
     if (!next) {
       showSnackbar('No next stage configured');
       return;
@@ -49,7 +59,7 @@ export const WorkOrdersScreen: React.FC = () => {
     setBusy(true);
     try {
       await transitionWorkOrder(wo.id, next, `Moved from Nembus Lite`);
-      setSelected((cur) => (cur && cur.id === wo.id ? { ...cur, stage_code: next, stage_name: next } : cur));
+      setSelected((cur) => (cur && cur.id === wo.id ? { ...cur, stage_code: next, stage_name: stageLabel(next) } : cur));
     } finally {
       setBusy(false);
     }
@@ -63,7 +73,8 @@ export const WorkOrdersScreen: React.FC = () => {
 
   const specEntries = (snap: Record<string, any> | null | undefined) => {
     if (!snap || typeof snap !== 'object') return [];
-    return Object.entries(snap).slice(0, 12);
+    const source = snap.values && typeof snap.values === 'object' ? snap.values : snap;
+    return Object.entries(source).slice(0, 16);
   };
 
   return (
@@ -152,10 +163,19 @@ export const WorkOrdersScreen: React.FC = () => {
                   ))
                 )}
 
-                {nextStageCode(selected) ? (
-                  <TouchableOpacity disabled={busy} onPress={() => onTransition(selected)} style={[styles.primaryBtn, { backgroundColor: catalog.theme.primary, marginTop: 8, opacity: busy ? 0.6 : 1 }]}>
-                    <Text style={styles.primaryTxt}>Transition to {stageLabel(nextStageCode(selected)!)}</Text>
-                  </TouchableOpacity>
+                {allowedNextStages(selected).length > 0 ? (
+                  <View style={{ gap: 8, marginTop: 8 }}>
+                    {allowedNextStages(selected).map((code) => (
+                      <TouchableOpacity
+                        key={code}
+                        disabled={busy}
+                        onPress={() => onTransition(selected, code)}
+                        style={[styles.primaryBtn, { backgroundColor: catalog.theme.primary, opacity: busy ? 0.6 : 1 }]}
+                      >
+                        <Text style={styles.primaryTxt}>Transition to {stageLabel(code)}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 ) : (
                   <View style={[styles.secondaryBtn, { marginTop: 8 }]}>
                     <Text style={styles.secondaryTxt}>No further stage</Text>

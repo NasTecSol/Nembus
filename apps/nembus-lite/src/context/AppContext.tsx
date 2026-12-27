@@ -178,6 +178,63 @@ function inferVertical(
   return 'general';
 }
 
+function extractWorkOrdersList(res: any): any[] {
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.data?.work_orders)) return res.data.work_orders;
+  if (Array.isArray(res?.work_orders)) return res.work_orders;
+  if (Array.isArray(res?.data)) return res.data;
+  return [];
+}
+
+function mapWorkOrder(w: any): WorkOrder {
+  const id = String(w?.id ?? '');
+  const woNo = w?.work_order_number || w?.wo_number || w?.number || `WO-${id.slice(0, 8)}`;
+  const meta = w?.metadata && typeof w.metadata === 'object' ? w.metadata : {};
+  return {
+    id,
+    wo_number: woNo,
+    work_order_number: woNo,
+    status: w?.status || 'open',
+    stage_code: w?.stage_code || w?.current_stage_code || '',
+    stage_name: w?.stage_name || w?.current_stage_name || w?.stage_code || '',
+    customer_name: w?.customer_name || w?.customer?.name || '',
+    product_id: w?.product_id != null ? Number(w.product_id) : undefined,
+    product_name: w?.product_name || w?.item_name || (w?.product_id ? `Product #${w.product_id}` : 'Product'),
+    sales_order_id: w?.sales_order_id ? String(w.sales_order_id) : undefined,
+    sales_order_number: w?.sales_order_number || meta?.sales_order_number || '',
+    quantity: w?.quantity != null ? Number(w.quantity) : undefined,
+    due_date: w?.due_date || w?.promised_date || '',
+    assigned_partner_name: w?.assigned_partner_name || w?.partner_name || '',
+    spec_snapshot: w?.spec_snapshot || w?.customization_details || null,
+    notes: w?.notes || '',
+    updated_at: w?.updated_at || w?.created_at || '',
+  };
+}
+
+function extractWorkOrderStagesList(res: any): WorkOrderStage[] {
+  const raw = Array.isArray(res)
+    ? res
+    : Array.isArray(res?.data?.stages)
+    ? res.data.stages
+    : Array.isArray(res?.data)
+    ? res.data
+    : [];
+  return raw
+    .map((st: any) => ({
+      id: st?.id ? String(st.id) : undefined,
+      code: st?.code || '',
+      name: st?.name || st?.code || '',
+      sequence: st?.sort_order ?? st?.sequence ?? 0,
+      sort_order: st?.sort_order ?? st?.sequence ?? 0,
+      is_initial: !!st?.is_initial,
+      is_terminal: !!st?.is_terminal,
+      allowed_next: Array.isArray(st?.allowed_next) ? st.allowed_next : undefined,
+      notify_customer: !!(st?.default_notify_customer ?? st?.notify_customer),
+    }))
+    .filter((st: WorkOrderStage) => !!st.code)
+    .sort((a: WorkOrderStage, b: WorkOrderStage) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+}
+
 function inferRoleCapabilities(
   smeCat?: SMECatalogEnvelope,
   ui?: any,
@@ -252,7 +309,7 @@ interface AppContextValue {
   workOrders: WorkOrder[];
   workOrderStages: WorkOrderStage[];
   refreshWorkOrders: () => Promise<void>;
-  transitionWorkOrder: (id: number, toStageCode: string, note?: string) => Promise<void>;
+  transitionWorkOrder: (id: string, toStageCode: string, notes?: string) => Promise<void>;
   // Auth & Backend Catalog Sync
   login: (slug: string, userLogin: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -570,26 +627,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               tenantSlug: slug,
               token: authToken,
             });
-            const list = Array.isArray(woRes) ? woRes : woRes?.data || [];
-            setWorkOrders(
-              list.slice(0, 50).map((w: any) => ({
-                id: Number(w.id),
-                wo_number: w.wo_number || w.number || `WO-${w.id}`,
-                status: w.status || 'open',
-                stage_code: w.stage_code || w.current_stage_code || '',
-                stage_name: w.stage_name || w.current_stage_name || w.stage_code || '',
-                customer_name: w.customer_name || w.customer?.name || '',
-                product_name: w.product_name || w.item_name || '',
-                sales_order_id: w.sales_order_id ? Number(w.sales_order_id) : undefined,
-                sales_order_number: w.sales_order_number || '',
-                quantity: w.quantity != null ? Number(w.quantity) : undefined,
-                due_date: w.due_date || w.promised_date || '',
-                assigned_partner_name: w.assigned_partner_name || w.partner_name || '',
-                spec_snapshot: w.spec_snapshot || w.customization_details || null,
-                notes: w.notes || '',
-                updated_at: w.updated_at || w.created_at || '',
-              }))
-            );
+            const list = extractWorkOrdersList(woRes);
+            setWorkOrders(list.slice(0, 50).map(mapWorkOrder));
           } catch {
             // keep existing work orders if endpoint unavailable for this profile
           }
@@ -599,9 +638,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               tenantSlug: slug,
               token: authToken,
             });
-            const sList = Array.isArray(stRes) ? stRes : stRes?.data || [];
+            const sList = extractWorkOrderStagesList(stRes);
             if (sList.length > 0) {
-              setWorkOrderStages(sList.map((st: any) => ({ id: st.id ? Number(st.id) : undefined, code: st.code, name: st.name || st.code, sequence: st.sequence, notify_customer: !!st.notify_customer })));
+              setWorkOrderStages(sList);
             }
           } catch {}
         }
@@ -620,40 +659,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tenantSlug: selectedTenant.slug,
         token,
       });
-      const list = Array.isArray(woRes) ? woRes : woRes?.data || [];
-      setWorkOrders(
-        list.slice(0, 50).map((w: any) => ({
-          id: Number(w.id),
-          wo_number: w.wo_number || w.number || `WO-${w.id}`,
-          status: w.status || 'open',
-          stage_code: w.stage_code || w.current_stage_code || '',
-          stage_name: w.stage_name || w.current_stage_name || w.stage_code || '',
-          customer_name: w.customer_name || w.customer?.name || '',
-          product_name: w.product_name || w.item_name || '',
-          sales_order_id: w.sales_order_id ? Number(w.sales_order_id) : undefined,
-          sales_order_number: w.sales_order_number || '',
-          quantity: w.quantity != null ? Number(w.quantity) : undefined,
-          due_date: w.due_date || w.promised_date || '',
-          assigned_partner_name: w.assigned_partner_name || w.partner_name || '',
-          spec_snapshot: w.spec_snapshot || w.customization_details || null,
-          notes: w.notes || '',
-          updated_at: w.updated_at || w.created_at || '',
-        }))
-      );
+      const list = extractWorkOrdersList(woRes);
+      setWorkOrders(list.slice(0, 50).map(mapWorkOrder));
     } catch (e: any) {
       showSnackbar(e?.message || 'Could not load work orders');
     }
   }, [apiBaseUrl, token, selectedTenant, showSnackbar]);
 
-  const transitionWorkOrder = useCallback(async (id: number, toStageCode: string, note?: string) => {
-    if (!token || !selectedTenant?.slug) return;
+  const transitionWorkOrder = useCallback(async (id: string, toStageCode: string, notes?: string) => {
+    if (!token || !selectedTenant?.slug || !id) return;
     try {
-      await apiRequest(`/api/v1/work-orders/${id}/transition`, {
+      await apiRequest(`/api/v1/work-orders/${encodeURIComponent(id)}/transition`, {
         method: 'POST',
         baseUrl: apiBaseUrl,
         tenantSlug: selectedTenant.slug,
         token,
-        body: { to_stage_code: toStageCode, note: note || 'Updated from Nembus Lite' },
+        body: { to_stage_code: toStageCode, notes: notes || 'Updated from Nembus Lite' },
       });
       showSnackbar(`Work order moved to ${toStageCode}`);
       await refreshWorkOrders();

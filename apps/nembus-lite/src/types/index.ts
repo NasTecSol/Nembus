@@ -151,22 +151,28 @@ export interface ApprovalRequest {
 }
 
 export interface WorkOrderStage {
-  id?: number;
+  id?: string;
   code: string;
   name: string;
   sequence?: number;
+  sort_order?: number;
+  is_initial?: boolean;
+  is_terminal?: boolean;
+  allowed_next?: string[];
   notify_customer?: boolean;
 }
 
 export interface WorkOrder {
-  id: number;
+  id: string;
   wo_number?: string;
+  work_order_number?: string;
   status: string;
   stage_code?: string;
   stage_name?: string;
   customer_name?: string;
+  product_id?: number;
   product_name?: string;
-  sales_order_id?: number;
+  sales_order_id?: string;
   sales_order_number?: string;
   quantity?: number;
   due_date?: string;

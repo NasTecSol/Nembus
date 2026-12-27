@@ -160,6 +160,13 @@ func (uc *OrderUseCase) UpdateOrderStatus(ctx context.Context, arg repository.Up
 		return utils.NewResponse(utils.CodeError, "failed to update order status", err.Error())
 	}
 
+	switch arg.OrderStatus {
+	case repository.OrderStatusV2Cancelled, repository.OrderStatusV2Refunded:
+		syncOrderStockReservations(ctx, uc.repo, order.ID, "cancelled")
+	case repository.OrderStatusV2Fulfilled, repository.OrderStatusV2Shipped, repository.OrderStatusV2Delivered:
+		syncOrderStockReservations(ctx, uc.repo, order.ID, "fulfilled")
+	}
+
 	return utils.NewResponse(utils.CodeOK, "order status updated", order)
 }
 
@@ -419,7 +426,30 @@ func (uc *OrderUseCase) CancelOrder(ctx context.Context, orderID uuid.UUID) *rep
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to cancel order", err.Error())
 	}
+	syncOrderStockReservations(ctx, uc.repo, orderID, "cancelled")
 	return utils.NewResponse(utils.CodeOK, "order cancelled", order)
+}
+
+// syncOrderStockReservations transitions active stock reservations tied to a
+// sales order when the order is cancelled or fulfilled. Best-effort so legacy
+// tenants or orders without reservations are never blocked.
+func syncOrderStockReservations(ctx context.Context, repo *repository.Queries, orderID uuid.UUID, targetStatus string) {
+	if repo == nil || orderID == uuid.Nil || targetStatus == "" {
+		return
+	}
+	rows, err := repo.ListStockReservationsByReference(ctx, repository.ListStockReservationsByReferenceParams{
+		ReferenceType: "sales_order",
+		ReferenceID:   orderID.String(),
+	})
+	if err != nil || len(rows) == 0 {
+		return
+	}
+	for _, r := range rows {
+		_, _ = repo.UpdateStockReservationStatus(ctx, repository.UpdateStockReservationStatusParams{
+			ID:     r.ID,
+			Status: pgtype.Text{String: targetStatus, Valid: true},
+		})
+	}
 }
 
 func (uc *OrderUseCase) DeleteOrder(ctx context.Context, orderID uuid.UUID) *repository.Response {

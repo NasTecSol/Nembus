@@ -10,8 +10,49 @@ import (
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// isUndefinedTableError reports whether err represents a PostgreSQL
+// undefined_table (SQLSTATE 42P01) error, e.g. when a tenant database has not
+// yet applied an optional feature migration.
+func isUndefinedTableError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code == "42P01"
+	}
+	return strings.Contains(err.Error(), "SQLSTATE 42P01")
+}
+
+// ResolveOrgPolicyString returns the effective string organization policy value
+// for policyKey, falling back to fallback when absent or unparseable.
+func ResolveOrgPolicyString(ctx context.Context, repo *repository.Queries, orgID int32, policyKey string, fallback string) string {
+	if repo == nil || orgID <= 0 || policyKey == "" {
+		return fallback
+	}
+	rows, err := repo.ListOrgPoliciesWithDefinitions(ctx, orgID)
+	if err != nil {
+		return fallback
+	}
+	for _, r := range rows {
+		if r.PolicyKey != policyKey {
+			continue
+		}
+		var s string
+		if err := json.Unmarshal(r.EffectiveValue, &s); err == nil {
+			s = strings.TrimSpace(s)
+			if s != "" {
+				return s
+			}
+		}
+		return fallback
+	}
+	return fallback
+}
 
 // bytesTrimJSON returns nil for empty/null/{} JSON payloads and the trimmed raw
 // bytes otherwise.
@@ -189,6 +230,13 @@ func PostStockCountVarianceJournal(
 	lines []repository.StockCountLine,
 ) error {
 	if repo == nil || orgID <= 0 || countID == uuid.Nil {
+		return nil
+	}
+	// Only auto-post stock count material variance journals for organizations
+	// explicitly configured with cogs_posting_mode = "periodic_stock_count" so
+	// existing tenants that never opted in are unaffected.
+	mode := strings.ToLower(ResolveOrgPolicyString(ctx, repo, orgID, "cogs_posting_mode", ""))
+	if mode != "periodic_stock_count" {
 		return nil
 	}
 	var shortfall float64

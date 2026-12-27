@@ -273,6 +273,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
           ),
       },
       {
+        path: "manufacturing",
+        loadChildren: () =>
+          import("../manufacturing/manufacturing.routes").then(
+            (m) => m.MANUFACTURING_ROUTES
+          ),
+      },
+      {
         path: "pos-dashboard",
         loadChildren: () =>
           import("../pos-dashboard/dashboard.routes").then(
