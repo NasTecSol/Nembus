@@ -27,6 +27,7 @@ func RegisterBOMRoutes(r *gin.RouterGroup, h *handler.BOMHandler) {
 		boms.GET("/:id", readPerm, h.GetBOMTemplate)
 		boms.PUT("/:id", writePerm, h.UpdateBOMTemplate)
 		boms.DELETE("/:id", writePerm, h.DeleteBOMTemplate)
+		boms.GET("/:id/cost-estimate", readPerm, h.GetBOMCostEstimate)
 		boms.GET("/:id/lines", readPerm, h.ListBOMLines)
 		boms.POST("/:id/lines", writePerm, h.CreateBOMLine)
 	}

@@ -718,6 +718,8 @@ func (h *CartHandler) UpdateCart(c *gin.Context) {
 		ShippingMethod:     textPtr(req.ShippingMethod),
 		PaymentMethod:      textPtr(req.PaymentMethod),
 		PaymentGateway:     textPtr(req.PaymentGateway),
+		GuestEmail:         textPtr(req.GuestEmail),
+		GuestPhone:         textPtr(req.GuestPhone),
 		Notes:              textPtr(req.Notes),
 		Metadata:           meta,
 	}

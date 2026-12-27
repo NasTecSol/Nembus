@@ -58,6 +58,7 @@ const RETAIL_FALLBACK_CATALOG: BackendCatalogConfig = {
     multi_branch: false,
     whatsapp_receipts: true,
     owner_pin_override: true,
+    storefront: false,
   },
   labelOverrides: {
     inventory_products: 'My Items',
@@ -96,6 +97,7 @@ const CAFE_FALLBACK_CATALOG: BackendCatalogConfig = {
     multi_branch: false,
     whatsapp_receipts: true,
     owner_pin_override: true,
+    storefront: false,
   },
   labelOverrides: {
     inventory_products: 'My Items',
@@ -205,7 +207,9 @@ function mapWorkOrder(w: any): WorkOrder {
     quantity: w?.quantity != null ? Number(w.quantity) : undefined,
     due_date: w?.due_date || w?.promised_date || '',
     assigned_partner_name: w?.assigned_partner_name || w?.partner_name || '',
+    partner_id: w?.partner_id != null ? Number(w.partner_id) : (meta?.partner_id != null ? Number(meta.partner_id) : undefined),
     spec_snapshot: w?.spec_snapshot || w?.customization_details || null,
+    metadata: meta,
     notes: w?.notes || '',
     updated_at: w?.updated_at || w?.created_at || '',
   };
@@ -309,7 +313,7 @@ interface AppContextValue {
   workOrders: WorkOrder[];
   workOrderStages: WorkOrderStage[];
   refreshWorkOrders: () => Promise<void>;
-  transitionWorkOrder: (id: string, toStageCode: string, notes?: string) => Promise<void>;
+  transitionWorkOrder: (id: string, toStageCode: string, notes?: string, notifyCustomer?: boolean) => Promise<void>;
   // Auth & Backend Catalog Sync
   login: (slug: string, userLogin: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -466,7 +470,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // 3. Fetch store products (including out-of-stock so newly seeded SME items always appear)
         try {
           const prodRes = await apiRequest<any>(
-            `/api/pos/stores/${storeId}/products?include_out_of_stock=true`,
+            `/api/pos/stores/${storeId}/products?include_out_of_stock=true&page=1&limit=40`,
             {
               baseUrl: apiBaseUrl,
               tenantSlug: slug,
@@ -476,7 +480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const list = Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
           if (list.length > 0) {
             setProducts(
-              list.slice(0, 40).map((p: any) => {
+              list.map((p: any) => {
                 const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 0);
                 return {
                   id: Number(p.id || p.product_id),
@@ -495,17 +499,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // 4. Fetch today's transactions & past bills
         try {
-          const txRes = await apiRequest<any>(`/api/pos/stores/${storeId}/transactions`, {
-            baseUrl: apiBaseUrl,
-            tenantSlug: slug,
-            token: authToken,
-          });
+          const txRes = await apiRequest<any>(
+            `/api/pos/stores/${storeId}/transactions?page=1&limit=20`,
+            {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            }
+          );
           const list = Array.isArray(txRes) ? txRes : txRes?.data || [];
           const sum = list.reduce((acc: number, t: any) => acc + Number(t.total_amount || 0), 0);
           setTodaySales(sum);
           if (list.length > 0) {
             setPastBills(
-              list.slice(0, 20).map((t: any) => ({
+              list.map((t: any) => ({
                 id: String(t.id),
                 number: t.transaction_number || `#${t.id}`,
                 time: t.transaction_date ? String(t.transaction_date).slice(11, 16) : 'Today',
@@ -522,7 +529,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // 5. Fetch customers
         try {
-          const custRes = await apiRequest<any>('/api/customers', {
+          const custRes = await apiRequest<any>('/api/customers?page=1&limit=30', {
             baseUrl: apiBaseUrl,
             tenantSlug: slug,
             token: authToken,
@@ -530,7 +537,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const list = Array.isArray(custRes) ? custRes : custRes?.data || [];
           if (list.length > 0) {
             setCustomers(
-              list.slice(0, 30).map((c: any) => {
+              list.map((c: any) => {
                 const bal = Number(c.balance_due ?? c.outstanding_balance ?? 0);
                 return {
                   id: c.id,
@@ -547,7 +554,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         // 6. Fetch pending approvals
         try {
-          const appRes = await apiRequest<any>('/api/approvals', {
+          const appRes = await apiRequest<any>('/api/approvals?page=1&limit=20', {
             baseUrl: apiBaseUrl,
             tenantSlug: slug,
             token: authToken,
@@ -556,7 +563,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setApprovals(
             list
               .filter((a: any) => !a.status || a.status === 'pending')
-              .slice(0, 20)
               .map((a: any) => ({
                 id: a.id,
                 title: a.action || a.domain || 'Approval Request',
@@ -569,47 +575,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // 7. Cafe SME only: hydrate live restaurant tables & KDS orders
         if (resolvedVertical === 'cafe') {
           try {
-            const tblRes = await apiRequest<any>('/api/restaurant/tables', {
-              baseUrl: apiBaseUrl,
-              tenantSlug: slug,
-              token: authToken,
-            });
-            const tList = Array.isArray(tblRes) ? tblRes : tblRes?.data || [];
-            if (tList.length > 0) {
-              setTables(
-                tList.slice(0, 20).map((t: any) => ({
-                  id: Number(t.id),
-                  name: t.name || t.table_number || `Table ${t.id}`,
-                  seats: Number(t.capacity || t.seats || 4),
-                  status: t.status === 'occupied' ? 'occupied' : t.status === 'bill_printed' ? 'printed' : 'free',
-                  total: Number(t.current_total || 0),
-                  minutes: Number(t.elapsed_minutes || 0),
-                }))
+            const tblRes = await apiRequest<any>(
+                `/api/restaurant/tables?page=1&limit=20`,
+                {
+                  baseUrl: apiBaseUrl,
+                  tenantSlug: slug,
+                  token: authToken,
+                }
               );
-            }
-          } catch {}
+              const tList = Array.isArray(tblRes) ? tblRes : tblRes?.data || [];
+              if (tList.length > 0) {
+                setTables(
+                  tList.map((t: any) => ({
+                    id: Number(t.id),
+                    name: t.name || t.table_number || `Table ${t.id}`,
+                    seats: Number(t.capacity || t.seats || 4),
+                    status: t.status === 'occupied' ? 'occupied' : t.status === 'bill_printed' ? 'printed' : 'free',
+                    total: Number(t.current_total || 0),
+                    minutes: Number(t.elapsed_minutes || 0),
+                  }))
+                );
+              }
+            } catch {}
 
           try {
-            const kdsRes = await apiRequest<any>('/api/kitchen/orders', {
-              baseUrl: apiBaseUrl,
-              tenantSlug: slug,
-              token: authToken,
-            });
-            const kList = Array.isArray(kdsRes) ? kdsRes : kdsRes?.data || [];
-            if (kList.length > 0) {
-              setKdsOrders(
-                kList.slice(0, 20).map((o: any) => ({
-                  id: String(o.order_number || o.id),
-                  table: o.table_name || 'Takeaway',
-                  minutes: Number(o.elapsed_minutes || 1),
-                  status: o.status === 'ready' ? 'ready' : 'cooking',
-                  items: Array.isArray(o.items)
-                    ? o.items.map((it: any) => `${it.quantity || 1}x ${it.name || it.product_name || 'Item'}`)
-                    : ['Order items'],
-                }))
+            const kdsRes = await apiRequest<any>(
+                `/api/kitchen/orders?page=1&limit=20`,
+                {
+                  baseUrl: apiBaseUrl,
+                  tenantSlug: slug,
+                  token: authToken,
+                }
               );
-            }
-          } catch {}
+              const kList = Array.isArray(kdsRes) ? kdsRes : kdsRes?.data || [];
+              if (kList.length > 0) {
+                setKdsOrders(
+                  kList.map((o: any) => ({
+                    id: String(o.order_number || o.id),
+                    table: o.table_name || 'Takeaway',
+                    minutes: Number(o.elapsed_minutes || 1),
+                    status: o.status === 'ready' ? 'ready' : 'cooking',
+                    items: Array.isArray(o.items)
+                      ? o.items.map((it: any) => `${it.quantity || 1}x ${it.name || it.product_name || 'Item'}`)
+                      : ['Order items'],
+                  }))
+                );
+              }
+            } catch {}
         }
 
         // 8. Work Orders (clothing/atelier/manufacturing profiles)
@@ -620,15 +632,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             code.includes('clothing') || code.includes('atelier') || code.includes('garment')
           );
         })();
+        // Ensure catalog is current: read from state explicitly to avoid stale closure
+        const catalogSnapshot = catalog;
         if (shouldLoadWorkOrders || resolvedVertical === 'general') {
           try {
-            const woRes = await apiRequest<any>('/api/v1/work-orders', {
-              baseUrl: apiBaseUrl,
-              tenantSlug: slug,
-              token: authToken,
-            });
+            const woRes = await apiRequest<any>(
+                `/api/v1/work-orders?page=1&limit=50`,
+                {
+                  baseUrl: apiBaseUrl,
+                  tenantSlug: slug,
+                  token: authToken,
+                }
+              );
             const list = extractWorkOrdersList(woRes);
-            setWorkOrders(list.slice(0, 50).map(mapWorkOrder));
+            setWorkOrders(list.map(mapWorkOrder));
           } catch {
             // keep existing work orders if endpoint unavailable for this profile
           }
@@ -654,19 +671,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshWorkOrders = useCallback(async () => {
     if (!token || !selectedTenant?.slug) return;
     try {
-      const woRes = await apiRequest<any>('/api/v1/work-orders', {
-        baseUrl: apiBaseUrl,
-        tenantSlug: selectedTenant.slug,
-        token,
-      });
-      const list = extractWorkOrdersList(woRes);
-      setWorkOrders(list.slice(0, 50).map(mapWorkOrder));
+      const woRes = await apiRequest<any>(
+                `/api/v1/work-orders?page=1&limit=50`,
+                {
+                  baseUrl: apiBaseUrl,
+                  tenantSlug: selectedTenant.slug,
+                  token,
+                }
+              );
+            const list = extractWorkOrdersList(woRes);
+            setWorkOrders(list.map(mapWorkOrder));
     } catch (e: any) {
       showSnackbar(e?.message || 'Could not load work orders');
     }
   }, [apiBaseUrl, token, selectedTenant, showSnackbar]);
 
-  const transitionWorkOrder = useCallback(async (id: string, toStageCode: string, notes?: string) => {
+  const transitionWorkOrder = useCallback(async (id: string, toStageCode: string, notes?: string, notifyCustomer?: boolean) => {
     if (!token || !selectedTenant?.slug || !id) return;
     try {
       await apiRequest(`/api/v1/work-orders/${encodeURIComponent(id)}/transition`, {
@@ -674,7 +694,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         baseUrl: apiBaseUrl,
         tenantSlug: selectedTenant.slug,
         token,
-        body: { to_stage_code: toStageCode, notes: notes || 'Updated from Nembus Lite' },
+        body: { to_stage_code: toStageCode, notes: notes || 'Updated from Nembus Lite', notify_customer: !!notifyCustomer },
       });
       showSnackbar(`Work order moved to ${toStageCode}`);
       await refreshWorkOrders();
@@ -690,20 +710,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Re-sync data for the new store
     if (token && selectedTenant?.slug) {
       try {
-        const prodRes = await apiRequest<any>(`/api/pos/stores/${storeId}/products?include_out_of_stock=true`, {
-          baseUrl: apiBaseUrl, tenantSlug: selectedTenant.slug, token,
-        });
-        const list = Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
-        if (list.length > 0) {
-          setProducts(list.slice(0, 40).map((p: any) => {
-            const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 0);
-            return { id: Number(p.id || p.product_id), name: p.name || p.product_name || 'Item', category: p.category_name || 'All', price: Number(p.price || p.unit_price || p.retail_price || 0), stock: qty, systemStock: qty, countedStock: qty };
-          }));
-          setCart([]);
-        } else {
-          setProducts([]);
-          setCart([]);
-        }
+        const prodRes = await apiRequest<any>(
+                `/api/pos/stores/${storeId}/products?include_out_of_stock=true&page=1&limit=40`,
+                {
+                  baseUrl: apiBaseUrl, tenantSlug: selectedTenant.slug, token,
+                }
+              );
+            const list = Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
+            if (list.length > 0) {
+              setProducts(
+                list.map((p: any) => {
+                  const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 0);
+                  return { id: Number(p.id || p.product_id), name: p.name || p.product_name || 'Item', category: p.category_name || 'All', price: Number(p.price || p.unit_price || p.retail_price || 0), stock: qty, systemStock: qty, countedStock: qty };
+                })
+              );
+              setCart([]);
+            } else {
+              setProducts([]);
+              setCart([]);
+            }
       } catch {}
     }
   }, [apiBaseUrl, token, selectedTenant, showSnackbar]);
@@ -818,7 +843,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     async (method: string, total: number) => {
       const itemsCount = cart.reduce((s, c) => s + c.qty, 0);
       const now = new Date();
-      let txNumber = `#B-${Math.floor(1000 + Math.random() * 9000)}`;
+      let txNumber: string | undefined;
 
       if (token && selectedTenant?.slug && activeSessionId && activeTerminalId && user?.id) {
         try {
@@ -845,10 +870,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             },
           });
           const created = res?.data || res;
-          if (created?.transaction_number) txNumber = created.transaction_number;
+          txNumber = created?.transaction_number;
         } catch {
-          // Still complete locally for smooth MVP flow
+          // Do not fabricate `#B-XXXX` paid bills; surface error for retry/offline-queue
+          showSnackbar('Failed to record sale on backend; bill not saved');
+          return;
         }
+      } else {
+        showSnackbar('Backend not configured; sale not recorded');
+        return;
       }
 
       setTodaySales((s) => s + total);
@@ -856,7 +886,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setPastBills((prev) => [
         {
           id: `bill-${Date.now()}`,
-          number: txNumber,
+          number: txNumber ?? '',
           time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
           method,
           total,
@@ -866,7 +896,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
       ]);
       setCart([]);
-      showSnackbar(`Bill ${txNumber} paid (${catalog.currency} ${total.toFixed(2)}) via ${method}`);
+      showSnackbar(`Bill ${txNumber ?? 'local'} paid (${catalog.currency} ${total.toFixed(2)}) via ${method}`);
     },
     [
       cart,

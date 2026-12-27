@@ -41,6 +41,9 @@ func RegisterWorkOrderRoutes(r *gin.RouterGroup, h *handler.WorkOrdersHandler) {
 		wo.PUT("/:id", writePerm, h.UpdateWorkOrder)
 		wo.DELETE("/:id", writePerm, h.DeleteWorkOrder)
 		wo.POST("/:id/transition", writePerm, h.TransitionWorkOrderStage)
+		wo.GET("/:id/materials", readPerm, h.GetWorkOrderMaterials)
+		wo.POST("/:id/materials/explode", writePerm, h.ExplodeWorkOrderMaterials)
+		wo.POST("/:id/materials/issue", writePerm, h.IssueWorkOrderMaterials)
 	}
 
 	r.GET("/sales-orders/:id/work-orders", readPerm, h.ListSalesOrderWorkOrders)

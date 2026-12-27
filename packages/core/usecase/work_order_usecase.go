@@ -799,6 +799,12 @@ func (uc *WorkOrderUseCase) TransitionStage(ctx context.Context, orgID int32, id
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, fmt.Sprintf("failed to transition work order stage: %v", err), nil)
 	}
+	if nextStatus == "completed" {
+		_ = uc.applyWorkOrderCompletion(ctx, orgID, updated, input.ChangedBy)
+	}
+	if nextStatus == "cancelled" {
+		_ = uc.applyWorkOrderCancellation(ctx, orgID, updated)
+	}
 
 	notify := target.DefaultNotifyCustomer
 	if input.NotifyCustomer != nil {

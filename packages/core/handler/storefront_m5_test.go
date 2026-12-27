@@ -312,13 +312,22 @@ func (r *m5ProductRows) Scan(dest ...any) error {
 	*(dest[1].(*string)) = row.Sku
 	*(dest[2].(*string)) = row.Name
 	*(dest[3].(*pgtype.Text)) = row.Description
-	*(dest[4].(*pgtype.Text)) = row.CategoryName
-	*(dest[5].(*pgtype.Text)) = row.BrandName
-	*(dest[6].(*pgtype.Int4)) = row.VariantID
-	*(dest[7].(*pgtype.Text)) = row.VariantSku
-	*(dest[8].(*pgtype.Text)) = row.VariantName
-	*(dest[9].(*pgtype.Numeric)) = row.Price
-	*(dest[10].(*pgtype.Numeric)) = row.QuantityAvailable
+	*(dest[4].(*pgtype.Int4)) = row.CategoryID
+	*(dest[5].(*pgtype.Text)) = row.CategoryName
+	*(dest[6].(*pgtype.Text)) = row.BrandName
+	*(dest[7].(*json.RawMessage)) = row.ProductMetadata
+	*(dest[8].(*pgtype.Int4)) = row.VariantID
+	*(dest[9].(*pgtype.Text)) = row.VariantSku
+	*(dest[10].(*pgtype.Text)) = row.VariantName
+	*(dest[11].(*json.RawMessage)) = row.VariantAttributes
+	*(dest[12].(*json.RawMessage)) = row.VariantMetadata
+	*(dest[13].(*string)) = row.CompareAtPrice
+	*(dest[14].(*string)) = row.ImageUrl
+	*(dest[15].(*string)) = row.ProductImages
+	*(dest[16].(*pgtype.Numeric)) = row.Price
+	*(dest[17].(*string)) = row.CurrencyCode
+	*(dest[18].(*pgtype.Numeric)) = row.QuantityAvailable
+	*(dest[19].(*bool)) = row.TrackInventory
 	return nil
 }
 
@@ -468,4 +477,8 @@ func TestStorefrontCatalogHandler_M5(t *testing.T) {
 			t.Fatalf("status=%d want=500", w.Code)
 		}
 	})
+}
+
+func (m *m5StorefrontAppStore) RotateStorefrontApp(_ context.Context, _ repository.RotateStorefrontAppParams) (repository.StorefrontApp, error) {
+	return repository.StorefrontApp{}, nil
 }

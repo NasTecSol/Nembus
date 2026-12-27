@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/NasTecSol/nembus-core/tenantcatalog"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -378,6 +379,8 @@ func (s *Service) seedAllDomains(
 	}
 
 	// 11. Sample Products + Variants + UOM Conversions + Product Prices
+	productIDByKey := make(map[string]int32, len(bundle.Products))
+	productIDBySKU := make(map[string]int32, len(bundle.Products))
 	for _, prod := range bundle.Products {
 		baseUOM := uomIDByCode[prod.BaseUOMCode]
 		taxID := taxIDByCode[prod.TaxCode]
@@ -386,17 +389,23 @@ func (s *Service) seedAllDomains(
 			prodType = "variable"
 		}
 		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + prod.Key})
+		trackInventory := true
+		if prod.TrackInventory != nil {
+			trackInventory = *prod.TrackInventory
+		}
 		var prodID int32
 		err := tx.QueryRow(ctx, `
-			INSERT INTO products (organization_id, sku, name, description, base_uom_id, product_type, tax_category_id, is_active, is_sellable, is_purchasable, cost_price, metadata)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,true,true,true,$8,$9::jsonb)
-			ON CONFLICT (organization_id, sku) DO UPDATE SET name = EXCLUDED.name, base_uom_id = EXCLUDED.base_uom_id, tax_category_id = EXCLUDED.tax_category_id
+			INSERT INTO products (organization_id, sku, name, description, base_uom_id, product_type, tax_category_id, is_active, is_sellable, is_purchasable, track_inventory, cost_price, metadata)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,true,true,true,$8,$9,$10::jsonb)
+			ON CONFLICT (organization_id, sku) DO UPDATE SET name = EXCLUDED.name, base_uom_id = EXCLUDED.base_uom_id, tax_category_id = EXCLUDED.tax_category_id, track_inventory = EXCLUDED.track_inventory
 			RETURNING id`,
-			orgID, prod.SKU, prod.Name, prod.Description, baseUOM, prodType, taxID, prod.CostPrice, meta,
+			orgID, prod.SKU, prod.Name, prod.Description, baseUOM, prodType, taxID, trackInventory, prod.CostPrice, meta,
 		).Scan(&prodID)
 		if err != nil {
 			return fmt.Errorf("seed product %s: %w", prod.SKU, err)
 		}
+		productIDByKey[prod.Key] = prodID
+		productIDBySKU[prod.SKU] = prodID
 
 		// UOM conversion (e.g. BOX -> EA = 12)
 		if prod.AltUOMCode != "" && prod.AltUOMFactor > 0 {
@@ -467,6 +476,127 @@ func (s *Service) seedAllDomains(
 				if err := upsertPrice(varID, wPL, v.Wholesale); err != nil {
 					return fmt.Errorf("seed variant wholesale price %s: %w", v.SKU, err)
 				}
+			}
+		}
+	}
+
+	// 11a. Generic manufacturing spec templates, product spec links & BOM templates
+	specTemplateIDByCode := make(map[string]uuid.UUID, len(bundle.SpecTemplates))
+	for _, st := range bundle.SpecTemplates {
+		schemaJSON, _ := json.Marshal(st.Schema)
+		pricingJSON, _ := json.Marshal(st.PricingRules)
+		uiJSON, _ := json.Marshal(st.UISchema)
+		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + st.Key})
+		var id uuid.UUID
+		err := tx.QueryRow(ctx, `
+			INSERT INTO spec_templates (organization_id, code, name, description, schema, pricing_rules, ui_schema, version, is_active, metadata)
+			VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,1,true,$8::jsonb)
+			ON CONFLICT (organization_id, code) DO UPDATE SET
+				name = EXCLUDED.name,
+				description = EXCLUDED.description,
+				schema = EXCLUDED.schema,
+				pricing_rules = EXCLUDED.pricing_rules,
+				ui_schema = EXCLUDED.ui_schema,
+				is_active = true,
+				metadata = EXCLUDED.metadata
+			RETURNING id`,
+			orgID, st.Code, st.Name, st.Description, schemaJSON, pricingJSON, uiJSON, meta,
+		).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("seed spec_template %s: %w", st.Code, err)
+		}
+		specTemplateIDByCode[st.Code] = id
+	}
+
+	for _, link := range bundle.ProductSpecLinks {
+		prodID, ok := productIDByKey[link.ProductKey]
+		if !ok {
+			return fmt.Errorf("seed product_spec_link %s references missing product key %s", link.Key, link.ProductKey)
+		}
+		tmplID, ok := specTemplateIDByCode[link.SpecTemplateCode]
+		if !ok {
+			return fmt.Errorf("seed product_spec_link %s references missing spec template %s", link.Key, link.SpecTemplateCode)
+		}
+		var addonProductID any = nil
+		if link.AddonServiceSKU != "" {
+			if id, exists := productIDBySKU[link.AddonServiceSKU]; exists {
+				addonProductID = id
+			}
+		}
+		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + link.Key})
+		_, err := tx.Exec(ctx, `
+			INSERT INTO product_spec_links (organization_id, product_id, spec_template_id, addon_service_product_id, is_required, is_active, sort_order, metadata)
+			VALUES ($1,$2,$3,$4,$5,true,$6,$7::jsonb)
+			ON CONFLICT ON CONSTRAINT uq_product_spec_links_scope DO UPDATE SET
+				addon_service_product_id = EXCLUDED.addon_service_product_id,
+				is_required = EXCLUDED.is_required,
+				is_active = true,
+				sort_order = EXCLUDED.sort_order,
+				metadata = EXCLUDED.metadata,
+				updated_at = CURRENT_TIMESTAMP`,
+			orgID, prodID, tmplID, addonProductID, link.IsRequired, link.SortOrder, meta,
+		)
+		if err != nil {
+			return fmt.Errorf("seed product_spec_link %s: %w", link.Key, err)
+		}
+	}
+
+	for _, bom := range bundle.BOMTemplates {
+		prodID, ok := productIDByKey[bom.ProductKey]
+		if !ok {
+			return fmt.Errorf("seed bom_template %s references missing product key %s", bom.Code, bom.ProductKey)
+		}
+		var outputUOMID any = nil
+		if bom.OutputUOMCode != "" {
+			if id, exists := uomIDByCode[bom.OutputUOMCode]; exists {
+				outputUOMID = id
+			}
+		}
+		outputQty := bom.OutputQuantity
+		if outputQty <= 0 {
+			outputQty = 1
+		}
+		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + bom.Key})
+		var bomID uuid.UUID
+		err := tx.QueryRow(ctx, `
+			INSERT INTO bom_templates (organization_id, product_id, code, name, version, is_default, output_quantity, output_uom_id, is_active, metadata)
+			VALUES ($1,$2,$3,$4,1,$5,$6,$7,true,$8::jsonb)
+			ON CONFLICT (organization_id, code, version) DO UPDATE SET
+				product_id = EXCLUDED.product_id,
+				name = EXCLUDED.name,
+				is_default = EXCLUDED.is_default,
+				output_quantity = EXCLUDED.output_quantity,
+				output_uom_id = EXCLUDED.output_uom_id,
+				is_active = true,
+				metadata = EXCLUDED.metadata
+			RETURNING id`,
+			orgID, prodID, bom.Code, bom.Name, bom.IsDefault, outputQty, outputUOMID, meta,
+		).Scan(&bomID)
+		if err != nil {
+			return fmt.Errorf("seed bom_template %s: %w", bom.Code, err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM bom_lines WHERE bom_template_id = $1 AND organization_id = $2`, bomID, orgID); err != nil {
+			return fmt.Errorf("reset bom_lines %s: %w", bom.Code, err)
+		}
+		for _, line := range bom.Lines {
+			compID, ok := productIDByKey[line.ComponentProductKey]
+			if !ok {
+				return fmt.Errorf("seed bom_line %s references missing component product key %s", bom.Code, line.ComponentProductKey)
+			}
+			var lineUOMID any = nil
+			if line.UOMCode != "" {
+				if id, exists := uomIDByCode[line.UOMCode]; exists {
+					lineUOMID = id
+				}
+			}
+			lineMeta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + bom.Key})
+			_, err := tx.Exec(ctx, `
+				INSERT INTO bom_lines (bom_template_id, organization_id, component_product_id, quantity, uom_id, scrap_percentage, is_optional, sort_order, metadata)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
+				bomID, orgID, compID, line.Quantity, lineUOMID, line.ScrapPercentage, line.IsOptional, line.SortOrder, lineMeta,
+			)
+			if err != nil {
+				return fmt.Errorf("seed bom_line %s: %w", bom.Code, err)
 			}
 		}
 	}

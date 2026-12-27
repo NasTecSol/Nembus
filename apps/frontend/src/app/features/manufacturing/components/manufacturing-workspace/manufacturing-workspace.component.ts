@@ -146,6 +146,7 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
                 <th>Qty</th>
                 <th>Stage</th>
                 <th>Status</th>
+                <th>Origin</th>
                 <th>Due Date</th>
                 <th>Service PO</th>
                 <th>Actions</th>
@@ -153,7 +154,7 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
             </thead>
             <tbody>
               <tr *ngIf="workOrders.length === 0">
-                <td colspan="9" class="empty-cell">No work orders found.</td>
+                <td colspan="10" class="empty-cell">No work orders found.</td>
               </tr>
               <tr *ngFor="let wo of workOrders" [class.selected-row]="activeWo?.id === wo.id">
                 <td>
@@ -164,6 +165,12 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
                 <td>{{ wo.quantity }}</td>
                 <td><span class="badge badge-stage">{{ stageName(wo.stage_code) }}</span></td>
                 <td><span class="badge">{{ wo.status }}</span></td>
+                <td>
+                  <span class="badge" [style.background]="(wo.metadata?.['origin_channel'] === 'storefront' || wo.metadata?.['origin'] === 'storefront') ? '#DBEAFE' : '#F1F5F9'"
+                    [style.color]="(wo.metadata?.['origin_channel'] === 'storefront' || wo.metadata?.['origin'] === 'storefront') ? '#1D4ED8' : '#475569'">
+                    {{ (wo.metadata?.['origin_channel'] || wo.metadata?.['origin'] || (wo.sales_order_id ? 'Sales Order' : 'POS Walk-In')) }}
+                  </span>
+                </td>
                 <td>{{ wo.due_date ? (wo.due_date | slice:0:10) : '-' }}</td>
                 <td>{{ wo.service_po_id ? ('PO #' + wo.service_po_id) : '-' }}</td>
                 <td>
@@ -179,6 +186,13 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
             <div>
               <h3>{{ activeWo.work_order_number }}</h3>
               <p class="muted">Product #{{ activeWo.product_id }} &bull; Qty {{ activeWo.quantity }} &bull; Stage: {{ stageName(activeWo.stage_code) }} &bull; Status: {{ activeWo.status }}</p>
+              <p class="muted" style="margin-top:4px;">
+                Origin: <strong>{{ (activeWo.metadata?.['origin_channel'] || activeWo.metadata?.['origin'] || (activeWo.sales_order_id ? 'Storefront/Sales Order' : 'POS Walk-In')) }}</strong>
+                &bull; Sales Order: {{ activeWo.sales_order_id || '-' }}
+                &bull; Customer: {{ activeWo.customer_id || '-' }}
+                &bull; Partner: {{ activeWo.partner_id ? ('#' + activeWo.partner_id) : '-' }}
+                &bull; Spec Profile: {{ activeWo.metadata?.['customer_spec_profile_id'] || '-' }}
+              </p>
             </div>
             <button type="button" class="link-btn" (click)="activeWo = null">Close</button>
           </div>
@@ -232,6 +246,48 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
                   <td>{{ h.to_status }}</td>
                   <td>{{ h.notes || '-' }}</td>
                   <td>{{ h.changed_at | slice:0:19 }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <div class="detail-header" style="margin-bottom:8px;">
+              <div>
+                <h4 style="margin:0;">Materials / BOM</h4>
+                <p class="muted">Readiness: <strong [style.color]="materialReadiness().tone">{{ materialReadiness().label }}</strong> &bull; {{ activeWoMaterials.length }} line(s)</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" (click)="explodeMaterials(false)" [disabled]="materialsBusy || !activeWo">Explode BOM</button>
+                <button type="button" class="btn btn-secondary" (click)="explodeMaterials(true)" [disabled]="materialsBusy || !activeWo">Explode + Reserve</button>
+                <button type="button" class="btn btn-primary" (click)="issueMaterials()" [disabled]="materialsBusy || !activeWo || activeWoMaterials.length === 0">Issue / Backflush</button>
+              </div>
+            </div>
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Planned</th>
+                  <th>Reserved</th>
+                  <th>Issued</th>
+                  <th>Unit Cost</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="activeWoMaterials.length === 0">
+                  <td colspan="7" class="empty-cell">No material plan yet. Use “Explode BOM” to generate component requirements.</td>
+                </tr>
+                <tr *ngFor="let m of activeWoMaterials">
+                  <td>#{{ m.component_product_id }} <span class="muted" *ngIf="m.component_variant_id">(v{{ m.component_variant_id }})</span></td>
+                  <td>{{ m.quantity_planned }}</td>
+                  <td>{{ m.quantity_reserved }}</td>
+                  <td>{{ m.quantity_issued }}</td>
+                  <td>{{ m.unit_cost }}</td>
+                  <td>{{ m.total_cost }}</td>
+                  <td><span class="badge" [style.background]="m.status === 'issued' || m.status === 'backflushed' ? '#DCFCE7' : (m.status === 'reserved' ? '#DBEAFE' : '#FEF3C7')"
+                    [style.color]="m.status === 'issued' || m.status === 'backflushed' ? '#166534' : (m.status === 'reserved' ? '#1D4ED8' : '#92400E')">{{ m.status }}</span></td>
                 </tr>
               </tbody>
             </table>
@@ -445,24 +501,48 @@ type SectionKey = 'work-orders' | 'spec-templates' | 'boms' | 'stages';
             </div>
           </div>
 
+          <div *ngIf="activeBomCost" style="margin-top:10px; padding:10px 12px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div><span class="muted">BOM Cost Rollup (qty {{ activeBomCost.requested_quantity || 1 }})</span></div>
+            <div style="font-weight:700; color:#0F172A;">Estimated Total: {{ activeBomCost.total_cost | number:'1.2-2' }}</div>
+          </div>
           <table class="data-table compact" style="margin-top: 12px;">
             <thead>
               <tr>
                 <th>Component Product</th>
                 <th>Quantity</th>
                 <th>Scrap %</th>
+                <th>Est. Unit Cost</th>
+                <th>Est. Line Cost</th>
+                <th>Stock/Cost Badge</th>
                 <th>Optional</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngIf="bomLines.length === 0">
-                <td colspan="5" class="empty-cell">No component lines yet.</td>
+                <td colspan="8" class="empty-cell">No component lines yet.</td>
               </tr>
               <tr *ngFor="let line of bomLines">
                 <td>#{{ line.component_product_id }}</td>
                 <td>{{ line.quantity }}</td>
                 <td>{{ line.scrap_percentage }}%</td>
+                <td>
+                  <ng-container *ngFor="let c of (activeBomCost?.lines || [])">
+                    <span *ngIf="c.component_product_id === line.component_product_id">{{ c.unit_cost | number:'1.2-2' }}</span>
+                  </ng-container>
+                </td>
+                <td>
+                  <ng-container *ngFor="let c of (activeBomCost?.lines || [])">
+                    <span *ngIf="c.component_product_id === line.component_product_id">{{ c.line_cost | number:'1.2-2' }}</span>
+                  </ng-container>
+                </td>
+                <td>
+                  <ng-container *ngFor="let c of (activeBomCost?.lines || [])">
+                    <span *ngIf="c.component_product_id === line.component_product_id" class="badge" [style.background]="(c.unit_cost || 0) > 0 ? '#DCFCE7' : '#FEF3C7'" [style.color]="(c.unit_cost || 0) > 0 ? '#166534' : '#92400E'">
+                      {{ (c.unit_cost || 0) > 0 ? 'Costed' : 'No Cost' }}
+                    </span>
+                  </ng-container>
+                </td>
                 <td>{{ line.is_optional ? 'Yes' : 'No' }}</td>
                 <td>
                   <button type="button" class="link-btn danger" (click)="deleteBOMLine(line.id)">Delete</button>
@@ -619,6 +699,8 @@ export class ManufacturingWorkspaceComponent implements OnInit {
   transitionTarget = '';
   transitionNotes = '';
   transitionNotify = false;
+  activeWoMaterials: any[] = [];
+  materialsBusy = false;
   newWo: any = { product_id: null, quantity: 1, store_id: null, due_date: '', price_adjustment: 0, notes: '' };
   batchPo = { store_id: 0, partner_id: 0 };
 
@@ -641,6 +723,7 @@ export class ManufacturingWorkspaceComponent implements OnInit {
   activeBom: BOMTemplate | null = null;
   bomLines: BOMLine[] = [];
   newBomLine: any = { component_product_id: null, quantity: 1, scrap_percentage: 0 };
+  activeBomCost: any = null;
 
   // Stages UI state
   showCreateStageForm = false;
@@ -744,6 +827,7 @@ export class ManufacturingWorkspaceComponent implements OnInit {
   inspectWorkOrder(wo: WorkOrder): void {
     this.activeWo = wo;
     this.activeWoHistory = [];
+    this.activeWoMaterials = [];
     this.transitionTarget = '';
     this.transitionNotes = '';
     this.api.getWorkOrder(wo.id).subscribe({
@@ -753,6 +837,56 @@ export class ManufacturingWorkspaceComponent implements OnInit {
       },
       error: (err) => this.handleError(err, 'Failed to load work order details'),
     });
+    this.loadWorkOrderMaterials(wo.id);
+  }
+
+  loadWorkOrderMaterials(woId: string): void {
+    this.api.getWorkOrderMaterials(woId).subscribe({
+      next: (rows) => (this.activeWoMaterials = rows || []),
+      error: () => (this.activeWoMaterials = []),
+    });
+  }
+
+  explodeMaterials(reserve: boolean): void {
+    if (!this.activeWo) return;
+    this.materialsBusy = true;
+    this.api.explodeWorkOrderMaterials(this.activeWo.id, {
+      store_id: this.activeWo.store_id || undefined,
+      reserve,
+      replace: false,
+    }).subscribe({
+      next: () => {
+        this.materialsBusy = false;
+        this.successMessage = reserve ? 'BOM exploded and materials reserved.' : 'BOM exploded into material plan.';
+        this.loadWorkOrderMaterials(this.activeWo!.id);
+      },
+      error: (err) => { this.materialsBusy = false; this.handleError(err, 'Failed to explode BOM'); },
+    });
+  }
+
+  issueMaterials(): void {
+    if (!this.activeWo) return;
+    this.materialsBusy = true;
+    this.api.issueWorkOrderMaterials(this.activeWo.id, {
+      store_id: this.activeWo.store_id || undefined,
+      backflush: true,
+    }).subscribe({
+      next: () => {
+        this.materialsBusy = false;
+        this.successMessage = 'Materials issued/backflushed for work order.';
+        this.loadWorkOrderMaterials(this.activeWo!.id);
+      },
+      error: (err) => { this.materialsBusy = false; this.handleError(err, 'Failed to issue materials'); },
+    });
+  }
+
+  materialReadiness(): { label: string; tone: string } {
+    if (!this.activeWoMaterials || this.activeWoMaterials.length === 0) return { label: 'No Plan', tone: '#64748b' };
+    const anyShort = this.activeWoMaterials.some((m: any) => (m.status || '') === 'planned');
+    const allIssued = this.activeWoMaterials.length > 0 && this.activeWoMaterials.every((m: any) => ['issued','backflushed'].includes(m.status));
+    if (allIssued) return { label: 'Issued', tone: '#166534' };
+    if (anyShort) return { label: 'Planned', tone: '#b45309' };
+    return { label: 'Reserved/Ready', tone: '#1d4ed8' };
   }
 
   stageName(code: string): string {
@@ -965,9 +1099,18 @@ export class ManufacturingWorkspaceComponent implements OnInit {
 
   selectBOM(bom: BOMTemplate): void {
     this.activeBom = bom;
+    this.activeBomCost = null;
     this.api.listBOMLines(bom.id).subscribe({
       next: (lines) => (this.bomLines = lines),
       error: (err) => this.handleError(err, 'Failed to load BOM lines'),
+    });
+    this.loadBOMCostEstimate(bom.id);
+  }
+
+  loadBOMCostEstimate(bomId: string): void {
+    this.api.getBOMCostEstimate(bomId, 1).subscribe({
+      next: (res) => (this.activeBomCost = res),
+      error: () => (this.activeBomCost = null),
     });
   }
 

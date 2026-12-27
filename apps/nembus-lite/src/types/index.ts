@@ -174,10 +174,13 @@ export interface WorkOrder {
   product_name?: string;
   sales_order_id?: string;
   sales_order_number?: string;
+  store_id?: number | null;
   quantity?: number;
   due_date?: string;
   assigned_partner_name?: string;
+  partner_id?: number | null;
   spec_snapshot?: Record<string, any> | null;
+  metadata?: Record<string, any> | null;
   notes?: string;
   updated_at?: string;
 }

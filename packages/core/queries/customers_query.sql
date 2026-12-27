@@ -113,3 +113,19 @@ SELECT id, name, loyalty_points, loyalty_tier
 FROM customers
 WHERE id = $1;
 
+
+-- name: ListCustomersFiltered :many
+-- Optional list with filters: organization_id (0 = all), has_balance
+-- (-1 = any, 1 = has outstanding balance, 0 = no outstanding balance),
+-- origin_channel ('' = any), search ('' = any), page/limit pagination.
+SELECT * FROM customers
+WHERE ($1::int = 0 OR organization_id = $1)
+  AND (
+    $2::int = -1
+    OR ($2::int = 1 AND outstanding_balance > 0)
+    OR ($2::int = 0 AND outstanding_balance <= 0)
+  )
+  AND ($3::text = '' OR origin_channel = $3)
+  AND ($4::text = '' OR (name || ' ' || coalesce(customer_code, '') || ' ' || coalesce(email, '')) ILIKE '%' || $4 || '%')
+ORDER BY name
+LIMIT $5 OFFSET $6;

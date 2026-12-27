@@ -53,10 +53,39 @@ func storefrontSlugify(s string) string {
 	return strings.Trim(b.String(), "-")
 }
 
+func storefrontProductByID(ctx context.Context, repo *repository.Queries, orgID int32, id int64) (repository.Product, bool) {
+	if id <= 0 || id > 2147483647 {
+		return repository.Product{}, false
+	}
+	p, err := repo.GetProduct(ctx, int32(id))
+	if err != nil || p.OrganizationID != orgID || (p.IsActive.Valid && !p.IsActive.Bool) {
+		return repository.Product{}, false
+	}
+	return p, true
+}
+
 func resolveStorefrontProduct(ctx context.Context, repo *repository.Queries, orgID int32, slug string) (repository.Product, bool) {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
 		return repository.Product{}, false
+	}
+	// 1. Direct numeric product_id.
+	if id, err := strconv.ParseInt(slug, 10, 32); err == nil && id > 0 {
+		if p, ok := storefrontProductByID(ctx, repo, orgID, id); ok {
+			return p, true
+		}
+	}
+	// 2. Trailing numeric product_id from storefront URLs like
+	//    `${slugify(name)}-${id}` (Hunar-store Product.slug contract).
+	if idx := strings.LastIndex(slug, "-"); idx > 0 && idx < len(slug)-1 {
+		if id, err := strconv.ParseInt(slug[idx+1:], 10, 32); err == nil && id > 0 {
+			if p, ok := storefrontProductByID(ctx, repo, orgID, id); ok {
+				prefix := storefrontSlugify(slug[:idx])
+				if prefix == "" || storefrontSlugify(p.Name) == prefix || storefrontSlugify(p.Sku) == prefix {
+					return p, true
+				}
+			}
+		}
 	}
 	candidates := []string{slug, strings.ToUpper(slug), strings.ReplaceAll(slug, "-", " ")}
 	for _, sku := range candidates {
@@ -155,33 +184,25 @@ func (h *StorefrontManufacturingHandler) GetProductSpecs(c *gin.Context) {
 	})
 }
 
-// storefrontCustomer resolves the customer identity supplied by the storefront
-// client (X-Customer-ID UUID or X-Customer-Code) and verifies org ownership.
+// storefrontCustomer resolves the customer identity from the authenticated
+// storefront_customer JWT (set by StorefrontCustomerAuth middleware) and
+// verifies org ownership. This replaces the deprecated spoofable
+// X-Customer-ID / X-Customer-Code headers.
 func storefrontCustomer(c *gin.Context, repo *repository.Queries, orgID int32) (*repository.Customer, bool) {
-	rawID := strings.TrimSpace(c.GetHeader("X-Customer-ID"))
-	rawCode := strings.TrimSpace(c.GetHeader("X-Customer-Code"))
-	if rawCode == "" {
-		rawCode = strings.TrimSpace(c.GetHeader("X-Customer-Number"))
-	}
-	if rawID == "" && rawCode == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: customer identity required (X-Customer-ID or X-Customer-Code)"})
+	// Extract customer identity from JWT claims set by StorefrontCustomerAuth
+	customerID, _ := c.Get("customer_id")
+	if customerID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: customer identity not found in JWT claims"})
 		return nil, false
 	}
-	var cust repository.Customer
-	var err error
-	if rawID != "" {
-		id, pErr := uuid.Parse(rawID)
-		if pErr != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: invalid X-Customer-ID"})
-			return nil, false
-		}
-		cust, err = repo.GetCustomer(c.Request.Context(), id)
-	} else {
-		cust, err = repo.GetCustomerByCode(c.Request.Context(), repository.GetCustomerByCodeParams{
-			OrganizationID: orgID,
-			CustomerCode:   rawCode,
-		})
+
+	custID, ok := customerID.(string)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: invalid customer ID in token"})
+		return nil, false
 	}
+
+	cust, err := repo.GetCustomer(c.Request.Context(), uuid.MustParse(custID))
 	if err != nil || cust.OrganizationID != orgID || (cust.IsActive.Valid && !cust.IsActive.Bool) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "customer not found"})
 		return nil, false

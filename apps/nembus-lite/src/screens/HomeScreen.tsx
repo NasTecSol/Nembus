@@ -88,6 +88,11 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 <Text style={styles.badgeText}>{approvals.length}</Text>
               </View>
             ) : null}
+            {catalog.featureFlags.storefront ? (
+              <View style={styles.storefrontBadge}>
+                <Text style={styles.badgeText}>S</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         </View>
 
@@ -324,4 +329,13 @@ const styles = StyleSheet.create({
   sheetPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   cancelBtn: { alignItems: 'center', paddingTop: 14 },
   cancelText: { fontSize: 14, fontWeight: '600', color: '#64748B' },
+  storefrontBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3B82F6',
+    borderRadius: 999,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    marginLeft: 8,
+  },
 });

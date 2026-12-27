@@ -842,40 +842,58 @@ type Currency struct {
 }
 
 type Customer struct {
-	ID                 uuid.UUID        `json:"id"`
-	OrganizationID     int32            `json:"organization_id"`
-	CustomerCode       string           `json:"customer_code"`
-	Name               string           `json:"name"`
-	Email              pgtype.Text      `json:"email"`
-	Phone              pgtype.Text      `json:"phone"`
-	Address            pgtype.Text      `json:"address"`
-	CustomerType       pgtype.Text      `json:"customer_type"`
-	PriceListID        pgtype.Int4      `json:"price_list_id"`
-	CreditLimit        pgtype.Numeric   `json:"credit_limit"`
-	OutstandingBalance pgtype.Numeric   `json:"outstanding_balance"`
-	LoyaltyPoints      pgtype.Numeric   `json:"loyalty_points"`
-	LoyaltyTier        pgtype.Text      `json:"loyalty_tier"`
-	IsActive           pgtype.Bool      `json:"is_active"`
-	Metadata           json.RawMessage  `json:"metadata"`
-	CreatedAt          pgtype.Timestamp `json:"created_at"`
-	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
+	ID                    uuid.UUID          `json:"id"`
+	OrganizationID        int32              `json:"organization_id"`
+	CustomerCode          string             `json:"customer_code"`
+	Name                  string             `json:"name"`
+	Email                 pgtype.Text        `json:"email"`
+	EmailLower            string             `json:"email_lower"`
+	Phone                 pgtype.Text        `json:"phone"`
+	PhoneE164             string             `json:"phone_e164"`
+	Address               pgtype.Text        `json:"address"`
+	CustomerType          pgtype.Text        `json:"customer_type"`
+	OriginChannel         string             `json:"origin_channel"`
+	PriceListID           pgtype.Int4        `json:"price_list_id"`
+	CreditLimit           pgtype.Numeric     `json:"credit_limit"`
+	OutstandingBalance    pgtype.Numeric     `json:"outstanding_balance"`
+	LoyaltyPoints         pgtype.Numeric     `json:"loyalty_points"`
+	LoyaltyTier           pgtype.Text        `json:"loyalty_tier"`
+	IsActive              pgtype.Bool        `json:"is_active"`
+	PhoneVerifiedAt       pgtype.Timestamptz `json:"phone_verified_at"`
+	LastStorefrontLoginAt pgtype.Timestamptz `json:"last_storefront_login_at"`
+	Metadata              json.RawMessage    `json:"metadata"`
+	CreatedAt             pgtype.Timestamp   `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp   `json:"updated_at"`
 }
 
 type CustomerAddress struct {
-	ID          int32            `json:"id"`
-	CustomerID  uuid.UUID        `json:"customer_id"`
-	AddressType string           `json:"address_type"`
-	AddressLine pgtype.Text      `json:"address_line"`
-	Street      pgtype.Text      `json:"street"`
-	City        pgtype.Text      `json:"city"`
-	Country     pgtype.Text      `json:"country"`
-	PostalCode  pgtype.Text      `json:"postal_code"`
-	State       pgtype.Text      `json:"state"`
-	Phone       pgtype.Text      `json:"phone"`
-	IsDefault   pgtype.Bool      `json:"is_default"`
-	Metadata    json.RawMessage  `json:"metadata"`
-	CreatedAt   pgtype.Timestamp `json:"created_at"`
-	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
+	ID             uuid.UUID        `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	CustomerID     uuid.UUID        `json:"customer_id"`
+	AddressType    string           `json:"address_type"`
+	Street         pgtype.Text      `json:"street"`
+	City           pgtype.Text      `json:"city"`
+	State          pgtype.Text      `json:"state"`
+	ZipCode        pgtype.Text      `json:"zip_code"`
+	CountryCode    pgtype.Text      `json:"country_code"`
+	IsPrimary      pgtype.Bool      `json:"is_primary"`
+	IsVerified     pgtype.Bool      `json:"is_verified"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type CustomerOtpChallenge struct {
+	ID             uuid.UUID          `json:"id"`
+	OrganizationID int32              `json:"organization_id"`
+	CustomerID     uuid.UUID          `json:"customer_id"`
+	Challenge      string             `json:"challenge"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	Attempts       int32              `json:"attempts"`
+	MaxAttempts    int32              `json:"max_attempts"`
+	IsVerified     pgtype.Bool        `json:"is_verified"`
+	CreatedAt      pgtype.Timestamp   `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp   `json:"updated_at"`
 }
 
 type CustomerPayment struct {
@@ -893,6 +911,19 @@ type CustomerPayment struct {
 	Notes            pgtype.Text      `json:"notes"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
+}
+
+type CustomerSession struct {
+	ID             uuid.UUID          `json:"id"`
+	OrganizationID int32              `json:"organization_id"`
+	CustomerID     uuid.UUID          `json:"customer_id"`
+	SessionToken   string             `json:"session_token"`
+	RefreshToken   pgtype.Text        `json:"refresh_token"`
+	IpAddress      *netip.Addr        `json:"ip_address"`
+	UserAgent      pgtype.Text        `json:"user_agent"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	CreatedAt      pgtype.Timestamp   `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp   `json:"updated_at"`
 }
 
 type CustomerSpecProfile struct {
@@ -3135,18 +3166,26 @@ type StoreReceiptSetting struct {
 }
 
 type StorefrontApp struct {
-	ID             int32            `json:"id"`
-	TenantID       uuid.UUID        `json:"tenant_id"`
-	OrganizationID int32            `json:"organization_id"`
-	Name           string           `json:"name"`
-	ApiKeyHash     string           `json:"api_key_hash"`
-	ApiKeyPrefix   string           `json:"api_key_prefix"`
-	Scopes         []string         `json:"scopes"`
-	AllowedOrigins []string         `json:"allowed_origins"`
-	IsActive       bool             `json:"is_active"`
-	LastUsedAt     pgtype.Timestamp `json:"last_used_at"`
-	CreatedAt      pgtype.Timestamp `json:"created_at"`
-	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+	ID                    int32            `json:"id"`
+	TenantID              uuid.UUID        `json:"tenant_id"`
+	OrganizationID        int32            `json:"organization_id"`
+	Name                  string           `json:"name"`
+	ApiKeyHash            string           `json:"api_key_hash"`
+	ApiKeyPrefix          string           `json:"api_key_prefix"`
+	Scopes                []string         `json:"scopes"`
+	AllowedOrigins        []string         `json:"allowed_origins"`
+	IsActive              bool             `json:"is_active"`
+	LastUsedAt            pgtype.Timestamp `json:"last_used_at"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+	StoreID               pgtype.Int4      `json:"store_id"`
+	DefaultPriceListID    pgtype.Int4      `json:"default_price_list_id"`
+	ChannelType           string           `json:"channel_type"`
+	DefaultCurrency       string           `json:"default_currency"`
+	AllowedCurrencies     []string         `json:"allowed_currencies"`
+	AllowedPaymentMethods []string         `json:"allowed_payment_methods"`
+	WhatsappOtpEnabled    bool             `json:"whatsapp_otp_enabled"`
+	Metadata              json.RawMessage  `json:"metadata"`
 }
 
 type Submenu struct {
@@ -3879,6 +3918,32 @@ type WorkOrder struct {
 	CreatedBy             pgtype.Int4      `json:"created_by"`
 	CreatedAt             pgtype.Timestamp `json:"created_at"`
 	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+}
+
+type WorkOrderMaterialIssue struct {
+	ID                 uuid.UUID        `json:"id"`
+	OrganizationID     int32            `json:"organization_id"`
+	WorkOrderID        uuid.UUID        `json:"work_order_id"`
+	BomLineID          pgtype.UUID      `json:"bom_line_id"`
+	ProductID          int32            `json:"product_id"`
+	ProductVariantID   pgtype.Int4      `json:"product_variant_id"`
+	StoreID            pgtype.Int4      `json:"store_id"`
+	UomID              pgtype.Int4      `json:"uom_id"`
+	QuantityPlanned    pgtype.Numeric   `json:"quantity_planned"`
+	QuantityReserved   pgtype.Numeric   `json:"quantity_reserved"`
+	QuantityIssued     pgtype.Numeric   `json:"quantity_issued"`
+	QuantityScrapped   pgtype.Numeric   `json:"quantity_scrapped"`
+	UnitCost           pgtype.Numeric   `json:"unit_cost"`
+	TotalCost          pgtype.Numeric   `json:"total_cost"`
+	StockReservationID pgtype.Int4      `json:"stock_reservation_id"`
+	StockMovementID    pgtype.UUID      `json:"stock_movement_id"`
+	Status             string           `json:"status"`
+	IssuedAt           pgtype.Timestamp `json:"issued_at"`
+	IssuedBy           pgtype.Int4      `json:"issued_by"`
+	Notes              pgtype.Text      `json:"notes"`
+	Metadata           json.RawMessage  `json:"metadata"`
+	CreatedAt          pgtype.Timestamp `json:"created_at"`
+	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
 }
 
 type WorkOrderStage struct {

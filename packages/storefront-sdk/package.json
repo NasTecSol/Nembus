@@ -1,0 +1,27 @@
+{
+  "name": "@nembus/storefront-sdk",
+  "version": "1.0.0",
+  "description": "Nembus Storefront SDK - zero-UI TypeScript SDK for headless storefront clients, initialized with { baseUrl, storefrontKey }",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "private": true,
+  "scripts": {
+    "build": "tsc build --project tsconfig.json",
+    "test": "echo 'No tests yet'"
+  },
+  "keywords": [
+    "nembus",
+    "storefront",
+    "sdk",
+    "headless",
+    "e-commerce"
+  ],
+  "author": "Nembus",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "axios": "^1.23.0"
+  }
+}

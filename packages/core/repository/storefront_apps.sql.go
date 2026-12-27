@@ -7,6 +7,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,7 +27,7 @@ INSERT INTO storefront_apps (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, true
 )
-RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at
+RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata
 `
 
 type CreateStorefrontAppParams struct {
@@ -68,6 +69,14 @@ func (q *Queries) CreateStorefrontApp(ctx context.Context, arg CreateStorefrontA
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StoreID,
+		&i.DefaultPriceListID,
+		&i.ChannelType,
+		&i.DefaultCurrency,
+		&i.AllowedCurrencies,
+		&i.AllowedPaymentMethods,
+		&i.WhatsappOtpEnabled,
+		&i.Metadata,
 	)
 	return i, err
 }
@@ -76,7 +85,7 @@ const deactivateStorefrontApp = `-- name: DeactivateStorefrontApp :one
 UPDATE storefront_apps
 SET is_active = false, updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at
+RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata
 `
 
 func (q *Queries) DeactivateStorefrontApp(ctx context.Context, id int32) (StorefrontApp, error) {
@@ -95,6 +104,14 @@ func (q *Queries) DeactivateStorefrontApp(ctx context.Context, id int32) (Storef
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StoreID,
+		&i.DefaultPriceListID,
+		&i.ChannelType,
+		&i.DefaultCurrency,
+		&i.AllowedCurrencies,
+		&i.AllowedPaymentMethods,
+		&i.WhatsappOtpEnabled,
+		&i.Metadata,
 	)
 	return i, err
 }
@@ -110,7 +127,7 @@ func (q *Queries) DeleteStorefrontApp(ctx context.Context, id int32) error {
 }
 
 const getStorefrontAppByID = `-- name: GetStorefrontAppByID :one
-SELECT id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at FROM storefront_apps
+SELECT id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata FROM storefront_apps
 WHERE id = $1 AND tenant_id = $2
 `
 
@@ -135,13 +152,21 @@ func (q *Queries) GetStorefrontAppByID(ctx context.Context, arg GetStorefrontApp
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StoreID,
+		&i.DefaultPriceListID,
+		&i.ChannelType,
+		&i.DefaultCurrency,
+		&i.AllowedCurrencies,
+		&i.AllowedPaymentMethods,
+		&i.WhatsappOtpEnabled,
+		&i.Metadata,
 	)
 	return i, err
 }
 
 const getStorefrontAppByKeyHash = `-- name: GetStorefrontAppByKeyHash :one
 SELECT
-    sa.id, sa.tenant_id, sa.organization_id, sa.name, sa.api_key_hash, sa.api_key_prefix, sa.scopes, sa.allowed_origins, sa.is_active, sa.last_used_at, sa.created_at, sa.updated_at,
+    sa.id, sa.tenant_id, sa.organization_id, sa.name, sa.api_key_hash, sa.api_key_prefix, sa.scopes, sa.allowed_origins, sa.is_active, sa.last_used_at, sa.created_at, sa.updated_at, sa.store_id, sa.default_price_list_id, sa.channel_type, sa.default_currency, sa.allowed_currencies, sa.allowed_payment_methods, sa.whatsapp_otp_enabled, sa.metadata,
     t.slug AS tenant_slug
 FROM storefront_apps sa
 JOIN tenants t ON t.id = sa.tenant_id
@@ -149,19 +174,27 @@ WHERE sa.api_key_hash = $1
 `
 
 type GetStorefrontAppByKeyHashRow struct {
-	ID             int32            `json:"id"`
-	TenantID       uuid.UUID        `json:"tenant_id"`
-	OrganizationID int32            `json:"organization_id"`
-	Name           string           `json:"name"`
-	ApiKeyHash     string           `json:"api_key_hash"`
-	ApiKeyPrefix   string           `json:"api_key_prefix"`
-	Scopes         []string         `json:"scopes"`
-	AllowedOrigins []string         `json:"allowed_origins"`
-	IsActive       bool             `json:"is_active"`
-	LastUsedAt     pgtype.Timestamp `json:"last_used_at"`
-	CreatedAt      pgtype.Timestamp `json:"created_at"`
-	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
-	TenantSlug     string           `json:"tenant_slug"`
+	ID                    int32            `json:"id"`
+	TenantID              uuid.UUID        `json:"tenant_id"`
+	OrganizationID        int32            `json:"organization_id"`
+	Name                  string           `json:"name"`
+	ApiKeyHash            string           `json:"api_key_hash"`
+	ApiKeyPrefix          string           `json:"api_key_prefix"`
+	Scopes                []string         `json:"scopes"`
+	AllowedOrigins        []string         `json:"allowed_origins"`
+	IsActive              bool             `json:"is_active"`
+	LastUsedAt            pgtype.Timestamp `json:"last_used_at"`
+	CreatedAt             pgtype.Timestamp `json:"created_at"`
+	UpdatedAt             pgtype.Timestamp `json:"updated_at"`
+	StoreID               pgtype.Int4      `json:"store_id"`
+	DefaultPriceListID    pgtype.Int4      `json:"default_price_list_id"`
+	ChannelType           string           `json:"channel_type"`
+	DefaultCurrency       string           `json:"default_currency"`
+	AllowedCurrencies     []string         `json:"allowed_currencies"`
+	AllowedPaymentMethods []string         `json:"allowed_payment_methods"`
+	WhatsappOtpEnabled    bool             `json:"whatsapp_otp_enabled"`
+	Metadata              json.RawMessage  `json:"metadata"`
+	TenantSlug            string           `json:"tenant_slug"`
 }
 
 // Authenticate a storefront key and resolve its tenant slug in one round-trip.
@@ -181,13 +214,21 @@ func (q *Queries) GetStorefrontAppByKeyHash(ctx context.Context, apiKeyHash stri
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StoreID,
+		&i.DefaultPriceListID,
+		&i.ChannelType,
+		&i.DefaultCurrency,
+		&i.AllowedCurrencies,
+		&i.AllowedPaymentMethods,
+		&i.WhatsappOtpEnabled,
+		&i.Metadata,
 		&i.TenantSlug,
 	)
 	return i, err
 }
 
 const listStorefrontAppsByTenant = `-- name: ListStorefrontAppsByTenant :many
-SELECT id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at FROM storefront_apps
+SELECT id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata FROM storefront_apps
 WHERE tenant_id = $1
 ORDER BY created_at DESC
 `
@@ -214,6 +255,14 @@ func (q *Queries) ListStorefrontAppsByTenant(ctx context.Context, tenantID uuid.
 			&i.LastUsedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.StoreID,
+			&i.DefaultPriceListID,
+			&i.ChannelType,
+			&i.DefaultCurrency,
+			&i.AllowedCurrencies,
+			&i.AllowedPaymentMethods,
+			&i.WhatsappOtpEnabled,
+			&i.Metadata,
 		); err != nil {
 			return nil, err
 		}
@@ -223,6 +272,47 @@ func (q *Queries) ListStorefrontAppsByTenant(ctx context.Context, tenantID uuid.
 		return nil, err
 	}
 	return items, nil
+}
+
+const rotateStorefrontApp = `-- name: RotateStorefrontApp :one
+UPDATE storefront_apps
+SET is_active = false, api_key_hash = $2, api_key_prefix = $3, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata
+`
+
+type RotateStorefrontAppParams struct {
+	ID           int32  `json:"id"`
+	ApiKeyHash   string `json:"api_key_hash"`
+	ApiKeyPrefix string `json:"api_key_prefix"`
+}
+
+func (q *Queries) RotateStorefrontApp(ctx context.Context, arg RotateStorefrontAppParams) (StorefrontApp, error) {
+	row := q.db.QueryRow(ctx, rotateStorefrontApp, arg.ID, arg.ApiKeyHash, arg.ApiKeyPrefix)
+	var i StorefrontApp
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.OrganizationID,
+		&i.Name,
+		&i.ApiKeyHash,
+		&i.ApiKeyPrefix,
+		&i.Scopes,
+		&i.AllowedOrigins,
+		&i.IsActive,
+		&i.LastUsedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StoreID,
+		&i.DefaultPriceListID,
+		&i.ChannelType,
+		&i.DefaultCurrency,
+		&i.AllowedCurrencies,
+		&i.AllowedPaymentMethods,
+		&i.WhatsappOtpEnabled,
+		&i.Metadata,
+	)
+	return i, err
 }
 
 const touchStorefrontAppLastUsed = `-- name: TouchStorefrontAppLastUsed :exec

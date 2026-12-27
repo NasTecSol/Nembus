@@ -346,6 +346,49 @@ func (uc *CustomerUseCase) ListCustomers(ctx context.Context, organizationID int
 	return utils.NewResponse(utils.CodeOK, "customers fetched successfully", out)
 }
 
+// CustomerListFilter carries the optional filters for customer list queries.
+// HasBalance: -1 = any, 1 = has outstanding balance, 0 = no outstanding balance.
+type CustomerListFilter struct {
+	OrganizationID int32
+	HasBalance     int32
+	OriginChannel  string
+	Search         string
+	Page           int32
+	Limit          int32
+}
+
+func (uc *CustomerUseCase) ListCustomersFiltered(ctx context.Context, filter CustomerListFilter) *repository.Response {
+	if uc.repo == nil {
+		return utils.NewResponse(utils.CodeError, "repository not set", nil)
+	}
+	if filter.Limit <= 0 {
+		filter.Limit = 30
+	}
+	if filter.Page <= 0 {
+		filter.Page = 1
+	}
+	offset := (filter.Page - 1) * filter.Limit
+
+	customers, err := uc.repo.ListCustomersFiltered(ctx, repository.ListCustomersFilteredParams{
+		Column1: filter.OrganizationID,
+		Column2: filter.HasBalance,
+		Column3: filter.OriginChannel,
+		Column4: filter.Search,
+		Limit:   filter.Limit,
+		Offset:  offset,
+	})
+	if err != nil {
+		return utils.NewResponse(utils.CodeError, err.Error(), nil)
+	}
+
+	out := make([]CustomerOutput, len(customers))
+	for i := range customers {
+		out[i] = customerToOutput(customers[i])
+	}
+
+	return utils.NewResponse(utils.CodeOK, "customers fetched successfully", out)
+}
+
 func (uc *CustomerUseCase) ListActiveCustomers(ctx context.Context, organizationID int32) *repository.Response {
 	if uc.repo == nil {
 		return utils.NewResponse(utils.CodeError, "repository not set", nil)

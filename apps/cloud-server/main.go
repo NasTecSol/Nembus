@@ -444,6 +444,11 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	storefrontAppsHandler := handler.NewStorefrontAppsHandler(usecase.NewStorefrontAppsUseCase(masterRepo))
 	router.RegisterStorefrontAppsAdminRoutes(api, storefrontAppsHandler)
 
+	// [NEW] Register storefront customer auth routes
+	storefrontAuthUC := usecase.NewStorefrontAuthUsecase()
+	storefrontAuthHandler := handler.NewStorefrontAuthHandler(storefrontAuthUC)
+	router.RegisterStorefrontAuthRoutes(r, masterRepo, tenantManager, storefrontAuthHandler)
+
 	return r
 }
 

@@ -241,3 +241,19 @@ func (h *BOMHandler) DeleteBOMLine(c *gin.Context) {
 	resp := h.useCase.WithRepository(repo).DeleteBOMLine(c.Request.Context(), orgID, id)
 	c.JSON(resp.StatusCode, resp)
 }
+
+// GetBOMCostEstimate handles GET /api/v1/boms/:id/cost-estimate?quantity=.
+func (h *BOMHandler) GetBOMCostEstimate(c *gin.Context) {
+	orgID, ok := tenantOrgID(c)
+	if !ok { return }
+	repo := h.getRepo(c)
+	if repo == nil { return }
+	id, ok := parseUUIDParam(c, "id")
+	if !ok { return }
+	qty := 1.0
+	if raw := c.Query("quantity"); raw != "" {
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 { qty = v }
+	}
+	resp := h.useCase.WithRepository(repo).GetBOMCostEstimate(c.Request.Context(), orgID, id, qty)
+	c.JSON(resp.StatusCode, resp)
+}

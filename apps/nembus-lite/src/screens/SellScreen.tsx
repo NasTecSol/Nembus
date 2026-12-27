@@ -41,6 +41,8 @@ export const SellScreen: React.FC = () => {
   const [payMethod, setPayMethod] = useState('Cash');
   const [discountPct, setDiscountPct] = useState(0);
   const [cashReceived, setCashReceived] = useState(100);
+  const [specModal, setSpecModal] = useState<{ open: boolean; productId: number; productName: string; note: string }>({ open: false, productId: 0, productName: '', note: '' });
+  const [specNotes, setSpecNotes] = useState<Record<number, string>>({});
   const [pinModal, setPinModal] = useState<{ open: boolean; reason: string; onOk: () => void }>({
     open: false,
     reason: '',
@@ -142,33 +144,44 @@ export const SellScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
               <View style={styles.tileFooter}>
-                <Text style={styles.tilePrice}>
-                  {catalog.currency} {item.price}
-                </Text>
-                {line ? (
-                  <View style={styles.stepper}>
-                    <TouchableOpacity
-                      onPress={() => stepCart(item.id, -1)}
-                      style={styles.stepBtn}
-                    >
-                      <Text style={styles.stepTxt}>-</Text>
-                    </TouchableOpacity>
-                    <Text style={styles.qtyTxt}>{line.qty}</Text>
-                    <TouchableOpacity
-                      onPress={() => stepCart(item.id, 1)}
-                      style={[styles.stepBtn, { backgroundColor: catalog.theme.primary }]}
-                    >
-                      <Text style={[styles.stepTxt, { color: '#FFFFFF' }]}>+</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
+                <View>
+                  <Text style={styles.tilePrice}>
+                    {catalog.currency} {item.price}
+                  </Text>
+                  {specNotes[item.id] ? <Text style={styles.specBadge}>Spec saved</Text> : null}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
                   <TouchableOpacity
-                    onPress={() => addToCart(item)}
-                    style={[styles.addBtn, { backgroundColor: '#CCFBF1' }]}
+                    onPress={() => setSpecModal({ open: true, productId: item.id, productName: item.name, note: specNotes[item.id] || '' })}
+                    style={styles.specBtn}
                   >
-                    <Text style={[styles.stepTxt, { color: catalog.theme.primary }]}>+</Text>
+                    <Text style={styles.specBtnTxt}>Spec</Text>
                   </TouchableOpacity>
-                )}
+                  {line ? (
+                    <View style={styles.stepper}>
+                      <TouchableOpacity
+                        onPress={() => stepCart(item.id, -1)}
+                        style={styles.stepBtn}
+                      >
+                        <Text style={styles.stepTxt}>-</Text>
+                      </TouchableOpacity>
+                      <Text style={styles.qtyTxt}>{line.qty}</Text>
+                      <TouchableOpacity
+                        onPress={() => stepCart(item.id, 1)}
+                        style={[styles.stepBtn, { backgroundColor: catalog.theme.primary }]}
+                      >
+                        <Text style={[styles.stepTxt, { color: '#FFFFFF' }]}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      onPress={() => addToCart(item)}
+                      style={[styles.addBtn, { backgroundColor: '#CCFBF1' }]}
+                    >
+                      <Text style={[styles.stepTxt, { color: catalog.theme.primary }]}>+</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             </View>
           );
@@ -382,6 +395,35 @@ export const SellScreen: React.FC = () => {
         </View>
       </Modal>
 
+      <Modal visible={specModal.open} transparent animationType="slide" onRequestClose={() => setSpecModal({ open: false, productId: 0, productName: '', note: '' })}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Spec / Measurement Note</Text>
+            <Text style={{ color: '#64748B', marginTop: 6, marginBottom: 10 }}>{specModal.productName}</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 6 }}>Capture size/color/measurements (e.g. Size 42, Blue, Chest 40, Waist 34)</Text>
+            <TextInput
+              value={specModal.note}
+              onChangeText={(t) => setSpecModal((p) => ({ ...p, note: t }))}
+              placeholder="Enter variant / measurement details..."
+              style={[styles.searchInput, { marginLeft: 0, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, paddingHorizontal: 12, height: 48 }]}
+            />
+            <TouchableOpacity
+              onPress={() => {
+                setSpecNotes((prev) => ({ ...prev, [specModal.productId]: specModal.note.trim() }));
+                setSpecModal({ open: false, productId: 0, productName: '', note: '' });
+                showSnackbar('Spec note saved for item');
+              }}
+              style={[styles.confirmBtn, { backgroundColor: catalog.theme.primary, marginTop: 14 }]}
+            >
+              <Text style={styles.confirmTxt}>Save Spec</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setSpecModal({ open: false, productId: 0, productName: '', note: '' })} style={styles.cancelBtn}>
+              <Text style={styles.cancelTxt}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <OwnerPinModal
         visible={pinModal.open}
         reason={pinModal.reason}
@@ -414,6 +456,9 @@ const styles = StyleSheet.create({
   tileStock: { fontSize: 12, fontWeight: '700', marginTop: 6 },
   tileFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
   tilePrice: { fontSize: 14, fontWeight: '800', color: '#0F172B' },
+  specBadge: { fontSize: 10, fontWeight: '700', color: '#7C3AED', marginTop: 2 },
+  specBtn: { paddingHorizontal: 8, height: 30, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
+  specBtnTxt: { fontSize: 10, fontWeight: '800', color: '#475569' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
   addBtn: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

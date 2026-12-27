@@ -1,4 +1,4 @@
-h1:QW+Xz90LWxxxOmR5A1crGalY62wTIMaysZWYqFeIeZU=
+h1:mO+8n4hy6Ch36bkQBGmeoeXl3B043n+PIRkNKESn3zU=
 20260918111505_initial_schema.sql h1:XFwjjG0EWWa57CG+0nvsydavYuW6U/NS0idjdT7899M=
 20261208165500_pricing_guardrails_and_zatca_order_jobs.sql h1:jFYuCoPIxrnc2cHrOwx7ckAo/skV7TnKANDMgcpW81w=
 20261208185500_pos_selling_price_views.sql h1:dODYum+tofb6FNzipd4JvbdbJlAPDl7Kt5a0eENOVt4=
@@ -13,3 +13,6 @@ h1:QW+Xz90LWxxxOmR5A1crGalY62wTIMaysZWYqFeIeZU=
 20261223193000_pos_package_barcodes_uom_filter.sql h1:uJRaz7sluF+BlvRCQVwveqUHKprSBEjaTHumn3lOG0M=
 20261225130000_products_insert_change_log_trigger.sql h1:+4asNgFv2HraK1rrth0WAQRVTW+0OJPm0o6ROgsx73Y=
 20261226104617_add_manufacturing_specs.sql h1:eBuD4IQPa3c7R6gZoC/j5e+DanfptYsumcKaSx+i2c4=
+20261227120000_add_pkr_aud_currencies.sql h1:Tfz7h7xvNK18qYYK1eR5fb+ussr3f0DNMqnn6PXODiE=
+20261227130000_add_work_order_material_issues.sql h1:rJkYbhWEwMmYGiNbluf/YA+uvi/iIgW5voyzd1YUJO8=
+20261227140000_storefront_apps_and_customer_auth.sql h1:tczU+8kisEApqiMP8ARymekZGhX3pEM+giBBWkZ8m5M=

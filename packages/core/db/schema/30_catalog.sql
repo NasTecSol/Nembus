@@ -235,7 +235,7 @@ CREATE TABLE stock_reservations (
     product_id           INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     product_variant_id   INTEGER REFERENCES product_variants(id) ON DELETE CASCADE,
     store_id             INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
-    reference_type       VARCHAR(50) NOT NULL CHECK (reference_type IN ('sales_order','pos_transaction','cart','transfer','manual')),
+    reference_type       VARCHAR(50) NOT NULL CHECK (reference_type IN ('sales_order','pos_transaction','cart','transfer','manual','work_order')),
     reference_id         VARCHAR(100) NOT NULL,
     quantity_reserved    DECIMAL(15,3) NOT NULL CHECK (quantity_reserved > 0),
     reserved_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

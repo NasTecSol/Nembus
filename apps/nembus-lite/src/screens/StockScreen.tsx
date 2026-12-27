@@ -21,16 +21,22 @@ export const StockScreen: React.FC = () => {
 
   const itemsTitle = catalog.labelOverrides?.inventory_products || 'My Items';
 
+  const fmtQty = (n: number) => {
+    if (!Number.isFinite(n)) return '0';
+    const rounded = Math.round(n * 1000) / 1000;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+  };
+
   const adjustStock = (id: number, delta: number) => {
     setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, stock: Math.max(0, p.stock + delta) } : p))
+      prev.map((p) => (p.id === id ? { ...p, stock: Math.max(0, Number((p.stock + delta).toFixed(3))) } : p))
     );
   };
 
   const adjustCount = (id: number, delta: number) => {
     setProducts((prev) =>
       prev.map((p) =>
-        p.id === id ? { ...p, countedStock: Math.max(0, p.countedStock + delta) } : p
+        p.id === id ? { ...p, countedStock: Math.max(0, Number((p.countedStock + delta).toFixed(3))) } : p
       )
     );
   };
@@ -70,6 +76,7 @@ export const StockScreen: React.FC = () => {
             <Text style={styles.addBtnText}>+ Add Item</Text>
           </TouchableOpacity>
         </View>
+        <Text style={styles.subText}>Variant/UOM stock view: decimal counts supported for raw materials (e.g. 14.5 MTR).</Text>
 
         <View style={styles.segBar}>
           {segments.map(([k, label]) => (
@@ -93,14 +100,14 @@ export const StockScreen: React.FC = () => {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemName}>{p.name}</Text>
                   <Text style={styles.itemPrice}>
-                    {catalog.currency} {p.price}
+                    {catalog.currency} {p.price} {p.category ? `• ${p.category}` : ''} {!Number.isInteger(p.stock) ? '• decimal UOM' : ''}
                   </Text>
                 </View>
                 <View style={styles.stepper}>
                   <TouchableOpacity onPress={() => adjustStock(p.id, -1)} style={styles.stepBtn}>
                     <Text style={styles.stepTxt}>-</Text>
                   </TouchableOpacity>
-                  <Text style={styles.qtyVal}>{p.stock}</Text>
+                  <Text style={styles.qtyVal}>{fmtQty(p.stock)}</Text>
                   <TouchableOpacity
                     onPress={() => adjustStock(p.id, 1)}
                     style={[styles.stepBtn, { backgroundColor: catalog.theme.primary }]}
@@ -136,7 +143,7 @@ export const StockScreen: React.FC = () => {
                 <View key={p.id} style={styles.itemCard}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{p.name}</Text>
-                    <Text style={styles.subText}>System: {p.systemStock}</Text>
+                    <Text style={styles.subText}>System: {fmtQty(p.systemStock)} {(!Number.isInteger(p.systemStock) ? ' (decimal/UOM)' : '')}</Text>
                   </View>
                   <View style={styles.stepper}>
                     <Text
@@ -157,7 +164,7 @@ export const StockScreen: React.FC = () => {
                     <TouchableOpacity onPress={() => adjustCount(p.id, -1)} style={styles.stepBtn}>
                       <Text style={styles.stepTxt}>-</Text>
                     </TouchableOpacity>
-                    <Text style={styles.qtyVal}>{p.countedStock}</Text>
+                    <Text style={styles.qtyVal}>{fmtQty(p.countedStock)}</Text>
                     <TouchableOpacity
                       onPress={() => adjustCount(p.id, 1)}
                       style={[styles.stepBtn, { backgroundColor: catalog.theme.navy }]}

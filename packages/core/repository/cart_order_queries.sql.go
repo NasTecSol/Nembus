@@ -6745,17 +6745,19 @@ SET subtotal = $2,
     tax_amount = $4,
     shipping_amount = $5,
     total_amount = $6,
-    coupon_code = $7,
-    discount_code = $8,
+    coupon_code = COALESCE($7, coupon_code),
+    discount_code = COALESCE($8, discount_code),
     promotional_credits = $9,
     shipping_address = COALESCE($10, shipping_address),
     billing_address = COALESCE($11, billing_address),
-    shipping_method = $12,
-    payment_method = $13,
-    payment_gateway = $14,
+    shipping_method = COALESCE($12, shipping_method),
+    payment_method = COALESCE($13, payment_method),
+    payment_gateway = COALESCE($14, payment_gateway),
+    guest_email = COALESCE($15, guest_email),
+    guest_phone = COALESCE($16, guest_phone),
     last_activity_at = NOW(),
-    notes = $15,
-    metadata = COALESCE($16, metadata),
+    notes = COALESCE($17, notes),
+    metadata = COALESCE($18, metadata),
     updated_at = NOW()
 WHERE id = $1
 RETURNING id, cart_number, organization_id, store_id, customer_id, guest_identifier, guest_email, guest_phone, cart_status, cart_type, channel, payment_method, payment_gateway, device_info, created_by_user_id, cashier_id, pos_terminal_id, subtotal, discount_amount, tax_amount, shipping_amount, total_amount, coupon_code, discount_code, promotional_credits, shipping_address, billing_address, shipping_method, converted_to_order_id, converted_at, last_activity_at, expires_at, created_at, updated_at, metadata, notes
@@ -6776,6 +6778,8 @@ type UpdateCartParams struct {
 	ShippingMethod     pgtype.Text     `json:"shipping_method"`
 	PaymentMethod      pgtype.Text     `json:"payment_method"`
 	PaymentGateway     pgtype.Text     `json:"payment_gateway"`
+	GuestEmail         pgtype.Text     `json:"guest_email"`
+	GuestPhone         pgtype.Text     `json:"guest_phone"`
 	Notes              pgtype.Text     `json:"notes"`
 	Metadata           json.RawMessage `json:"metadata"`
 }
@@ -6796,6 +6800,8 @@ func (q *Queries) UpdateCart(ctx context.Context, arg UpdateCartParams) (Cart, e
 		arg.ShippingMethod,
 		arg.PaymentMethod,
 		arg.PaymentGateway,
+		arg.GuestEmail,
+		arg.GuestPhone,
 		arg.Notes,
 		arg.Metadata,
 	)

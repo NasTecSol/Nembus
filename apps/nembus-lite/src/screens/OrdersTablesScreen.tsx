@@ -10,8 +10,8 @@ import {
 import { useApp } from '../context/AppContext';
 
 export const OrdersTablesScreen: React.FC = () => {
-  const { catalog, tables, setTables, kdsOrders, setKdsOrders, showSnackbar } = useApp();
-  const [sub, setSub] = useState<'floor' | 'kds' | 'menu' | 'spoilage'>('floor');
+  const { catalog, tables, setTables, kdsOrders, setKdsOrders, showSnackbar, workOrders } = useApp();
+  const [sub, setSub] = useState<'floor' | 'kds' | 'menu' | 'spoilage' | 'online'>('floor');
   const [menuItems, setMenuItems] = useState([
     { id: 1, name: 'Chicken Shawarma', price: 24, available: true },
     { id: 2, name: 'Beef Burger Meal', price: 42, available: true },
@@ -19,6 +19,16 @@ export const OrdersTablesScreen: React.FC = () => {
   ]);
 
   const menuTitle = catalog.labelOverrides?.restaurant_catalog || 'Menu';
+
+  const onlineQueue = workOrders.filter((wo) => {
+    const meta = (wo.metadata || {}) as Record<string, any>;
+    const origin = String(meta.origin_channel || meta.origin || '').toLowerCase();
+    const isStorefront = origin === 'storefront' || origin === 'online' || (!!wo.sales_order_id && origin !== 'pos');
+    const status = String(wo.status || '').toLowerCase();
+    const stage = String(wo.stage_code || '').toLowerCase();
+    const ready = ['ready', 'ready_for_pickup', 'packed', 'completed'].includes(status) || ['ready', 'ready_for_pickup', 'packed', 'dispatch'].includes(stage);
+    return isStorefront && ready;
+  });
 
   const tapTable = (id: number) => {
     setTables((prev) =>
@@ -57,6 +67,7 @@ export const OrdersTablesScreen: React.FC = () => {
               ['kds', 'Kitchen (KDS)'],
               ['menu', menuTitle],
               ['spoilage', 'Spoilage'],
+              ['online', 'Online'],
             ] as const
           ).map(([k, label]) => (
             <TouchableOpacity
@@ -181,6 +192,35 @@ export const OrdersTablesScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             ))}
+          </View>
+        ) : null}
+
+        {sub === 'online' ? (
+          <View style={{ gap: 10 }}>
+            <View style={styles.spoilCard}>
+              <Text style={styles.menuName}>Online Storefront Ready-to-Ship</Text>
+              <Text style={styles.menuPrice}>Storefront-origin orders that are ready/packed for pickup or dispatch.</Text>
+            </View>
+            {onlineQueue.length === 0 ? (
+              <View style={styles.spoilCard}>
+                <Text style={styles.menuName}>No ready storefront orders</Text>
+                <Text style={styles.menuPrice}>Ready online orders will appear here for fulfillment.</Text>
+              </View>
+            ) : (
+              onlineQueue.map((wo) => (
+                <View key={wo.id} style={styles.menuRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.menuName}>{wo.wo_number || `WO-${wo.id}`} • {wo.product_name || `Product #${wo.product_id || ''}`}</Text>
+                    <Text style={styles.menuPrice}>
+                      {(wo.customer_name || 'Customer')} {wo.sales_order_number ? `• ${wo.sales_order_number}` : ''} • {wo.status}
+                    </Text>
+                  </View>
+                  <View style={[styles.availPill, { backgroundColor: '#DBEAFE' }]}>
+                    <Text style={{ fontWeight: '700', fontSize: 12, color: '#1D4ED8' }}>Storefront</Text>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
         ) : null}
 

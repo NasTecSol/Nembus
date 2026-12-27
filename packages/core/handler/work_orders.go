@@ -308,3 +308,45 @@ func (h *WorkOrdersHandler) ListSalesOrderWorkOrders(c *gin.Context) {
 	resp := h.useCase.WithRepository(repo).ListWorkOrdersBySalesOrder(c.Request.Context(), orgID, id)
 	c.JSON(resp.StatusCode, resp)
 }
+
+// GetWorkOrderMaterials handles GET /api/v1/work-orders/:id/materials.
+func (h *WorkOrdersHandler) GetWorkOrderMaterials(c *gin.Context) {
+	orgID, ok := tenantOrgID(c)
+	if !ok { return }
+	repo := h.getRepo(c)
+	if repo == nil { return }
+	id, ok := parseUUIDParam(c, "id")
+	if !ok { return }
+	resp := h.useCase.WithRepository(repo).GetWorkOrderMaterials(c.Request.Context(), orgID, id)
+	c.JSON(resp.StatusCode, resp)
+}
+
+// ExplodeWorkOrderMaterials handles POST /api/v1/work-orders/:id/materials/explode.
+func (h *WorkOrdersHandler) ExplodeWorkOrderMaterials(c *gin.Context) {
+	orgID, ok := tenantOrgID(c)
+	if !ok { return }
+	repo := h.getRepo(c)
+	if repo == nil { return }
+	id, ok := parseUUIDParam(c, "id")
+	if !ok { return }
+	var req usecase.WorkOrderMaterialPlanInput
+	_ = c.ShouldBindJSON(&req)
+	if req.ActorID == nil { req.ActorID = contextInt32UserID(c) }
+	resp := h.useCase.WithRepository(repo).ExplodeBOMForWorkOrder(c.Request.Context(), orgID, id, req)
+	c.JSON(resp.StatusCode, resp)
+}
+
+// IssueWorkOrderMaterials handles POST /api/v1/work-orders/:id/materials/issue.
+func (h *WorkOrdersHandler) IssueWorkOrderMaterials(c *gin.Context) {
+	orgID, ok := tenantOrgID(c)
+	if !ok { return }
+	repo := h.getRepo(c)
+	if repo == nil { return }
+	id, ok := parseUUIDParam(c, "id")
+	if !ok { return }
+	var req usecase.WorkOrderMaterialIssueInput
+	_ = c.ShouldBindJSON(&req)
+	if req.ActorID == nil { req.ActorID = contextInt32UserID(c) }
+	resp := h.useCase.WithRepository(repo).IssueWorkOrderMaterials(c.Request.Context(), orgID, id, req)
+	c.JSON(resp.StatusCode, resp)
+}

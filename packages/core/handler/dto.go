@@ -1119,6 +1119,8 @@ type UpdateCartRequest struct {
 	ShippingMethod   *string                `json:"shipping_method,omitempty" example:"standard"`
 	PaymentMethod    *string                `json:"payment_method,omitempty" example:"cash"`
 	PaymentGateway   *string                `json:"payment_gateway,omitempty" example:"stripe"`
+	GuestEmail       *string                `json:"guest_email,omitempty" example:"guest@example.com"`
+	GuestPhone       *string                `json:"guest_phone,omitempty" example:"+15551234567"`
 	Notes            *string                `json:"notes,omitempty" example:"Updated by cashier"`
 	Metadata         map[string]interface{} `json:"metadata,omitempty" swaggertype:"object"`
 }

@@ -1,0 +1,16 @@
+{
+  "name": "@nembus/storefront-wholesale-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nembus/storefront-sdk": "file:../../packages/storefront-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

@@ -23,7 +23,7 @@ SET loyalty_points = loyalty_points + $2,
     END,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at
+RETURNING id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at
 `
 
 type AdjustCustomerLoyaltyPointsParams struct {
@@ -41,15 +41,20 @@ func (q *Queries) AdjustCustomerLoyaltyPoints(ctx context.Context, arg AdjustCus
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -73,7 +78,7 @@ INSERT INTO customers (
     metadata
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-) RETURNING id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at
+) RETURNING id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at
 `
 
 type CreateCustomerParams struct {
@@ -113,15 +118,20 @@ func (q *Queries) CreateCustomer(ctx context.Context, arg CreateCustomerParams) 
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -140,7 +150,7 @@ func (q *Queries) DeleteCustomer(ctx context.Context, id uuid.UUID) error {
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE id = $1
 `
 
@@ -153,15 +163,20 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Customer, erro
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -170,7 +185,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Customer, erro
 }
 
 const getCustomerByCode = `-- name: GetCustomerByCode :one
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1 AND customer_code = $2
 `
 
@@ -188,15 +203,20 @@ func (q *Queries) GetCustomerByCode(ctx context.Context, arg GetCustomerByCodePa
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -263,7 +283,7 @@ func (q *Queries) GetCustomerLoyaltyBalance(ctx context.Context, id uuid.UUID) (
 }
 
 const getCustomersWithOutstandingBalance = `-- name: GetCustomersWithOutstandingBalance :many
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1 
   AND outstanding_balance > 0
   AND is_active = true
@@ -285,15 +305,20 @@ func (q *Queries) GetCustomersWithOutstandingBalance(ctx context.Context, organi
 			&i.CustomerCode,
 			&i.Name,
 			&i.Email,
+			&i.EmailLower,
 			&i.Phone,
+			&i.PhoneE164,
 			&i.Address,
 			&i.CustomerType,
+			&i.OriginChannel,
 			&i.PriceListID,
 			&i.CreditLimit,
 			&i.OutstandingBalance,
 			&i.LoyaltyPoints,
 			&i.LoyaltyTier,
 			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -309,7 +334,7 @@ func (q *Queries) GetCustomersWithOutstandingBalance(ctx context.Context, organi
 }
 
 const listActiveCustomers = `-- name: ListActiveCustomers :many
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1 AND is_active = true
 ORDER BY name
 `
@@ -329,15 +354,20 @@ func (q *Queries) ListActiveCustomers(ctx context.Context, organizationID int32)
 			&i.CustomerCode,
 			&i.Name,
 			&i.Email,
+			&i.EmailLower,
 			&i.Phone,
+			&i.PhoneE164,
 			&i.Address,
 			&i.CustomerType,
+			&i.OriginChannel,
 			&i.PriceListID,
 			&i.CreditLimit,
 			&i.OutstandingBalance,
 			&i.LoyaltyPoints,
 			&i.LoyaltyTier,
 			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -353,7 +383,7 @@ func (q *Queries) ListActiveCustomers(ctx context.Context, organizationID int32)
 }
 
 const listCustomers = `-- name: ListCustomers :many
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1
 ORDER BY name
 `
@@ -373,15 +403,20 @@ func (q *Queries) ListCustomers(ctx context.Context, organizationID int32) ([]Cu
 			&i.CustomerCode,
 			&i.Name,
 			&i.Email,
+			&i.EmailLower,
 			&i.Phone,
+			&i.PhoneE164,
 			&i.Address,
 			&i.CustomerType,
+			&i.OriginChannel,
 			&i.PriceListID,
 			&i.CreditLimit,
 			&i.OutstandingBalance,
 			&i.LoyaltyPoints,
 			&i.LoyaltyTier,
 			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -397,7 +432,7 @@ func (q *Queries) ListCustomers(ctx context.Context, organizationID int32) ([]Cu
 }
 
 const listCustomersByType = `-- name: ListCustomersByType :many
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1 AND customer_type = $2
 ORDER BY name
 `
@@ -422,15 +457,96 @@ func (q *Queries) ListCustomersByType(ctx context.Context, arg ListCustomersByTy
 			&i.CustomerCode,
 			&i.Name,
 			&i.Email,
+			&i.EmailLower,
 			&i.Phone,
+			&i.PhoneE164,
 			&i.Address,
 			&i.CustomerType,
+			&i.OriginChannel,
 			&i.PriceListID,
 			&i.CreditLimit,
 			&i.OutstandingBalance,
 			&i.LoyaltyPoints,
 			&i.LoyaltyTier,
 			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
+			&i.Metadata,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCustomersFiltered = `-- name: ListCustomersFiltered :many
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
+WHERE ($1::int = 0 OR organization_id = $1)
+  AND (
+    $2::int = -1
+    OR ($2::int = 1 AND outstanding_balance > 0)
+    OR ($2::int = 0 AND outstanding_balance <= 0)
+  )
+  AND ($3::text = '' OR origin_channel = $3)
+  AND ($4::text = '' OR (name || ' ' || coalesce(customer_code, '') || ' ' || coalesce(email, '')) ILIKE '%' || $4 || '%')
+ORDER BY name
+LIMIT $5 OFFSET $6
+`
+
+type ListCustomersFilteredParams struct {
+	Column1 int32  `json:"column_1"`
+	Column2 int32  `json:"column_2"`
+	Column3 string `json:"column_3"`
+	Column4 string `json:"column_4"`
+	Limit   int32  `json:"limit"`
+	Offset  int32  `json:"offset"`
+}
+
+// Optional list with filters: organization_id (0 = all), has_balance
+// (-1 = any, 1 = has outstanding balance, 0 = no outstanding balance),
+// origin_channel (” = any), search (” = any), page/limit pagination.
+func (q *Queries) ListCustomersFiltered(ctx context.Context, arg ListCustomersFilteredParams) ([]Customer, error) {
+	rows, err := q.db.Query(ctx, listCustomersFiltered,
+		arg.Column1,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Customer
+	for rows.Next() {
+		var i Customer
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.CustomerCode,
+			&i.Name,
+			&i.Email,
+			&i.EmailLower,
+			&i.Phone,
+			&i.PhoneE164,
+			&i.Address,
+			&i.CustomerType,
+			&i.OriginChannel,
+			&i.PriceListID,
+			&i.CreditLimit,
+			&i.OutstandingBalance,
+			&i.LoyaltyPoints,
+			&i.LoyaltyTier,
+			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -446,7 +562,7 @@ func (q *Queries) ListCustomersByType(ctx context.Context, arg ListCustomersByTy
 }
 
 const searchCustomers = `-- name: SearchCustomers :many
-SELECT id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at FROM customers
+SELECT id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at FROM customers
 WHERE organization_id = $1 
   AND (name ILIKE $2 OR customer_code ILIKE $2)
 ORDER BY name
@@ -474,15 +590,20 @@ func (q *Queries) SearchCustomers(ctx context.Context, arg SearchCustomersParams
 			&i.CustomerCode,
 			&i.Name,
 			&i.Email,
+			&i.EmailLower,
 			&i.Phone,
+			&i.PhoneE164,
 			&i.Address,
 			&i.CustomerType,
+			&i.OriginChannel,
 			&i.PriceListID,
 			&i.CreditLimit,
 			&i.OutstandingBalance,
 			&i.LoyaltyPoints,
 			&i.LoyaltyTier,
 			&i.IsActive,
+			&i.PhoneVerifiedAt,
+			&i.LastStorefrontLoginAt,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -501,7 +622,7 @@ const toggleCustomerActive = `-- name: ToggleCustomerActive :one
 UPDATE customers
 SET is_active = $2
 WHERE id = $1
-RETURNING id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at
+RETURNING id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at
 `
 
 type ToggleCustomerActiveParams struct {
@@ -518,15 +639,20 @@ func (q *Queries) ToggleCustomerActive(ctx context.Context, arg ToggleCustomerAc
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -547,7 +673,7 @@ SET
     is_active = $9,
     metadata = $10
 WHERE id = $1
-RETURNING id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at
+RETURNING id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at
 `
 
 type UpdateCustomerParams struct {
@@ -583,15 +709,20 @@ func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) 
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -603,7 +734,7 @@ const updateCustomerBalance = `-- name: UpdateCustomerBalance :one
 UPDATE customers
 SET outstanding_balance = outstanding_balance + $2
 WHERE id = $1
-RETURNING id, organization_id, customer_code, name, email, phone, address, customer_type, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, metadata, created_at, updated_at
+RETURNING id, organization_id, customer_code, name, email, email_lower, phone, phone_e164, address, customer_type, origin_channel, price_list_id, credit_limit, outstanding_balance, loyalty_points, loyalty_tier, is_active, phone_verified_at, last_storefront_login_at, metadata, created_at, updated_at
 `
 
 type UpdateCustomerBalanceParams struct {
@@ -620,15 +751,20 @@ func (q *Queries) UpdateCustomerBalance(ctx context.Context, arg UpdateCustomerB
 		&i.CustomerCode,
 		&i.Name,
 		&i.Email,
+		&i.EmailLower,
 		&i.Phone,
+		&i.PhoneE164,
 		&i.Address,
 		&i.CustomerType,
+		&i.OriginChannel,
 		&i.PriceListID,
 		&i.CreditLimit,
 		&i.OutstandingBalance,
 		&i.LoyaltyPoints,
 		&i.LoyaltyTier,
 		&i.IsActive,
+		&i.PhoneVerifiedAt,
+		&i.LastStorefrontLoginAt,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,

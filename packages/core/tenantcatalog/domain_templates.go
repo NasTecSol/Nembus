@@ -463,16 +463,15 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 		}
 	}
 	if profile == ProfileApparelBespokeAtelier {
+		// Made-to-measure garments are produced per order via work orders, so the
+		// sellable suit does not track finished-goods stock.
+		madeToOrder := false
 		return []SampleProductTemplate{
 			{
-				Key: "prod.womens_suit", SKU: "ATLIER-WS-001", Name: "Women's Suit Measurement Profile", Description: "Seed spec template for bespoke womens suit measurements",
-				BaseUOMCode: "PCS", AltUOMCode: "SET3", AltUOMFactor: 3, TaxCode: "VAT15",
+				Key: "prod.womens_suit", SKU: "ATLIER-WS-001", Name: "Women's Tailored Suit", Description: "Bespoke women's tailored suit with color/size variants and custom stitching",
+				BaseUOMCode: "PCS", AltUOMCode: "SET3", AltUOMFactor: 3, TrackInventory: &madeToOrder, TaxCode: "VAT15",
 				CostPrice: 150.00, RetailPrice: 450.00, WholesalePrice: 380.00,
-				Variants: []SampleVariantTemplate{
-					{SKU: "ATLIER-WS-001-BST", Name: "Bust", Attributes: map[string]any{"measurement": "bust", "value": "96"}, Retail: 450.00, Wholesale: 380.00},
-					{SKU: "ATLIER-WS-001-WST", Name: "Waist", Attributes: map[string]any{"measurement": "waist", "value": "82"}, Retail: 450.00, Wholesale: 380.00},
-					{SKU: "ATLIER-WS-001-HP", Name: "Hip", Attributes: map[string]any{"measurement": "hip", "value": "98"}, Retail: 450.00, Wholesale: 380.00},
-				},
+				Variants: atelierSuitVariants(),
 			},
 			{
 				Key: "prod.fabric", SKU: "ATLIER-FB-001", Name: "Premium Fabric - Wool blend", Description: "Seed fabric product for atelier production",
@@ -494,6 +493,143 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 			Variants: []SampleVariantTemplate{
 				{SKU: "SEED-VARIANT-M", Name: "Medium / White", Attributes: map[string]any{"size": "M", "color": "White"}, Retail: 65.00, Wholesale: 48.00},
 				{SKU: "SEED-VARIANT-L", Name: "Large / Black", Attributes: map[string]any{"size": "L", "color": "Black"}, Retail: 69.00, Wholesale: 50.00},
+			},
+		},
+	}
+}
+
+// atelierSuitVariants builds the real apparel variant matrix for the bespoke
+// atelier suit product: Color x Size variants plus a Custom Stitched service
+// variant bound to the womens_suit_measurements spec template.
+func atelierSuitVariants() []SampleVariantTemplate {
+	colors := []struct {
+		name string
+		hex  string
+		code string
+	}{
+		{name: "Black", hex: "#111827", code: "BLK"},
+		{name: "Navy", hex: "#1E293B", code: "NVY"},
+		{name: "Ivory", hex: "#F5F0E6", code: "IVR"},
+	}
+	sizes := []string{"S", "M", "L", "XL"}
+	variants := make([]SampleVariantTemplate, 0, len(colors)*len(sizes)+1)
+	for _, c := range colors {
+		for _, size := range sizes {
+			variants = append(variants, SampleVariantTemplate{
+				SKU:  "ATLIER-WS-001-" + c.code + "-" + size,
+				Name: c.name + " / " + size,
+				Attributes: map[string]any{
+					"color":     c.name,
+					"color_hex": c.hex,
+					"size":      size,
+				},
+				Retail:    450.00,
+				Wholesale: 380.00,
+			})
+		}
+	}
+	variants = append(variants, SampleVariantTemplate{
+		SKU:  "ATLIER-WS-001-CUSTOM",
+		Name: "Custom Stitched",
+		Attributes: map[string]any{
+			"color":         "Custom",
+			"size":          "Made-to-Measure",
+			"service":       "custom_stitched",
+			"spec_template": "womens_suit_measurements",
+		},
+		Retail:    520.00,
+		Wholesale: 430.00,
+	})
+	return variants
+}
+
+// baseSpecTemplates returns the generic spec templates seeded for a profile.
+// Apparel terminology lives strictly in tenantcatalog seed data.
+func baseSpecTemplates(profile ProfileCode) []SpecTemplateSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []SpecTemplateSeed{
+		{
+			Key:         "spec.womens_suit_measurements",
+			Code:        "womens_suit_measurements",
+			Name:        "Women's Suit Measurements",
+			Description: "Bespoke women's suit measurement spec (cm) with stitching and fabric preferences",
+			Schema: map[string]any{
+				"type": "object",
+				"required": []any{
+					"bust", "waist", "hip", "length",
+				},
+				"properties": map[string]any{
+					"bust":              map[string]any{"type": "number", "minimum": 60, "maximum": 160, "title": "Bust (cm)"},
+					"waist":             map[string]any{"type": "number", "minimum": 50, "maximum": 150, "title": "Waist (cm)"},
+					"hip":               map[string]any{"type": "number", "minimum": 60, "maximum": 170, "title": "Hip (cm)"},
+					"shoulder":          map[string]any{"type": "number", "minimum": 25, "maximum": 65, "title": "Shoulder (cm)"},
+					"sleeve_length":     map[string]any{"type": "number", "minimum": 40, "maximum": 80, "title": "Sleeve Length (cm)"},
+					"length":            map[string]any{"type": "number", "minimum": 70, "maximum": 190, "title": "Length (cm)"},
+					"fabric_preference": map[string]any{"type": "string", "enum": []any{"wool_blend", "linen", "silk", "cotton"}, "title": "Fabric Preference"},
+					"stitching_style":   map[string]any{"type": "string", "enum": []any{"custom_stitched", "standard"}, "title": "Stitching"},
+					"notes":             map[string]any{"type": "string", "title": "Notes"},
+				},
+			},
+			PricingRules: map[string]any{
+				"base_price":     0,
+				"lead_time_days": 7,
+				"fields": map[string]any{
+					"stitching_style": map[string]any{
+						"price_map":     map[string]any{"custom_stitched": 70, "standard": 0},
+						"lead_time_map": map[string]any{"custom_stitched": 3, "standard": 0},
+					},
+				},
+			},
+			UISchema: map[string]any{
+				"groups": []any{
+					map[string]any{"key": "measurements", "title": "Measurements", "fields": []any{"bust", "waist", "hip", "shoulder", "sleeve_length", "length"}},
+					map[string]any{"key": "preferences", "title": "Preferences", "fields": []any{"fabric_preference", "stitching_style", "notes"}},
+				},
+			},
+		},
+	}
+}
+
+// baseProductSpecLinks links seeded products to seeded spec templates.
+func baseProductSpecLinks(profile ProfileCode) []ProductSpecLinkSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []ProductSpecLinkSeed{
+		{
+			Key:              "psl.womens_suit_measurements",
+			ProductKey:       "prod.womens_suit",
+			SpecTemplateCode: "womens_suit_measurements",
+			IsRequired:       true,
+			SortOrder:        1,
+		},
+	}
+}
+
+// baseBOMTemplates returns default BOM templates for manufactured products.
+func baseBOMTemplates(profile ProfileCode) []BOMTemplateSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []BOMTemplateSeed{
+		{
+			Key:            "bom.womens_suit",
+			ProductKey:     "prod.womens_suit",
+			Code:           "ATLIER-WS-001-BOM",
+			Name:           "Women's Tailored Suit Default BOM",
+			OutputQuantity: 1,
+			OutputUOMCode:  "PCS",
+			IsDefault:      true,
+			Lines: []BOMLineSeed{
+				{
+					ComponentProductKey: "prod.fabric",
+					Quantity:            3.5,
+					UOMCode:             "MTR",
+					ScrapPercentage:     5,
+					SortOrder:           1,
+				},
 			},
 		},
 	}
@@ -559,6 +695,9 @@ func DomainBundleForProfile(profile ProfileCode) DomainBundle {
 		RoleTemplates:          baseRoleTemplates(profile),
 		PriceLists:             basePriceLists(),
 		Products:               baseProducts(profile),
+		SpecTemplates:          baseSpecTemplates(profile),
+		ProductSpecLinks:       baseProductSpecLinks(profile),
+		BOMTemplates:           baseBOMTemplates(profile),
 		ChartOfAccounts:        baseChartOfAccounts(),
 		GLMappings:             baseGLMappings(),
 	}

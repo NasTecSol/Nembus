@@ -49,6 +49,7 @@ type StorefrontAppStore interface {
 	GetStorefrontAppByID(ctx context.Context, arg repository.GetStorefrontAppByIDParams) (repository.StorefrontApp, error)
 	DeactivateStorefrontApp(ctx context.Context, id int32) (repository.StorefrontApp, error)
 	DeleteStorefrontApp(ctx context.Context, id int32) error
+	RotateStorefrontApp(ctx context.Context, arg repository.RotateStorefrontAppParams) (repository.StorefrontApp, error)
 }
 
 // StorefrontAppsUseCase owns storefront app lifecycle: one-time key issuance,
@@ -142,6 +143,28 @@ func (uc *StorefrontAppsUseCase) Revoke(ctx context.Context, tenantID uuid.UUID,
 		return repository.StorefrontApp{}, mapStorefrontLookupErr(err)
 	}
 	return uc.store.DeactivateStorefrontApp(ctx, id)
+}
+
+// Rotate generates a new API key for an existing storefront app, keeping the
+// same app ID. The previous key is invalidated; only the new key can be used.
+func (uc *StorefrontAppsUseCase) Rotate(ctx context.Context, tenantID uuid.UUID, id int32) (repository.StorefrontApp, string, error) {
+	app, err := uc.store.GetStorefrontAppByID(ctx, repository.GetStorefrontAppByIDParams{ID: id, TenantID: tenantID})
+	if err != nil {
+		return repository.StorefrontApp{}, "", mapStorefrontLookupErr(err)
+	}
+	newKey, prefix, err := generateStorefrontAPIKey()
+	if err != nil {
+		return repository.StorefrontApp{}, "", err
+	}
+	_, err = uc.store.RotateStorefrontApp(ctx, repository.RotateStorefrontAppParams{
+		ID:           app.ID,
+		ApiKeyHash:   middleware.HashStorefrontKey(newKey),
+		ApiKeyPrefix: prefix,
+	})
+	if err != nil {
+		return repository.StorefrontApp{}, "", err
+	}
+	return app, newKey, nil
 }
 
 // Purge hard-deletes an app owned by the tenant.

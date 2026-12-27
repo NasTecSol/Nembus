@@ -184,94 +184,121 @@ func JWTAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// Check if it's an M2M Token
-		if isM2M, ok := claims["is_m2m"].(bool); ok && isM2M {
-			clientID, _ := claims["client_id"].(string)
-			if clientID == "" {
-				clientID, _ = claims["sub"].(string)
-			}
+		// Check token type - enforce strict identity isolation
+	tokenType, _ := claims["token_type"].(string)
+	if tokenType == "storefront_customer" {
+		// Reject storefront_customer tokens from staff/admin pathways
+		path := c.Request.URL.Path
+		isStaffPath := strings.HasPrefix(path, "/api/admin") || strings.HasPrefix(path, "/api/internal")
+		if isStaffPath {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Forbidden: storefront_customer tokens are not accepted in staff pathways. Use M2M or user JWT."})
+			c.Abort()
+			return
+		}
+		// For storefront customer paths, still set basic context but don't treat as M2M/user
+		c.Set("is_m2m", false)
+		c.Set("is_storefront_customer", true)
+		// Extract customer identity for storefront use
+		if sub, ok := claims["sub"].(string); ok {
+			c.Set("customer_id", sub)
+		}
+		if orgID, ok := claims["organization_id"].(float64); ok {
+			c.Set("organization_id", int32(orgID))
+		}
+		// Skip the rest of the M2M/user logic for storefront_customer tokens
+		// that are used in storefront pathways
+		c.Next()
+		return
+	}
 
-			if clientID == "" {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid M2M token: missing client_id/sub"})
-				c.Abort()
-				return
-			}
+	// Check if it's an M2M Token
+	if isM2M, ok := claims["is_m2m"].(bool); ok && isM2M {
+		clientID, _ := claims["client_id"].(string)
+		if clientID == "" {
+			clientID, _ = claims["sub"].(string)
+		}
 
-			// Tenant identity comes from the signed JWT, never the request header.
-			tenantID, _ := claims["tenant_id"].(string)
-			if tenantID == "" {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid M2M token: missing tenant_id"})
-				c.Abort()
-				return
-			}
+		if clientID == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid M2M token: missing client_id/sub"})
+			c.Abort()
+			return
+		}
 
-			// Load clients from config (thread-safe)
-			clients, err := LoadM2MClients()
-			if err != nil {
-				log.Printf("Error loading M2M clients: %v", err)
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
-				c.Abort()
-				return
-			}
+		// Tenant identity comes from the signed JWT, never the request header.
+		tenantID, _ := claims["tenant_id"].(string)
+		if tenantID == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid M2M token: missing tenant_id"})
+			c.Abort()
+			return
+		}
 
-			var matchedClient *M2MClient
-			for _, client := range clients {
-				if client.TenantID == tenantID && client.ClientID == clientID {
-					matchedClient = &client
-					break
-				}
-			}
+		// Load clients from config (thread-safe)
+		clients, err := LoadM2MClients()
+		if err != nil {
+			log.Printf("Error loading M2M clients: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+			c.Abort()
+			return
+		}
 
-			if matchedClient == nil {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized client"})
-				c.Abort()
-				return
+		var matchedClient *M2MClient
+		for _, client := range clients {
+			if client.TenantID == tenantID && client.ClientID == clientID {
+				matchedClient = &client
+				break
 			}
+		}
 
-			if !matchedClient.IsActive {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "Client is inactive"})
-				c.Abort()
-				return
-			}
+		if matchedClient == nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized client"})
+			c.Abort()
+			return
+		}
 
-			// If client has a specific whitelisted token, check if it matches
-			if matchedClient.Token != "" && matchedClient.Token != tokenString {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "Token has been rotated/revoked"})
-				c.Abort()
-				return
-			}
+		if !matchedClient.IsActive {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Client is inactive"})
+			c.Abort()
+			return
+		}
 
-			// Inject client info into context
-			c.Set("is_m2m", true)
-			c.Set("client_id", matchedClient.ClientID)
-			c.Set("client_name", matchedClient.ClientName)
-			c.Set("scopes", matchedClient.Scopes)
+		// If client has a specific whitelisted token, check if it matches
+		if matchedClient.Token != "" && matchedClient.Token != tokenString {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Token has been rotated/revoked"})
+			c.Abort()
+			return
+		}
 
-			// Dynamically set x-tenant-id header so TenantMiddleware resolves it
-			c.Request.Header.Set("x-tenant-id", matchedClient.TenantID)
-		} else {
-			// Standard User authentication
-			c.Set("is_m2m", false)
-			if userID, ok := claims["user_id"].(string); ok {
-				c.Set(string(UserIDKey), userID)
-			}
-			if orgID, ok := claims["organization_id"]; ok {
-				switch v := orgID.(type) {
-				case float64:
-					c.Set(string(OrgIDKey), int32(v))
-				case int32:
-					c.Set(string(OrgIDKey), v)
-				case int:
-					c.Set(string(OrgIDKey), int32(v))
-				case int64:
-					c.Set(string(OrgIDKey), int32(v))
-				case string:
-					if id, err := strconv.ParseInt(v, 10, 32); err == nil {
-						c.Set(string(OrgIDKey), int32(id))
-					}
+		// Inject client info into context
+		c.Set("is_m2m", true)
+		c.Set("client_id", matchedClient.ClientID)
+		c.Set("client_name", matchedClient.ClientName)
+		c.Set("scopes", matchedClient.Scopes)
+
+		// Dynamically set x-tenant-id header so TenantMiddleware resolves it
+		c.Request.Header.Set("x-tenant-id", matchedClient.TenantID)
+	} else {
+		// Standard User authentication
+		c.Set("is_m2m", false)
+		if userID, ok := claims["user_id"].(string); ok {
+			c.Set(string(UserIDKey), userID)
+		}
+		if orgID, ok := claims["organization_id"]; ok {
+			switch v := orgID.(type) {
+			case float64:
+				c.Set(string(OrgIDKey), int32(v))
+			case int32:
+				c.Set(string(OrgIDKey), v)
+			case int:
+				c.Set(string(OrgIDKey), int32(v))
+			case int64:
+				c.Set(string(OrgIDKey), int32(v))
+			case string:
+				if id, err := strconv.ParseInt(v, 10, 32); err == nil {
+					c.Set(string(OrgIDKey), int32(id))
 				}
 			}
 		}
+	}
 
 		c.Set(string(ClaimsKey), claims)
 		if tokenUse, _ := claims["token_use"].(string); tokenUse == "kitchen_station" {

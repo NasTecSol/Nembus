@@ -230,6 +230,12 @@ export class ManufacturingApiService {
     return this.http.delete<any>(`${this.base}/bom-lines/${lineId}`);
   }
 
+  getBOMCostEstimate(bomId: string, quantity = 1): Observable<any> {
+    return this.http.get<any>(`${this.base}/boms/${bomId}/cost-estimate`, { params: new HttpParams().set('quantity', String(quantity)) }).pipe(
+      map((res) => this.unwrap<any>(res))
+    );
+  }
+
   // ---- Work Order Stages ----
 
   listWorkOrderStages(activeOnly = false): Observable<WorkOrderStage[]> {
@@ -298,6 +304,25 @@ export class ManufacturingApiService {
 
   batchCreateServicePO(payload: { store_id: number; partner_id: number; work_order_ids: string[] }): Observable<any> {
     return this.http.post<any>(`${this.base}/work-orders/batch-service-po`, payload).pipe(map((r) => this.unwrap<any>(r)));
+  }
+
+  getWorkOrderMaterials(workOrderId: string): Observable<any[]> {
+    return this.http.get<any>(`${this.base}/work-orders/${workOrderId}/materials`).pipe(
+      map((res) => {
+        const d = this.unwrap<any>(res);
+        if (Array.isArray(d)) return d;
+        if (Array.isArray(d?.materials)) return d.materials;
+        return [];
+      })
+    );
+  }
+
+  explodeWorkOrderMaterials(workOrderId: string, payload: { store_id?: number; reserve?: boolean; replace?: boolean } = {}): Observable<any> {
+    return this.http.post<any>(`${this.base}/work-orders/${workOrderId}/materials/explode`, payload).pipe(map((r) => this.unwrap<any>(r)));
+  }
+
+  issueWorkOrderMaterials(workOrderId: string, payload: { store_id?: number; backflush?: boolean; items?: any[] } = {}): Observable<any> {
+    return this.http.post<any>(`${this.base}/work-orders/${workOrderId}/materials/issue`, payload).pipe(map((r) => this.unwrap<any>(r)));
   }
 
   // ---- Supporting Lookups ----

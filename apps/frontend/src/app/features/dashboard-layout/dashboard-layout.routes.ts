@@ -3,6 +3,7 @@ import { AuthGuard } from "../auth/guards/auth.guard";
 import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
 import { AddOrgComponent } from "../organizations/components/add-org/add-org.component";
 import { GoodsReceiptsModule } from "../goods-receipts/goods-receipts.module";
+import { FeatureFlagsModule } from "../feature-flags/feature-flags.module";
 
 export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
@@ -110,6 +111,107 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         path: "settings",
         loadChildren: () =>
           import("../settings/settings.module").then((m)=>m.SettingsModule)
+      },
+      {
+        path: "storefront",
+        children: [
+          {
+            path: "apps",
+            loadComponent: () =>
+              import("../storefront/components/apps/apps.component").then(
+                (m) => m.StorefrontAppsComponent
+              ),
+          },
+          {
+            path: "apps/crud",
+            loadComponent: () =>
+              import("../storefront/components/apps/apps.component").then(
+                (m) => m.StorefrontAppsComponent
+              ),
+          },
+          {
+            path: "apps/rotate-revoke",
+            loadComponent: () =>
+              import("../storefront/components/apps/apps.component").then(
+                (m) => m.StorefrontAppsComponent
+              ),
+          },
+          {
+            path: "settings",
+            loadComponent: () =>
+              import("../storefront/components/settings/settings.component").then(
+                (m) => m.StorefrontSettingsComponent
+              ),
+          },
+          {
+            path: "settings/price-list",
+            loadComponent: () =>
+              import("../storefront/components/settings/settings.component").then(
+                (m) => m.StorefrontSettingsComponent
+              ),
+          },
+          {
+            path: "settings/sellable",
+            loadComponent: () =>
+              import("../storefront/components/settings/settings.component").then(
+                (m) => m.StorefrontSettingsComponent
+              ),
+          },
+          {
+            path: "catalog",
+            loadComponent: () =>
+              import("../storefront/components/catalog/catalog.component").then(
+                (m) => m.StorefrontCatalogComponent
+              ),
+          },
+          {
+            path: "catalog/browse",
+            loadComponent: () =>
+              import("../storefront/components/catalog/catalog.component").then(
+                (m) => m.StorefrontCatalogComponent
+              ),
+          },
+          {
+            path: "",
+            redirectTo: "apps",
+            pathMatch: "full",
+          },
+        ],
+        loadChildren: () =>
+          import("../storefront/storefront.module").then((m) => m.StorefrontModule)
+      },
+      {
+        path: "crm",
+        children: [
+          {
+            path: "",
+            loadComponent: () =>
+              import("../crm/components/crm-workspace/crm-workspace.component").then(
+                (m) => m.CrmWorkspaceComponent
+              ),
+          },
+          {
+            path: "overview",
+            loadComponent: () =>
+              import("../crm/components/crm-workspace/crm-workspace.component").then(
+                (m) => m.CrmWorkspaceComponent
+              ),
+          },
+          {
+            path: "customers",
+            loadComponent: () =>
+              import("../crm/components/crm-workspace/crm-workspace.component").then(
+                (m) => m.CrmWorkspaceComponent
+              ),
+          },
+          {
+            path: "loyalty",
+            loadComponent: () =>
+              import("../crm/components/crm-workspace/crm-workspace.component").then(
+                (m) => m.CrmWorkspaceComponent
+              ),
+          },
+        ],
       },
       {
         path: "dashboard-stores",

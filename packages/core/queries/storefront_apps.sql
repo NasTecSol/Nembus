@@ -51,3 +51,11 @@ WHERE id = $1;
 -- name: DeleteStorefrontApp :exec
 DELETE FROM storefront_apps
 WHERE id = $1;
+
+-- name: RotateStorefrontApp :one
+UPDATE storefront_apps
+SET is_active = false, api_key_hash = $2, api_key_prefix = $3, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING id, tenant_id, organization_id, name, api_key_hash, api_key_prefix, scopes, allowed_origins, is_active, last_used_at, created_at, updated_at, store_id, default_price_list_id, channel_type, default_currency, allowed_currencies, allowed_payment_methods, whatsapp_otp_enabled, metadata;
+
+-- name: RotateStorefrontAppParamsParams struct definition

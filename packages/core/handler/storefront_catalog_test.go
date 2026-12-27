@@ -48,13 +48,22 @@ func (r *storefrontRowsStub) Scan(dest ...any) error {
 	*(dest[1].(*string)) = row.Sku
 	*(dest[2].(*string)) = row.Name
 	*(dest[3].(*pgtype.Text)) = row.Description
-	*(dest[4].(*pgtype.Text)) = row.CategoryName
-	*(dest[5].(*pgtype.Text)) = row.BrandName
-	*(dest[6].(*pgtype.Int4)) = row.VariantID
-	*(dest[7].(*pgtype.Text)) = row.VariantSku
-	*(dest[8].(*pgtype.Text)) = row.VariantName
-	*(dest[9].(*pgtype.Numeric)) = row.Price
-	*(dest[10].(*pgtype.Numeric)) = row.QuantityAvailable
+	*(dest[4].(*pgtype.Int4)) = row.CategoryID
+	*(dest[5].(*pgtype.Text)) = row.CategoryName
+	*(dest[6].(*pgtype.Text)) = row.BrandName
+	*(dest[7].(*json.RawMessage)) = row.ProductMetadata
+	*(dest[8].(*pgtype.Int4)) = row.VariantID
+	*(dest[9].(*pgtype.Text)) = row.VariantSku
+	*(dest[10].(*pgtype.Text)) = row.VariantName
+	*(dest[11].(*json.RawMessage)) = row.VariantAttributes
+	*(dest[12].(*json.RawMessage)) = row.VariantMetadata
+	*(dest[13].(*string)) = row.CompareAtPrice
+	*(dest[14].(*string)) = row.ImageUrl
+	*(dest[15].(*string)) = row.ProductImages
+	*(dest[16].(*pgtype.Numeric)) = row.Price
+	*(dest[17].(*string)) = row.CurrencyCode
+	*(dest[18].(*pgtype.Numeric)) = row.QuantityAvailable
+	*(dest[19].(*bool)) = row.TrackInventory
 	return nil
 }
 
@@ -72,13 +81,14 @@ func (s *storefrontCountRowStub) Scan(dest ...any) error {
 }
 
 type storefrontDBStub struct {
-	rows      []repository.ListStorefrontCatalogProductsRow
-	total     int64
-	listErr   error
-	countErr  error
-	gotOrgID  int32
-	gotLimit  int32
-	gotOffset int32
+	rows           []repository.ListStorefrontCatalogProductsRow
+	total          int64
+	listErr        error
+	countErr       error
+	gotOrgID       int32
+	gotLimit       int32
+	gotOffset      int32
+	gotPriceListID pgtype.Int4
 }
 
 func (db *storefrontDBStub) Exec(_ context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
@@ -86,10 +96,11 @@ func (db *storefrontDBStub) Exec(_ context.Context, _ string, _ ...any) (pgconn.
 }
 
 func (db *storefrontDBStub) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
-	if len(args) >= 3 {
+	if len(args) >= 4 {
 		db.gotOrgID, _ = args[0].(int32)
 		db.gotLimit, _ = args[1].(int32)
 		db.gotOffset, _ = args[2].(int32)
+		db.gotPriceListID, _ = args[3].(pgtype.Int4)
 	}
 	if db.listErr != nil {
 		return nil, db.listErr
@@ -130,8 +141,14 @@ func TestStorefrontCatalogHandler_ListProducts(t *testing.T) {
 					Description:       pgtype.Text{String: "Medium roast", Valid: true},
 					CategoryName:      pgtype.Text{String: "Coffee", Valid: true},
 					BrandName:         pgtype.Text{String: "RoastCo", Valid: true},
+					ProductMetadata:   json.RawMessage(`{"fabric_details":"Wool blend","cost_price":150,"supplier":"internal-vendor"}`),
+					CompareAtPrice:    "59.99",
+					ImageUrl:          "https://cdn.example.com/a.jpg",
+					ProductImages:     `["https://cdn.example.com/a.jpg"]`,
 					Price:             pgtype.Numeric{Int: big.NewInt(4999), Exp: -2, Valid: true},
+					CurrencyCode:      "SAR",
 					QuantityAvailable: pgtype.Numeric{Int: big.NewInt(24), Exp: 0, Valid: true},
+					TrackInventory:    true,
 				},
 			},
 		}
@@ -144,7 +161,7 @@ func TestStorefrontCatalogHandler_ListProducts(t *testing.T) {
 		})
 		r.GET("/api/storefront/v1/catalog/products", h.ListProducts)
 
-		req := httptest.NewRequest(http.MethodGet, "/api/storefront/v1/catalog/products?limit=999&page=2", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/storefront/v1/catalog/products?limit=999&page=2&price_list_id=7", nil)
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 
@@ -154,11 +171,19 @@ func TestStorefrontCatalogHandler_ListProducts(t *testing.T) {
 		if db.gotOrgID != 9 || db.gotLimit != 200 || db.gotOffset != 200 {
 			t.Fatalf("unexpected query params org=%d limit=%d offset=%d", db.gotOrgID, db.gotLimit, db.gotOffset)
 		}
+		if !db.gotPriceListID.Valid || db.gotPriceListID.Int32 != 7 {
+			t.Fatalf("unexpected price_list_id param: %+v", db.gotPriceListID)
+		}
 
 		body := w.Body.String()
 		for _, forbidden := range []string{"cost_price", "supplier", "organization_id", "internal"} {
 			if strings.Contains(body, forbidden) {
 				t.Fatalf("public payload must not expose %q; body=%s", forbidden, body)
+			}
+		}
+		for _, expected := range []string{`"fabric_details":"Wool blend"`, `"currency_code":"SAR"`, `"compare_at_price":59.99`, `"image_url":"https://cdn.example.com/a.jpg"`, `"track_inventory":true`} {
+			if !strings.Contains(body, expected) {
+				t.Fatalf("public payload missing %q; body=%s", expected, body)
 			}
 		}
 
@@ -173,6 +198,21 @@ func TestStorefrontCatalogHandler_ListProducts(t *testing.T) {
 		}
 		if resp.Total != 1 || len(resp.Products) != 1 || resp.Products[0].SKU != "SKU-001" || resp.Products[0].Price != 49.99 {
 			t.Fatalf("unexpected payload: %+v", resp)
+		}
+		if resp.Products[0].CompareAtPrice == nil || *resp.Products[0].CompareAtPrice != 59.99 {
+			t.Fatalf("compare_at_price not exposed: %+v", resp.Products[0])
+		}
+		if resp.Products[0].CurrencyCode != "SAR" || !resp.Products[0].TrackInventory {
+			t.Fatalf("currency/track_inventory not exposed: %+v", resp.Products[0])
+		}
+		if len(resp.Products[0].Images) == 0 || resp.Products[0].ImageURL != "https://cdn.example.com/a.jpg" {
+			t.Fatalf("images not exposed: %+v", resp.Products[0])
+		}
+		if _, ok := resp.Products[0].Metadata["fabric_details"]; !ok {
+			t.Fatalf("fabric_details metadata not exposed: %+v", resp.Products[0].Metadata)
+		}
+		if _, leaked := resp.Products[0].Metadata["cost_price"]; leaked {
+			t.Fatalf("cost_price leaked in metadata: %+v", resp.Products[0].Metadata)
 		}
 	})
 

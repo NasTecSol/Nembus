@@ -12,7 +12,9 @@ VALUES
     ('KWD', 'Kuwaiti Dinar', 'د.ك', 3, true),
     ('BHD', 'Bahraini Dinar', 'ب.د', 3, true),
     ('OMR', 'Omani Rial', 'ر.ع', 3, true),
-    ('QAR', 'Qatari Riyal', 'ر.ق', 2, true)
+    ('QAR', 'Qatari Riyal', 'ر.ق', 2, true),
+    ('PKR', 'Pakistani Rupee', '₨', 2, true),
+    ('AUD', 'Australian Dollar', 'A$', 2, true)
 ON CONFLICT(code) DO NOTHING;
 
 -- Make currency_code nullable or foreign key with ON UPDATE CASCADE ON DELETE SET NULL

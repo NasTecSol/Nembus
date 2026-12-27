@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/NasTecSol/nembus-core/repository"
@@ -229,19 +230,54 @@ func (h *CustomerHandler) ListCustomers(c *gin.Context) {
 	}
 	h.useCase.SetRepository(repo)
 
+	// organization_id is optional: when omitted, all organizations are listed
+	// so that tenant-scoped UIs can query with filters alone.
 	orgIDStr := c.Query("organization_id")
-	if orgIDStr == "" {
-		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "organization_id is required", nil))
-		return
+	var orgID int32
+	if orgIDStr != "" {
+		parsed, err := strconv.ParseInt(orgIDStr, 10, 32)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid organization_id", nil))
+			return
+		}
+		orgID = int32(parsed)
 	}
 
-	orgID, err := strconv.ParseInt(orgIDStr, 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid organization_id", nil))
-		return
+	var hasBalance int32 = -1 // -1 = any
+	switch strings.ToLower(c.Query("has_balance")) {
+	case "true", "1":
+		hasBalance = 1
+	case "false", "0":
+		hasBalance = 0
 	}
 
-	resp := h.useCase.ListCustomers(c.Request.Context(), int32(orgID))
+	filter := usecase.CustomerListFilter{
+		OrganizationID: orgID,
+		HasBalance:     hasBalance,
+		OriginChannel:  c.Query("origin_channel"),
+		Search:         c.Query("search"),
+		Page:           1,
+		Limit:          30,
+	}
+
+	if pageStr := c.Query("page"); pageStr != "" {
+		parsed, err := strconv.Atoi(pageStr)
+		if err != nil || parsed < 1 {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid page", nil))
+			return
+		}
+		filter.Page = int32(parsed)
+	}
+	if limitStr := c.Query("limit"); limitStr != "" {
+		parsed, err := strconv.Atoi(limitStr)
+		if err != nil || parsed < 1 || parsed > 100 {
+			c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid limit", nil))
+			return
+		}
+		filter.Limit = int32(parsed)
+	}
+
+	resp := h.useCase.ListCustomersFiltered(c.Request.Context(), filter)
 	c.JSON(resp.StatusCode, resp)
 }
 
