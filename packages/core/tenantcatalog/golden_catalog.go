@@ -27,5 +27,6 @@ func GoldenCatalog() []GoldenModule {
 		modSales(),
 		modNotifications(),
 		modSettings(),
+		modSAP(),
 	}
 }

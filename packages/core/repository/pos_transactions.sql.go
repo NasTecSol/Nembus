@@ -202,7 +202,7 @@ INSERT INTO pos_transaction_lines (
     serial_number, batch_number, quantity, uom_id,
     unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, metadata
 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-RETURNING id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, metadata, created_at, updated_at
+RETURNING id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreatePosTransactionLineParams struct {
@@ -258,6 +258,7 @@ func (q *Queries) CreatePosTransactionLine(ctx context.Context, arg CreatePosTra
 		&i.LineNumber,
 		&i.SerialNumber,
 		&i.BatchNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -275,7 +276,7 @@ INSERT INTO pos_transaction_lines (
     $3, $4, $5, $6,
     $7, $8, $9, $10, $11, $12, $13
 )
-RETURNING id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, metadata, created_at, updated_at
+RETURNING id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreateRestaurantPosTransactionLineParams struct {
@@ -331,6 +332,7 @@ func (q *Queries) CreateRestaurantPosTransactionLine(ctx context.Context, arg Cr
 		&i.LineNumber,
 		&i.SerialNumber,
 		&i.BatchNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,

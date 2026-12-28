@@ -54,6 +54,7 @@ type Request struct {
 	TenantName       string                    `json:"tenant_name"`
 	Slug             string                    `json:"slug"`
 	Profile          tenantcatalog.ProfileCode `json:"profile"`
+	CountryCode      string                    `json:"country_code,omitempty"` // LocalePack code, e.g. SA, PK (default: SA)
 	OrganizationName string                    `json:"organization_name"`
 	OrganizationCode string                    `json:"organization_code"`
 	TaxID            string                    `json:"tax_id,omitempty"`
@@ -121,6 +122,11 @@ func validateRequest(req Request) error {
 	if strings.TrimSpace(req.AdminUsername) == "" {
 		return fmt.Errorf("%w: admin_username required", ErrValidation)
 	}
+	if cc := strings.TrimSpace(req.CountryCode); cc != "" {
+		if _, ok := tenantcatalog.LocalePackByCode(strings.ToUpper(cc)); !ok {
+			return fmt.Errorf("%w: unsupported country_code %q", ErrValidation, cc)
+		}
+	}
 	if req.ZATCAMode != "" && req.ZATCAMode != "disabled" && req.ZATCAMode != "simulation" && req.ZATCAMode != "production" {
 		return fmt.Errorf("%w: zatca_mode must be disabled, simulation, or production", ErrValidation)
 	}
@@ -138,6 +144,18 @@ func validateRequest(req Request) error {
 		}
 	}
 	return nil
+}
+
+func resolveLocalePack(req Request) tenantcatalog.LocalePack {
+	code := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	if code == "" {
+		code = "SA"
+	}
+	if lp, ok := tenantcatalog.LocalePackByCode(code); ok {
+		return lp
+	}
+	lp, _ := tenantcatalog.LocalePackByCode("SA")
+	return lp
 }
 
 func (s *Service) databaseName(slug string) string {
@@ -277,10 +295,23 @@ func (s *Service) applyCatalogFromRelease(
 		for _, code := range tenantcatalog.MasterOnlyPermissionCodes() {
 			blockedPerms[code] = struct{}{}
 		}
+		// Strict SAP isolation (M7): SAP perms are opt-in only. Generic catalog
+		// apply must never seed/grant SAP perms to tenant DBs; SAP-enabled
+		// provisioning seeds them explicitly (M8).
+		for _, p := range domainPerms {
+			if tenantcatalog.IsSAPPermissionCode(p.Code) {
+				blockedPerms[p.Code] = struct{}{}
+			}
+		}
+		blockedPerms["sap:access"] = struct{}{}
 	}
 
 	for _, mod := range modules {
 		if mod.MasterOnly && !includeMasterOnly {
+			continue
+		}
+		// Strict SAP isolation (M7): never seed SAP module/menus for tenants via generic apply.
+		if !includeMasterOnly && tenantcatalog.IsSAPModule(mod.Code) {
 			continue
 		}
 		var modID int32
@@ -403,8 +434,10 @@ func (s *Service) applyCatalogFromRelease(
 	// Strict master-only isolation: purge drifted master control-plane rows
 	// from tenant DBs so a re-run of provision/rollout heals earlier leaks.
 	if !includeMasterOnly {
-		if codes := tenantcatalog.MasterOnlyModuleCodes(); len(codes) > 0 {
-			if _, err := tx.Exec(ctx, `DELETE FROM modules WHERE code = ANY($1)`, codes); err != nil {
+		purgeModuleCodes := append([]string{}, tenantcatalog.MasterOnlyModuleCodes()...)
+		purgeModuleCodes = append(purgeModuleCodes, tenantcatalog.SAPModuleCodes()...) // M7: SAP opt-in only
+		if len(purgeModuleCodes) > 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM modules WHERE code = ANY($1)`, purgeModuleCodes); err != nil {
 				return fmt.Errorf("purge master-only modules: %w", err)
 			}
 		}
@@ -422,7 +455,7 @@ func (s *Service) applyCatalogFromRelease(
 	return tx.Commit(ctx)
 }
 
-func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, req Request, lt *LoadedTemplate) (int32, error) {
+func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, req Request, lt *LoadedTemplate, locale tenantcatalog.LocalePack) (int32, error) {
 	zatcaMode := req.ZATCAMode
 	if zatcaMode == "" {
 		if req.EnableZATCA {
@@ -432,14 +465,17 @@ func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, re
 		}
 	}
 	meta := map[string]any{
-		"profile":         req.Profile,
-		"profile_code":    string(lt.TemplateCode),
-		"catalog_version": lt.ReleaseVersion,
-		"catalog_hash":    lt.ReleaseHash,
-		"zatca":           map[string]any{"enabled": req.EnableZATCA, "mode": zatcaMode},
-		"sap":             map[string]any{"enabled": req.EnableSAP},
-		"zk":              map[string]any{"enabled": req.EnableZK},
-		"policy_preset":   req.PolicyPreset,
+		"profile":             req.Profile,
+		"profile_code":        string(lt.TemplateCode),
+		"catalog_version":     lt.ReleaseVersion,
+		"catalog_hash":        lt.ReleaseHash,
+		"locale_pack_code":    locale.Code,
+		"locale_pack_version": "v1",
+		"country_code":        locale.CountryCode,
+		"zatca":               map[string]any{"enabled": req.EnableZATCA, "mode": zatcaMode},
+		"sap":                 map[string]any{"enabled": req.EnableSAP},
+		"zk":                  map[string]any{"enabled": req.EnableZK},
+		"policy_preset":       req.PolicyPreset,
 	}
 	// Server-driven UI bootstrap: the navigation API merges this envelope into
 	// ui_config so Cloud BO, POS and Mobile all render the same profile. The
@@ -461,25 +497,44 @@ func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, re
 	if name == "" {
 		name = req.TenantName
 	}
-	currency := req.CurrencyCode
+	currency := strings.TrimSpace(req.CurrencyCode)
 	if currency == "" {
-		currency = "SAR"
+		currency = locale.Currency
+	}
+	timezone := strings.TrimSpace(req.Timezone)
+	if timezone == "" {
+		timezone = locale.Timezone
 	}
 	var orgID int32
 	err := pool.QueryRow(ctx, `
-		INSERT INTO organizations (name, code, tax_id, currency_code, is_active, metadata)
-		VALUES ($1,$2,$3,$4,true,$5::jsonb)
-		ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, metadata=EXCLUDED.metadata
-		RETURNING id`, name, code, req.TaxID, currency, metaBytes).Scan(&orgID)
+		INSERT INTO organizations (
+			name, code, tax_id, currency_code, default_currency, country_code, timezone,
+			fiscal_year_start_month, locale_pack_version, is_active, metadata
+		)
+		VALUES ($1,$2,$3,$4,$4,$5,$6,$7,$8,true,$9::jsonb)
+		ON CONFLICT (code) DO UPDATE SET
+			name = EXCLUDED.name,
+			currency_code = EXCLUDED.currency_code,
+			default_currency = EXCLUDED.default_currency,
+			country_code = EXCLUDED.country_code,
+			timezone = COALESCE(NULLIF(EXCLUDED.timezone, ''), organizations.timezone),
+			fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
+			locale_pack_version = EXCLUDED.locale_pack_version,
+			metadata = EXCLUDED.metadata
+		RETURNING id`,
+		name, code, req.TaxID, currency, locale.CountryCode, timezone, locale.FiscalYearStartMonth, "v1", metaBytes).Scan(&orgID)
 	return orgID, err
 }
 
-func (s *Service) createStores(ctx context.Context, pool *pgxpool.Pool, orgID int32, req Request) ([]int32, error) {
+func (s *Service) createStores(ctx context.Context, pool *pgxpool.Pool, orgID int32, req Request, locale tenantcatalog.LocalePack) ([]int32, error) {
 	stores := req.Stores
 	if len(stores) == 0 {
 		stores = []StoreInput{{Name: "Main Store", Code: "MAIN", StoreType: "retail"}}
 	}
-	tz := req.Timezone
+	tz := strings.TrimSpace(req.Timezone)
+	if tz == "" {
+		tz = locale.Timezone
+	}
 	if tz == "" {
 		tz = "Asia/Riyadh"
 	}
@@ -561,12 +616,17 @@ func (s *Service) upsertMasterTenantRow(ctx context.Context, req Request, connSt
 	if zatcaMode == "" && req.EnableZATCA {
 		zatcaMode = "simulation"
 	}
+	locale := resolveLocalePack(req)
 	settings, _ := json.Marshal(map[string]any{
-		"profile":         req.Profile,
-		"template":        lt.TemplateCode,
-		"catalog_version": lt.ReleaseVersion,
-		"catalog_hash":    lt.ReleaseHash,
-		"plan":            "provisioned",
+		"profile":             req.Profile,
+		"template":            lt.TemplateCode,
+		"catalog_version":     lt.ReleaseVersion,
+		"catalog_hash":        lt.ReleaseHash,
+		"country_code":        locale.CountryCode,
+		"locale_pack_code":    locale.Code,
+		"locale_pack_version": "v1",
+		"currency":            locale.Currency,
+		"plan":                "provisioned",
 		"integrations": map[string]any{
 			"sap":        req.EnableSAP,
 			"zatca":      req.EnableZATCA,

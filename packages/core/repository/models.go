@@ -749,10 +749,18 @@ type ChartOfAccount struct {
 	OrganizationID  int32            `json:"organization_id"`
 	AccountCode     string           `json:"account_code"`
 	AccountName     string           `json:"account_name"`
+	NameAr          pgtype.Text      `json:"name_ar"`
+	Labels          json.RawMessage  `json:"labels"`
 	AccountType     string           `json:"account_type"`
 	ParentAccountID pgtype.Int4      `json:"parent_account_id"`
+	SystemRoleKey   pgtype.Text      `json:"system_role_key"`
+	CatalogOrigin   pgtype.Text      `json:"catalog_origin"`
+	ContentHash     pgtype.Text      `json:"content_hash"`
+	IsCustomized    bool             `json:"is_customized"`
 	IsActive        pgtype.Bool      `json:"is_active"`
+	Metadata        json.RawMessage  `json:"metadata"`
 	CreatedAt       pgtype.Timestamp `json:"created_at"`
+	UpdatedAt       pgtype.Timestamp `json:"updated_at"`
 }
 
 type ComboBundle struct {
@@ -1091,6 +1099,7 @@ type InvoiceLine struct {
 	TaxCategoryID    pgtype.Int4      `json:"tax_category_id"`
 	TaxRate          pgtype.Numeric   `json:"tax_rate"`
 	UomID            pgtype.Int4      `json:"uom_id"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
@@ -1532,7 +1541,12 @@ type Organization struct {
 	LegalName            pgtype.Text      `json:"legal_name"`
 	TaxID                pgtype.Text      `json:"tax_id"`
 	CurrencyCode         pgtype.Text      `json:"currency_code"`
+	DefaultCurrency      pgtype.Text      `json:"default_currency"`
+	CountryCode          pgtype.Text      `json:"country_code"`
+	Timezone             pgtype.Text      `json:"timezone"`
+	FiscalYearStartMonth pgtype.Int2      `json:"fiscal_year_start_month"`
 	FiscalYearVariant    pgtype.Text      `json:"fiscal_year_variant"`
+	LocalePackVersion    pgtype.Text      `json:"locale_pack_version"`
 	IsActive             pgtype.Bool      `json:"is_active"`
 	Metadata             json.RawMessage  `json:"metadata"`
 	CreatedAt            pgtype.Timestamp `json:"created_at"`
@@ -1722,6 +1736,7 @@ type PosTransactionLine struct {
 	LineNumber       pgtype.Int4      `json:"line_number"`
 	SerialNumber     pgtype.Text      `json:"serial_number"`
 	BatchNumber      pgtype.Text      `json:"batch_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
@@ -2042,6 +2057,7 @@ type PurchaseOrderLine struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	ReceivedQuantity pgtype.Numeric   `json:"received_quantity"`
 	LineNumber       pgtype.Int4      `json:"line_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 }
@@ -2093,6 +2109,7 @@ type QuoteLine struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	UomID            pgtype.Int4      `json:"uom_id"`
 	Notes            pgtype.Text      `json:"notes"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
@@ -2473,6 +2490,7 @@ type SalesOrderLine struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	ShippedQuantity  pgtype.Numeric   `json:"shipped_quantity"`
 	LineNumber       pgtype.Int4      `json:"line_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 }
@@ -2506,6 +2524,7 @@ type SalesOrderLinesV2 struct {
 	CustomizationDetails json.RawMessage  `json:"customization_details"`
 	UnitCost             pgtype.Numeric   `json:"unit_cost"`
 	Notes                pgtype.Text      `json:"notes"`
+	TaxBreakdown         json.RawMessage  `json:"tax_breakdown"`
 	Metadata             json.RawMessage  `json:"metadata"`
 	CreatedAt            pgtype.Timestamp `json:"created_at"`
 	UpdatedAt            pgtype.Timestamp `json:"updated_at"`
@@ -2608,7 +2627,72 @@ type SalesReturnLine struct {
 	BatchNumber      pgtype.Text      `json:"batch_number"`
 	Condition        pgtype.Text      `json:"condition"`
 	LineNumber       pgtype.Int4      `json:"line_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
+	CreatedAt        pgtype.Timestamp `json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+}
+
+type SapAgentHeartbeat struct {
+	ID             int64            `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	AgentID        string           `json:"agent_id"`
+	Status         string           `json:"status"`
+	AgentVersion   pgtype.Text      `json:"agent_version"`
+	Hostname       pgtype.Text      `json:"hostname"`
+	LastError      pgtype.Text      `json:"last_error"`
+	QueueDepth     int32            `json:"queue_depth"`
+	Details        json.RawMessage  `json:"details"`
+	ReportedAt     pgtype.Timestamp `json:"reported_at"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+}
+
+type SapAgentPairing struct {
+	ID             int32            `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	AgentID        string           `json:"agent_id"`
+	AgentName      pgtype.Text      `json:"agent_name"`
+	ApiKeyHash     string           `json:"api_key_hash"`
+	ApiKeyHint     pgtype.Text      `json:"api_key_hint"`
+	Status         string           `json:"status"`
+	LastSeenAt     pgtype.Timestamp `json:"last_seen_at"`
+	LastManifestAt pgtype.Timestamp `json:"last_manifest_at"`
+	Metadata       json.RawMessage  `json:"metadata"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type SapQuarantineEvent struct {
+	ID             int64            `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	EntityDomain   string           `json:"entity_domain"`
+	SourceRef      pgtype.Text      `json:"source_ref"`
+	BatchID        pgtype.Text      `json:"batch_id"`
+	Status         string           `json:"status"`
+	Severity       string           `json:"severity"`
+	ErrorMessage   pgtype.Text      `json:"error_message"`
+	Payload        json.RawMessage  `json:"payload"`
+	ResolutionNote pgtype.Text      `json:"resolution_note"`
+	ResolvedBy     pgtype.Int4      `json:"resolved_by"`
+	ResolvedAt     pgtype.Timestamp `json:"resolved_at"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type SapSyncScopeMatrix struct {
+	ID               int32            `json:"id"`
+	OrganizationID   int32            `json:"organization_id"`
+	EntityDomain     string           `json:"entity_domain"`
+	Direction        string           `json:"direction"`
+	Mode             string           `json:"mode"`
+	QuarantinePolicy string           `json:"quarantine_policy"`
+	IsEnabled        bool             `json:"is_enabled"`
+	AutoPost         bool             `json:"auto_post"`
+	ApprovalRequired bool             `json:"approval_required"`
+	Metadata         json.RawMessage  `json:"metadata"`
+	CatalogOrigin    pgtype.Text      `json:"catalog_origin"`
+	ContentHash      pgtype.Text      `json:"content_hash"`
+	IsCustomized     bool             `json:"is_customized"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
 }
@@ -3110,15 +3194,44 @@ type SyncWatermark struct {
 }
 
 type TaxCategory struct {
-	ID          int32            `json:"id"`
-	Name        string           `json:"name"`
-	Code        string           `json:"code"`
-	TaxRate     pgtype.Numeric   `json:"tax_rate"`
-	IsInclusive pgtype.Bool      `json:"is_inclusive"`
-	IsActive    pgtype.Bool      `json:"is_active"`
-	Metadata    json.RawMessage  `json:"metadata"`
-	CreatedAt   pgtype.Timestamp `json:"created_at"`
-	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
+	ID                  int32            `json:"id"`
+	Name                string           `json:"name"`
+	Code                string           `json:"code"`
+	TaxRate             pgtype.Numeric   `json:"tax_rate"`
+	IsInclusive         pgtype.Bool      `json:"is_inclusive"`
+	IsActive            pgtype.Bool      `json:"is_active"`
+	GlAccountID         pgtype.Int4      `json:"gl_account_id"`
+	GlRoleKey           pgtype.Text      `json:"gl_role_key"`
+	ComplianceCode      pgtype.Text      `json:"compliance_code"`
+	ExemptionReasonCode pgtype.Text      `json:"exemption_reason_code"`
+	ExemptionReasonText pgtype.Text      `json:"exemption_reason_text"`
+	IsCompound          bool             `json:"is_compound"`
+	CatalogOrigin       pgtype.Text      `json:"catalog_origin"`
+	ContentHash         pgtype.Text      `json:"content_hash"`
+	IsCustomized        bool             `json:"is_customized"`
+	Metadata            json.RawMessage  `json:"metadata"`
+	CreatedAt           pgtype.Timestamp `json:"created_at"`
+	UpdatedAt           pgtype.Timestamp `json:"updated_at"`
+}
+
+type TaxCategoryComponent struct {
+	ID                  int32            `json:"id"`
+	TaxCategoryID       int32            `json:"tax_category_id"`
+	Code                string           `json:"code"`
+	Name                string           `json:"name"`
+	NameAr              pgtype.Text      `json:"name_ar"`
+	Rate                pgtype.Numeric   `json:"rate"`
+	Sequence            int32            `json:"sequence"`
+	IsInclusive         bool             `json:"is_inclusive"`
+	AppliesOn           string           `json:"applies_on"`
+	GlAccountID         pgtype.Int4      `json:"gl_account_id"`
+	GlRoleKey           pgtype.Text      `json:"gl_role_key"`
+	ComplianceCode      pgtype.Text      `json:"compliance_code"`
+	ExemptionReasonCode pgtype.Text      `json:"exemption_reason_code"`
+	IsActive            bool             `json:"is_active"`
+	Metadata            json.RawMessage  `json:"metadata"`
+	CreatedAt           pgtype.Timestamp `json:"created_at"`
+	UpdatedAt           pgtype.Timestamp `json:"updated_at"`
 }
 
 type Tenant struct {
@@ -3130,6 +3243,44 @@ type Tenant struct {
 	Settings   json.RawMessage  `json:"settings"`
 	CreatedAt  pgtype.Timestamp `json:"created_at"`
 	UpdatedAt  pgtype.Timestamp `json:"updated_at"`
+}
+
+type TenantFiscalConfig struct {
+	ID             int32            `json:"id"`
+	OrganizationID int32            `json:"organization_id"`
+	CountryCode    string           `json:"country_code"`
+	FiscalRegime   string           `json:"fiscal_regime"`
+	RegimeConfig   json.RawMessage  `json:"regime_config"`
+	IsActive       bool             `json:"is_active"`
+	CatalogOrigin  pgtype.Text      `json:"catalog_origin"`
+	ContentHash    pgtype.Text      `json:"content_hash"`
+	IsCustomized   bool             `json:"is_customized"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type TenantPaymentMethod struct {
+	ID                int32            `json:"id"`
+	OrganizationID    int32            `json:"organization_id"`
+	Code              string           `json:"code"`
+	Name              string           `json:"name"`
+	NameAr            pgtype.Text      `json:"name_ar"`
+	Labels            json.RawMessage  `json:"labels"`
+	MethodKind        string           `json:"method_kind"`
+	Provider          pgtype.Text      `json:"provider"`
+	ClearingAccountID pgtype.Int4      `json:"clearing_account_id"`
+	ClearingRoleKey   pgtype.Text      `json:"clearing_role_key"`
+	IsGateway         bool             `json:"is_gateway"`
+	IsEnabled         bool             `json:"is_enabled"`
+	IsActive          bool             `json:"is_active"`
+	DisplayOrder      int32            `json:"display_order"`
+	Config            json.RawMessage  `json:"config"`
+	CatalogOrigin     pgtype.Text      `json:"catalog_origin"`
+	ContentHash       pgtype.Text      `json:"content_hash"`
+	IsCustomized      bool             `json:"is_customized"`
+	Metadata          json.RawMessage  `json:"metadata"`
+	CreatedAt         pgtype.Timestamp `json:"created_at"`
+	UpdatedAt         pgtype.Timestamp `json:"updated_at"`
 }
 
 type TenantTemplate struct {

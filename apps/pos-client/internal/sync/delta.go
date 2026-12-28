@@ -686,6 +686,20 @@ func (s *SyncService) saveDeltaPageContext(ctx context.Context, storeID int32, e
 	return tx.Commit(ctx)
 }
 
+// skippedDeltaColumns lists local columns that must not be populated from cloud
+// pull payloads because they reference master tables not replicated to POS/Mobile
+// (e.g. chart_of_accounts). Leaving them NULL avoids local FK violations.
+func skippedDeltaColumns(entity string) map[string]bool {
+	switch entity {
+	case "tax_categories", "tax_category_components":
+		return map[string]bool{"gl_account_id": true}
+	case "tenant_payment_methods":
+		return map[string]bool{"clearing_account_id": true}
+	default:
+		return nil
+	}
+}
+
 func deltaUpsertSQL(ctx context.Context, tx pgx.Tx, entity string) (string, error) {
 	if !syncpb.IsPullEntity(entity) {
 		return "", fmt.Errorf("unsupported pull entity: %s", entity)
@@ -705,6 +719,9 @@ func deltaUpsertSQL(ctx context.Context, tx pgx.Tx, entity string) (string, erro
 		}
 		quoted := pgx.Identifier{column}.Sanitize()
 		if entity == "user_biometric_templates" && column == "id" {
+			continue
+		}
+		if skip := skippedDeltaColumns(entity); skip != nil && skip[column] {
 			continue
 		}
 		columns = append(columns, quoted)

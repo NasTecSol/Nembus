@@ -57,6 +57,13 @@ export const REPORTS_ROUTES: Routes = [
         path: "z-report",
         component: ZReportComponent,
       },
+      {
+        path: "compliance",
+        loadComponent: () =>
+          import("./components/compliance-reports/compliance-reports.component").then(
+            (m) => m.ComplianceReportsComponent
+          ),
+      },
   {
     path: "sales",
     redirectTo: "daily",

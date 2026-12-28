@@ -1,5 +1,5 @@
 {
-  "content_hash": "a2a19b14af2f8d2a7167d34ecaa129a450ef5766a84a579ad4f4336b530d5862",
+  "content_hash": "9ac2a53f836baaa518a6dfa7a882e9b39467eb554178e24b6d1f60085890a558",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "saudia_full_enterprise",
@@ -7,5 +7,5 @@
     "hybrid_retail_warehouse_cafe",
     "hybrid_warehouse_retail_clothing"
   ],
-  "schema_version": 1
+  "schema_version": 2
 }

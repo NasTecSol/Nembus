@@ -21,6 +21,7 @@ func modAdmin() GoldenModule {
 				},
 			},
 			{Code: "storefront_apps", Name: "Storefront apps", RoutePath: "/admin/storefront-apps", Icon: "smartphone", Order: 5, Surface: "both"},
+			{Code: "pack_upgrades", Name: "Pack upgrades", RoutePath: "/admin/pack-upgrades", Icon: "arrow-up-circle", Order: 6, Surface: "both"},
 		},
 	}
 }

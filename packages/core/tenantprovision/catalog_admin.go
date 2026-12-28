@@ -789,10 +789,18 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 	}
 
 	enableZATCA := false
+	enableSAP := false
 	if integ, ok := settings["integrations"].(map[string]any); ok {
 		if z, ok := integ["zatca"].(bool); ok {
 			enableZATCA = z
 		}
+		if sap, ok := integ["sap"].(bool); ok {
+			enableSAP = sap
+		}
+	}
+	// Also honor explicit top-level setting key used by some callers.
+	if sap, ok := settings["enable_sap"].(bool); ok && sap {
+		enableSAP = true
 	}
 
 	lt := &LoadedTemplate{
@@ -802,7 +810,7 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 		ReleaseHash:    relHash,
 		ModuleCodes:    prof.ModuleCodes,
 	}
-	profileMods := SliceModulesFromRelease(lt, enableZATCA)
+	profileMods := SliceModulesFromRelease(lt, enableZATCA, enableSAP)
 	allowed := make(map[string]struct{}, len(profileMods))
 	for _, m := range profileMods {
 		allowed[m.Code] = struct{}{}

@@ -1,5 +1,6 @@
 import { Routes } from "@angular/router";
 import { AuthGuard } from "../auth/guards/auth.guard";
+import { sapEntitlementGuard } from "../../core/guards/sap-entitlement.guard";
 import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
 import { AddOrgComponent } from "../organizations/components/add-org/add-org.component";
 import { GoodsReceiptsModule } from "../goods-receipts/goods-receipts.module";
@@ -268,6 +269,15 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
         loadChildren: () =>
           import("../accounting/accounting.module").then(
             (m) => m.AccountingModule
+          ),
+      },
+      {
+        path: "sap",
+        canActivate: [sapEntitlementGuard],
+        data: { moduleCode: "sap" },
+        loadChildren: () =>
+          import("../sap-control-panel/sap-control-panel.routes").then(
+            (m) => m.SAP_CONTROL_PANEL_ROUTES
           ),
       },
       {

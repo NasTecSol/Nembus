@@ -43,6 +43,7 @@ export interface ProvisionTenantRequest {
   tenant_name: string;
   slug: string;
   profile: string;
+  country_code?: string;
   organization_name: string;
   organization_code: string;
   tax_id?: string;

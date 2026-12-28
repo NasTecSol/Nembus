@@ -124,7 +124,7 @@ INSERT INTO sales_return_lines (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
 )
-RETURNING id, return_id, product_id, product_variant_id, original_line_id, quantity, unit_price, refund_amount, return_to_stock, serial_number, batch_number, condition, line_number, metadata, created_at, updated_at
+RETURNING id, return_id, product_id, product_variant_id, original_line_id, quantity, unit_price, refund_amount, return_to_stock, serial_number, batch_number, condition, line_number, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreateSalesReturnLineParams struct {
@@ -174,6 +174,7 @@ func (q *Queries) CreateSalesReturnLine(ctx context.Context, arg CreateSalesRetu
 		&i.BatchNumber,
 		&i.Condition,
 		&i.LineNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -228,7 +229,7 @@ func (q *Queries) GetSalesReturnByID(ctx context.Context, id uuid.UUID) (SalesRe
 }
 
 const listSalesReturnLinesByReturnID = `-- name: ListSalesReturnLinesByReturnID :many
-SELECT id, return_id, product_id, product_variant_id, original_line_id, quantity, unit_price, refund_amount, return_to_stock, serial_number, batch_number, condition, line_number, metadata, created_at, updated_at FROM sales_return_lines
+SELECT id, return_id, product_id, product_variant_id, original_line_id, quantity, unit_price, refund_amount, return_to_stock, serial_number, batch_number, condition, line_number, tax_breakdown, metadata, created_at, updated_at FROM sales_return_lines
 WHERE return_id = $1
 `
 
@@ -255,6 +256,7 @@ func (q *Queries) ListSalesReturnLinesByReturnID(ctx context.Context, returnID u
 			&i.BatchNumber,
 			&i.Condition,
 			&i.LineNumber,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -270,7 +272,7 @@ func (q *Queries) ListSalesReturnLinesByReturnID(ctx context.Context, returnID u
 }
 
 const listSalesReturnLinesDetailedForSAP = `-- name: ListSalesReturnLinesDetailedForSAP :many
-SELECT l.id, l.return_id, l.product_id, l.product_variant_id, l.original_line_id, l.quantity, l.unit_price, l.refund_amount, l.return_to_stock, l.serial_number, l.batch_number, l.condition, l.line_number, l.metadata, l.created_at, l.updated_at,
+SELECT l.id, l.return_id, l.product_id, l.product_variant_id, l.original_line_id, l.quantity, l.unit_price, l.refund_amount, l.return_to_stock, l.serial_number, l.batch_number, l.condition, l.line_number, l.tax_breakdown, l.metadata, l.created_at, l.updated_at,
     p.sku AS product_sku,
     p.name AS product_name,
     COALESCE(NULLIF(u.metadata->>'sap_uom_entry', ''), NULLIF(bu.metadata->>'sap_uom_entry', ''), NULLIF(p.metadata->>'sap_i_uom_entry', ''), '')::text AS sap_uom_entry,
@@ -303,6 +305,7 @@ type ListSalesReturnLinesDetailedForSAPRow struct {
 	BatchNumber         pgtype.Text      `json:"batch_number"`
 	Condition           pgtype.Text      `json:"condition"`
 	LineNumber          pgtype.Int4      `json:"line_number"`
+	TaxBreakdown        json.RawMessage  `json:"tax_breakdown"`
 	Metadata            json.RawMessage  `json:"metadata"`
 	CreatedAt           pgtype.Timestamp `json:"created_at"`
 	UpdatedAt           pgtype.Timestamp `json:"updated_at"`
@@ -338,6 +341,7 @@ func (q *Queries) ListSalesReturnLinesDetailedForSAP(ctx context.Context, return
 			&i.BatchNumber,
 			&i.Condition,
 			&i.LineNumber,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,

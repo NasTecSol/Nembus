@@ -112,8 +112,15 @@ func basePolicyDefinitions() []PolicyDefinitionTemplate {
 		{Key: "pricing.max_cashier_discount_pct", Domain: "pricing", Name: "Max Cashier Discount %", Description: "Maximum line discount a cashier can apply without approval", ValueType: "number", DefaultValue: 20, OverrideLevel: "store"},
 		{Key: "pos.require_shift_open", Domain: "pos", Name: "Require Open Shift", Description: "Require an open cashier shift before checkout", ValueType: "boolean", DefaultValue: false, OverrideLevel: "store"},
 		{Key: "zatca.reporting_mode", Domain: "zatca", Name: "ZATCA Reporting Mode", Description: "disabled, simulation, or production", ValueType: "string", DefaultValue: "disabled", OverrideLevel: "org"},
-		{Key: "sap.sync_enabled", Domain: "sap", Name: "SAP Sync Enabled", Description: "Enable SAP invoice/document staging", ValueType: "boolean", DefaultValue: false, OverrideLevel: "org"},
 		{Key: "pos.allowed_payment_methods", Domain: "pos", Name: "Allowed Payment Methods", Description: "Payment methods enabled at POS checkout", ValueType: "json", DefaultValue: []string{"cash", "card", "split", "credit"}, OverrideLevel: "store"},
+	}
+}
+
+// SAPPolicyDefinitions returns SAP-only policy definitions. Seed ONLY when the
+// tenant explicitly opts into the SAP IntegrationPack.
+func SAPPolicyDefinitions() []PolicyDefinitionTemplate {
+	return []PolicyDefinitionTemplate{
+		{Key: "sap.sync_enabled", Domain: "sap", Name: "SAP Sync Enabled", Description: "Enable SAP invoice/document staging", ValueType: "boolean", DefaultValue: false, OverrideLevel: "org"},
 	}
 }
 
@@ -146,7 +153,6 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 }
 
 func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
-	sapEnabled := hasModule(profile, "wholesale")
 	poApproval := hasModule(profile, "purchasing")
 	return []ApprovalPolicyTemplate{
 		{
@@ -171,11 +177,19 @@ func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
 			RequiredPermission: "approvals:review", ApproverRoleCode: "approver",
 			Rules: map[string]any{"threshold_amount": 5000},
 		},
+	}
+}
+
+// SAPApprovalPolicies returns SAP-only approval policies. Seed ONLY when the
+// tenant explicitly opts into the SAP IntegrationPack. Non-SAP tenants must
+// have zero SAP approval policies.
+func SAPApprovalPolicies() []ApprovalPolicyTemplate {
+	return []ApprovalPolicyTemplate{
 		{
 			Key: "approval.sap_invoice", Domain: "sap_invoice", Action: "submit",
-			IsEnabled: sapEnabled, RequiresApproval: sapEnabled,
+			IsEnabled: true, RequiresApproval: true,
 			RequiredPermission: "approvals:review", ApproverRoleCode: "accountant",
-			Rules: map[string]any{"gate_posting": sapEnabled},
+			Rules: map[string]any{"gate_posting": true},
 		},
 	}
 }
@@ -188,8 +202,14 @@ func baseNotificationEventTypes() []NotificationEventTypeTemplate {
 		{Key: "evt.sync_failure", ID: "sync.failure", Category: "system", Description: "POS or edge sync failed"},
 		{Key: "evt.shift_closed", ID: "shift.closed", Category: "pos", Description: "Cashier shift closed"},
 		{Key: "evt.zatca_failure", ID: "zatca.failure", Category: "zatca", Description: "ZATCA invoice reporting or clearance failed"},
-		{Key: "evt.sap_quarantine", ID: "sap.quarantine", Category: "sap", Description: "SAP document moved to quarantine"},
 		{Key: "evt.pos_receipt", ID: "pos.receipt", Category: "pos", Description: "POS sale receipt generated"},
+	}
+}
+
+// SAPNotificationEventTypes returns SAP-only notification event types.
+func SAPNotificationEventTypes() []NotificationEventTypeTemplate {
+	return []NotificationEventTypeTemplate{
+		{Key: "evt.sap_quarantine", ID: "sap.quarantine", Category: "sap", Description: "SAP document moved to quarantine"},
 	}
 }
 
@@ -210,8 +230,14 @@ func baseNotificationTemplates() []NotificationTemplateDef {
 		{Key: "tpl.sync_fail.en", EventTypeID: "sync.failure", ChannelType: "in_app", Locale: "en", SubjectTemplate: "Sync failure on {{terminal}}", BodyTemplate: "Synchronization failed: {{error}}."},
 		{Key: "tpl.shift_closed.en", EventTypeID: "shift.closed", ChannelType: "in_app", Locale: "en", SubjectTemplate: "Shift closed: {{store}}", BodyTemplate: "Cashier shift closed at {{store}}."},
 		{Key: "tpl.zatca_fail.en", EventTypeID: "zatca.failure", ChannelType: "in_app", Locale: "en", SubjectTemplate: "ZATCA submission failed", BodyTemplate: "Invoice {{invoice}} failed ZATCA validation."},
-		{Key: "tpl.sap_quar.en", EventTypeID: "sap.quarantine", ChannelType: "in_app", Locale: "en", SubjectTemplate: "SAP document quarantined", BodyTemplate: "Document {{doc_id}} requires SAP review."},
 		{Key: "tpl.pos_receipt.en", EventTypeID: "pos.receipt", ChannelType: "in_app", Locale: "en", SubjectTemplate: "POS Receipt {{order_no}}", BodyTemplate: "Sale {{order_no}} completed."},
+	}
+}
+
+// SAPNotificationTemplates returns SAP-only notification templates.
+func SAPNotificationTemplates() []NotificationTemplateDef {
+	return []NotificationTemplateDef{
+		{Key: "tpl.sap_quar.en", EventTypeID: "sap.quarantine", ChannelType: "in_app", Locale: "en", SubjectTemplate: "SAP document quarantined", BodyTemplate: "Document {{doc_id}} requires SAP review."},
 	}
 }
 
@@ -222,17 +248,21 @@ func baseNotificationRules(profile ProfileCode) []NotificationRuleTemplate {
 		{Key: "nrule.shift_closed", EventTypeID: "shift.closed", AudienceType: "role", TargetRoleCode: "manager", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 		{Key: "nrule.pos_receipt", EventTypeID: "pos.receipt", AudienceType: "role", TargetRoleCode: "tenant_admin", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 	}
-	if hasModule(profile, "wholesale") {
-		rules = append(rules, NotificationRuleTemplate{
-			Key: "nrule.sap_quarantine", EventTypeID: "sap.quarantine", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
-		})
-	}
 	if hasModule(profile, "zatca") {
 		rules = append(rules, NotificationRuleTemplate{
 			Key: "nrule.zatca_failure", EventTypeID: "zatca.failure", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
 		})
 	}
 	return rules
+}
+
+// SAPNotificationRules returns SAP-only notification rules. Seed ONLY when the
+// tenant explicitly opts into the SAP IntegrationPack. Non-SAP tenants must
+// have zero SAP quarantine notification rules.
+func SAPNotificationRules() []NotificationRuleTemplate {
+	return []NotificationRuleTemplate{
+		{Key: "nrule.sap_quarantine", EventTypeID: "sap.quarantine", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
+	}
 }
 
 // baseTaxCategories returns the §2A tax defaults. Every profile ships the
@@ -297,7 +327,7 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 		adminPerms = append(adminPerms, m+":access")
 	}
 	for _, p := range DomainPermissions() {
-		if !p.MasterOnly {
+		if !p.MasterOnly && !IsSAPPermissionCode(p.Code) {
 			adminPerms = append(adminPerms, p.Code)
 		}
 	}
@@ -474,11 +504,14 @@ func BuildReleaseSnapshot() ReleaseSnapshot {
 		domains[code] = DomainBundleForProfile(code)
 	}
 	return ReleaseSnapshot{
-		SchemaVersion: 1,
-		Modules:       GoldenCatalog(),
-		Permissions:   DomainPermissions(),
-		Profiles:      Profiles,
-		Domains:       domains,
+		SchemaVersion:    2,
+		Modules:          GoldenCatalog(),
+		Permissions:      DomainPermissions(),
+		Profiles:         Profiles,
+		Domains:          domains,
+		LocalePacks:      LocalePacks(),
+		IntegrationPacks: IntegrationPacks(),
+		VerticalProfiles: VerticalProfiles(),
 	}
 }
 

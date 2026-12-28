@@ -13,7 +13,7 @@ import (
 )
 
 const getPosTransactionLineByID = `-- name: GetPosTransactionLineByID :one
-SELECT id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, metadata, created_at, updated_at FROM pos_transaction_lines WHERE id = $1
+SELECT id, transaction_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, cost_price, line_number, serial_number, batch_number, tax_breakdown, metadata, created_at, updated_at FROM pos_transaction_lines WHERE id = $1
 `
 
 func (q *Queries) GetPosTransactionLineByID(ctx context.Context, id uuid.UUID) (PosTransactionLine, error) {
@@ -35,6 +35,7 @@ func (q *Queries) GetPosTransactionLineByID(ctx context.Context, id uuid.UUID) (
 		&i.LineNumber,
 		&i.SerialNumber,
 		&i.BatchNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,

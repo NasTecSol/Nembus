@@ -22,6 +22,7 @@ func modReports() GoldenModule {
 				},
 			},
 			{Code: "report_suppliers", Name: "Supplier reports", RoutePath: "/reports/suppliers", Icon: "truck", Order: 3, Surface: "both"},
+			{Code: "compliance_reports", Name: "Statutory compliance", RoutePath: "/reports/compliance", Icon: "shield-check", Order: 4, Surface: "both"},
 		},
 	}
 }

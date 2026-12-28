@@ -103,6 +103,48 @@ BEGIN
 		);
 	END IF;
 
+	IF to_regclass('public.tax_category_components') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_tax_category_components'
+			  AND tgrelid = 'public.tax_category_components'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_tax_category_components
+			AFTER INSERT OR UPDATE ON public.tax_category_components
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('tax_category_components');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'tax_category_components', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.tax_category_components t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'tax_category_components' AND c.entity_id = t.id::text
+		);
+	END IF;
+
+	IF to_regclass('public.tenant_payment_methods') IS NOT NULL
+	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_trigger
+			WHERE tgname = 'trg_change_log_tenant_payment_methods'
+			  AND tgrelid = 'public.tenant_payment_methods'::regclass
+		) THEN
+			CREATE TRIGGER trg_change_log_tenant_payment_methods
+			AFTER INSERT OR UPDATE ON public.tenant_payment_methods
+			FOR EACH ROW EXECUTE FUNCTION trg_record_change_log('tenant_payment_methods');
+		END IF;
+
+		INSERT INTO change_log (entity_type, entity_id, op, payload)
+		SELECT 'tenant_payment_methods', t.id::text, 'INSERT', to_jsonb(t)
+		FROM public.tenant_payment_methods t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM change_log c
+			WHERE c.entity_type = 'tenant_payment_methods' AND c.entity_id = t.id::text
+		);
+	END IF;
+
 	IF to_regclass('public.product_uom_conversions') IS NOT NULL
 	   AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_record_change_log') THEN
 		IF NOT EXISTS (

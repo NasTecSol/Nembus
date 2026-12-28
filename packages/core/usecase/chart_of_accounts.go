@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -40,14 +41,19 @@ func (uc *ChartOfAccountsUseCase) SetRepository(repo *repository.Queries) {
 }
 
 type ChartOfAccountOutput struct {
-	ID              int32  `json:"id"`
-	OrganizationID  int32  `json:"organization_id"`
-	AccountCode     string `json:"account_code"`
-	AccountName     string `json:"account_name"`
-	AccountType     string `json:"account_type"`
-	ParentAccountID *int32 `json:"parent_account_id,omitempty"`
-	IsActive        bool   `json:"is_active"`
-	CreatedAt       string `json:"created_at"`
+	ID              int32             `json:"id"`
+	OrganizationID  int32             `json:"organization_id"`
+	AccountCode     string            `json:"account_code"`
+	AccountName     string            `json:"account_name"`
+	NameAr          string            `json:"name_ar,omitempty"`
+	Labels          map[string]string `json:"labels,omitempty"`
+	AccountType     string            `json:"account_type"`
+	ParentAccountID *int32            `json:"parent_account_id,omitempty"`
+	SystemRoleKey   string            `json:"system_role_key,omitempty"`
+	CatalogOrigin   string            `json:"catalog_origin,omitempty"`
+	IsCustomized    bool              `json:"is_customized"`
+	IsActive        bool              `json:"is_active"`
+	CreatedAt       string            `json:"created_at"`
 }
 
 func chartOfAccountToOutput(a repository.ChartOfAccount) ChartOfAccountOutput {
@@ -58,7 +64,23 @@ func chartOfAccountToOutput(a repository.ChartOfAccount) ChartOfAccountOutput {
 		AccountName:    a.AccountName,
 		AccountType:    a.AccountType,
 		IsActive:       a.IsActive.Bool,
+		IsCustomized:   a.IsCustomized,
 		CreatedAt:      utils.FormatTimestamp(a.CreatedAt),
+	}
+	if a.NameAr.Valid {
+		out.NameAr = a.NameAr.String
+	}
+	if a.SystemRoleKey.Valid {
+		out.SystemRoleKey = a.SystemRoleKey.String
+	}
+	if a.CatalogOrigin.Valid {
+		out.CatalogOrigin = a.CatalogOrigin.String
+	}
+	if len(a.Labels) > 0 {
+		var labels map[string]string
+		if err := json.Unmarshal(a.Labels, &labels); err == nil && len(labels) > 0 {
+			out.Labels = labels
+		}
 	}
 	if a.ParentAccountID.Valid {
 		out.ParentAccountID = &a.ParentAccountID.Int32

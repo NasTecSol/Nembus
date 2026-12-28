@@ -102,10 +102,21 @@ CREATE TABLE tax_categories (
     tax_rate DECIMAL(5,2) NOT NULL,
     is_inclusive BOOLEAN DEFAULT false,
     is_active BOOLEAN DEFAULT true,
+    gl_account_id INTEGER,
+    gl_role_key VARCHAR(100),
+    compliance_code VARCHAR(50),
+    exemption_reason_code VARCHAR(100),
+    exemption_reason_text TEXT,
+    is_compound BOOLEAN NOT NULL DEFAULT false,
+    catalog_origin VARCHAR(50),
+    content_hash VARCHAR(128),
+    is_customized BOOLEAN NOT NULL DEFAULT false,
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+
 
 ALTER TABLE organizations
     ADD COLUMN default_tax_category_id INTEGER REFERENCES tax_categories(id) ON DELETE SET NULL;

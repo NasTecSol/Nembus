@@ -252,3 +252,60 @@ func (c *CloudClient) PingCloud(ctx context.Context) (bool, string, error) {
 	}
 	return true, "Connected", nil
 }
+
+// FetchSyncManifest fetches the effective SAP sync-scope manifest from Cloud Server.
+// Fail-safe: callers should treat errors as "no decision" and fall back to local config.
+func (c *CloudClient) FetchSyncManifest(ctx context.Context) (*contracts.SAPAgentSyncManifest, error) {
+	c.mu.RLock()
+	cfg := c.cfg
+	c.mu.RUnlock()
+	baseURL := strings.TrimRight(cfg.BaseURL, "/")
+	if baseURL == "" {
+		baseURL = strings.TrimRight(config.Get().Cloud.BaseURL, "/")
+	}
+	if baseURL == "" {
+		return nil, fmt.Errorf("cloud base_url is not configured")
+	}
+	url := fmt.Sprintf("%s/api/v1/sap/agent/sync-manifest", baseURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("build manifest request: %w", err)
+	}
+	tenantSlug := strings.TrimSpace(config.Get().TenantSlug)
+	if tenantSlug != "" {
+		req.Header.Set("x-tenant-slug", tenantSlug)
+		req.Header.Set("x-tenant-id", tenantSlug)
+	} else {
+		req.Header.Set("x-tenant-id", fmt.Sprintf("%d", cfg.OrganizationID))
+	}
+	req.Header.Set("x-organization-id", fmt.Sprintf("%d", cfg.OrganizationID))
+	if cfg.APIKey != "" {
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", cfg.APIKey))
+		req.Header.Set("x-api-key", cfg.APIKey)
+	}
+	req.Header.Set("X-SAP-Agent-ID", strings.TrimSpace(config.Get().TenantSlug))
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("manifest request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read manifest response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("manifest endpoint status %d: %s", resp.StatusCode, string(body))
+	}
+	// Cloud wraps responses as {code,message,data}; also accept raw manifest.
+	var envelope struct {
+		Data contracts.SAPAgentSyncManifest `json:"data"`
+	}
+	if err := json.Unmarshal(body, &envelope); err == nil && (len(envelope.Data.SyncScope) > 0 || !envelope.Data.GeneratedAt.IsZero() || envelope.Data.OrganizationID != 0) {
+		return &envelope.Data, nil
+	}
+	var raw contracts.SAPAgentSyncManifest
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("decode manifest: %w", err)
+	}
+	return &raw, nil
+}

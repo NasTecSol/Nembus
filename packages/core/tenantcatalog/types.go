@@ -335,9 +335,12 @@ type DomainBundle struct {
 
 // ReleaseSnapshot is the canonical immutable master catalog release payload.
 type ReleaseSnapshot struct {
-	SchemaVersion int                          `json:"schema_version"`
-	Modules       []GoldenModule               `json:"modules"`
-	Permissions   []PermissionTemplate         `json:"permissions"`
-	Profiles      map[ProfileCode]Profile      `json:"profiles"`
-	Domains       map[ProfileCode]DomainBundle `json:"domains"`
+	SchemaVersion    int                              `json:"schema_version"`
+	Modules          []GoldenModule                   `json:"modules"`
+	Permissions      []PermissionTemplate             `json:"permissions"`
+	Profiles         map[ProfileCode]Profile          `json:"profiles"`
+	Domains          map[ProfileCode]DomainBundle     `json:"domains"`
+	LocalePacks      map[string]LocalePack            `json:"locale_packs,omitempty"`
+	IntegrationPacks map[string]IntegrationPack       `json:"integration_packs,omitempty"`
+	VerticalProfiles map[ProfileCode]VerticalProfile  `json:"vertical_profiles,omitempty"`
 }

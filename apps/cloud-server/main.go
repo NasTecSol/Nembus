@@ -13,6 +13,8 @@ import (
 
 	"github.com/NasTecSol/nembus-core/biometrics"
 	"github.com/NasTecSol/nembus-core/config"
+	"github.com/NasTecSol/nembus-core/fbr"
+	"github.com/NasTecSol/nembus-core/fiscal"
 	"github.com/NasTecSol/nembus-core/grpc/backuppb"
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
 	"github.com/NasTecSol/nembus-core/handler"
@@ -192,12 +194,19 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	// SAP Migration Batch Ingestion (agent -> cloud) - Secured with AgentAPIKeyMiddleware
 	sapMigrationUC := usecase.NewSAPMigrationUseCase(masterPool)
 	sapMigrationHandler := handler.NewSAPMigrationHandler(sapMigrationUC, tenantManager, masterPool)
+	sapControlPlaneHandler := handler.NewSAPControlPlaneHandler(masterPool)
 	apiV1 := r.Group("/api/v1")
 	apiV1.Use(middleware.AgentAPIKeyMiddleware())
+	apiV1.Use(middleware.TenantMiddleware(tenantManager))
+	apiV1.Use(middleware.RequireSAPEntitlement())
 	router.RegisterSAPMigrationRoutes(apiV1, sapMigrationHandler)
+	router.RegisterSAPAgentRoutes(apiV1, sapControlPlaneHandler)
 	apiMigration := r.Group("/api")
 	apiMigration.Use(middleware.AgentAPIKeyMiddleware())
+	apiMigration.Use(middleware.TenantMiddleware(tenantManager))
+	apiMigration.Use(middleware.RequireSAPEntitlement())
 	router.RegisterSAPMigrationRoutes(apiMigration, sapMigrationHandler)
+	router.RegisterSAPAgentRoutes(apiMigration, sapControlPlaneHandler)
 
 	kitchenHandler := handler.NewKitchenHandler(usecase.NewKitchenUseCase())
 	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
@@ -233,6 +242,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterPosTerminalsRoutes(api, posTerminalsHandler)
 		geideaPaymentHandler := handler.NewGeideaPaymentHandler(usecase.NewGeideaPaymentUseCase(masterRepo))
 		router.RegisterGeideaPaymentRoutes(api, geideaPaymentHandler)
+		router.RegisterSAPControlPlaneRoutes(api, sapControlPlaneHandler)
 		storageLocationsHandler := handler.NewStorageLocationsHandler(storageLocationsUC)
 		router.RegisterStorageLocationsRoutes(api, storageLocationsHandler)
 		tenantHandler := handler.NewTenantHandler(tenantUC)
@@ -264,6 +274,13 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		}
 		provSvc.StartWorker(context.Background())
 		router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(provSvc))
+		router.RegisterPackUpgradeRoutes(api, handler.NewPackUpgradeHandler())
+		router.RegisterComplianceReportRoutes(api, handler.NewComplianceReportsHandler())
+		fiscalRouter := fiscal.NewRouter()
+		fiscalRouter.Register(fiscal.RegimeZATCA, fiscal.NewZATCAAdapter(nil, nil, nil))
+		fiscalRouter.Register(fiscal.RegimeFBR, fbr.NewAdapter(nil))
+		fiscalRouter.Register(fiscal.RegimeNoop, fiscal.NewNoopAdapter())
+		router.RegisterFiscalDispatchRoutes(api, handler.NewFiscalDispatchHandler(fiscalRouter))
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
