@@ -30,5 +30,6 @@ func GoldenCatalog() []GoldenModule {
 		modManufacturingSpecs(),
 		modStorefront(),
 		modCRM(),
+		modSAP(),
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NasTecSol/nembus-core/tenantcatalog"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -360,6 +361,7 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID string) error {
 		s.failJob(ctx, uid, "queued", err)
 		return err
 	}
+	locale := resolveLocalePack(req)
 
 	stepDone := func(name string) bool {
 		var st string
@@ -428,13 +430,33 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID string) error {
 	// Step 3: catalog_applied (from master release!)
 	if !stepDone("catalog_applied") {
 		markStep("catalog_applied", "running", nil)
-		mods := SliceModulesFromRelease(lt, req.EnableZATCA)
+		mods := SliceModulesFromRelease(lt, req.EnableZATCA, req.EnableSAP)
+		perms := lt.Snapshot.Permissions
+		roleTpls := lt.DomainDefaults.RoleTemplates
+		if !req.EnableSAP {
+			// Strict SAP isolation: non-SAP tenants get zero SAP modules/permissions/role grants.
+			filteredMods := make([]tenantcatalog.GoldenModule, 0, len(mods))
+			for _, m := range mods {
+				if !tenantcatalog.IsSAPModule(m.Code) {
+					filteredMods = append(filteredMods, m)
+				}
+			}
+			mods = filteredMods
+			filteredPerms := make([]tenantcatalog.PermissionTemplate, 0, len(perms))
+			for _, p := range perms {
+				if !tenantcatalog.IsSAPPermissionCode(p.Code) {
+					filteredPerms = append(filteredPerms, p)
+				}
+			}
+			perms = filteredPerms
+			roleTpls = tenantcatalog.StripSAPPermissionsFromRoleTemplates(roleTpls)
+		}
 		if len(mods) == 0 {
 			err := fmt.Errorf("template %s yielded zero modules", lt.TemplateCode)
 			markStep("catalog_applied", "failed", err)
 			return err
 		}
-		if err := s.applyCatalogFromRelease(ctx, tenantPool, mods, lt.Snapshot.Permissions, lt.DomainDefaults.RoleTemplates, false, lt.ReleaseVersion); err != nil {
+		if err := s.applyCatalogFromRelease(ctx, tenantPool, mods, perms, roleTpls, false, lt.ReleaseVersion); err != nil {
 			markStep("catalog_applied", "failed", err)
 			return err
 		}
@@ -456,12 +478,12 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID string) error {
 	}
 	if !stepDone("org_store_admin") {
 		markStep("org_store_admin", "running", nil)
-		orgID, err = s.createOrganization(ctx, tenantPool, req, lt)
+		orgID, err = s.createOrganization(ctx, tenantPool, req, lt, locale)
 		if err != nil {
 			markStep("org_store_admin", "failed", err)
 			return err
 		}
-		storeIDs, err = s.createStores(ctx, tenantPool, orgID, req)
+		storeIDs, err = s.createStores(ctx, tenantPool, orgID, req, locale)
 		if err != nil {
 			markStep("org_store_admin", "failed", err)
 			return err
@@ -501,13 +523,16 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID string) error {
 		_ = tenantPool.QueryRow(ctx, `SELECT id FROM users WHERE username = $1 LIMIT 1`, req.AdminUsername).Scan(&adminID)
 	}
 
+	var sapAgentKey string
 	// Step 5: master_data (all §2A domains + products + price lists + customer)
 	if !stepDone("master_data") {
 		markStep("master_data", "running", nil)
-		if err := s.seedAllDomains(ctx, tenantPool, orgID, storeIDs, lt, req); err != nil {
+		k, err := s.seedAllDomains(ctx, tenantPool, orgID, storeIDs, lt, req, locale)
+		if err != nil {
 			markStep("master_data", "failed", err)
 			return err
 		}
+		sapAgentKey = k
 		markStep("master_data", "done", nil)
 		if s.InjectFailAfterStep == "master_data" {
 			err := fmt.Errorf("injected mid-run failure after master_data")
@@ -558,12 +583,20 @@ func (s *Service) ExecuteJob(ctx context.Context, jobID string) error {
 		Template:           string(lt.TemplateCode),
 	}
 	if req.EnableSAP {
-		res.SAPAgentSnippet = map[string]any{
-			"tenant_slug":   req.Slug,
-			"cloud_url":     "http://localhost:3000",
-			"migrator_user": "sap_migrator_" + strings.ReplaceAll(req.Slug, "-", "_"),
-			"note":          "Configure SAP Business One Service Layer credentials locally; never commit secrets.",
+		snippet := map[string]any{
+			"tenant_slug":        req.Slug,
+			"cloud_url":          "http://localhost:3000",
+			"migrator_user":      "sap_migrator_" + strings.ReplaceAll(req.Slug, "-", "_"),
+			"agent_manifest_url": "/api/v1/sap/agent/sync-manifest",
+			"control_panel_url":  "/api/v1/sap/control-panel/sync-scope",
+			"note":               "Configure SAP Business One Service Layer credentials locally; never commit secrets.",
 		}
+		if strings.TrimSpace(sapAgentKey) != "" {
+			snippet["agent_id"] = "default-agent"
+			snippet["agent_api_key"] = sapAgentKey
+			snippet["agent_api_key_hint"] = "store securely; shown once"
+		}
+		res.SAPAgentSnippet = snippet
 	}
 	resJSON, _ := json.Marshal(res)
 	markStep("active", "done", nil)

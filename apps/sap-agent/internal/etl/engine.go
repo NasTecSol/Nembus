@@ -84,6 +84,11 @@ type Engine struct {
 
 	lastDownstreamHashMu sync.Mutex
 	lastDownstreamHash   map[contracts.DomainType]string
+
+	manifestMu        sync.RWMutex
+	cachedManifest    *contracts.SAPAgentSyncManifest
+	cachedManifestAt  time.Time
+	manifestTTL       time.Duration
 }
 
 func NewEngine(cfg *config.AgentConfig, mssql *db.MSSQLClient, sqlite *db.SQLiteStore, cloudClient *transport.CloudClient) *Engine {
@@ -94,7 +99,66 @@ func NewEngine(cfg *config.AgentConfig, mssql *db.MSSQLClient, sqlite *db.SQLite
 		cloudClient:        cloudClient,
 		listeners:          make(map[chan ProgressEvent]struct{}),
 		lastDownstreamHash: make(map[contracts.DomainType]string),
+		manifestTTL:        60 * time.Second,
 	}
+}
+
+// RefreshSyncManifest fetches and caches the cloud control-plane manifest.
+// Errors are returned to caller; cache is left unchanged on failure (fallback safety).
+func (e *Engine) RefreshSyncManifest(ctx context.Context) (*contracts.SAPAgentSyncManifest, error) {
+	client := e.getCloudClient()
+	manifest, err := client.FetchSyncManifest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	e.manifestMu.Lock()
+	e.cachedManifest = manifest
+	e.cachedManifestAt = time.Now()
+	e.manifestMu.Unlock()
+	return manifest, nil
+}
+
+// GetCachedSyncManifest returns the cached manifest (may be nil).
+func (e *Engine) GetCachedSyncManifest() *contracts.SAPAgentSyncManifest {
+	e.manifestMu.RLock()
+	defer e.manifestMu.RUnlock()
+	return e.cachedManifest
+}
+
+// getSyncManifest returns a cached manifest, refreshing when stale.
+// On fetch failure it returns the stale cache (if any) or nil; never errors hard.
+func (e *Engine) getSyncManifest(ctx context.Context) *contracts.SAPAgentSyncManifest {
+	e.manifestMu.RLock()
+	cached := e.cachedManifest
+	at := e.cachedManifestAt
+	ttl := e.manifestTTL
+	e.manifestMu.RUnlock()
+	if ttl <= 0 {
+		ttl = 60 * time.Second
+	}
+	if cached != nil && time.Since(at) < ttl {
+		return cached
+	}
+	fresh, err := e.RefreshSyncManifest(ctx)
+	if err != nil {
+		if cached != nil {
+			log.Printf("[SAP-AGENT] manifest refresh failed, using stale cache: %v", err)
+			return cached
+		}
+		log.Printf("[SAP-AGENT] manifest unavailable, falling back to local config: %v", err)
+		return nil
+	}
+	return fresh
+}
+
+// DomainEnabledByManifest checks control-plane sync scope for a domain+direction.
+// Returns (enabled, decided). When not decided, callers should fall back to local behavior.
+func (e *Engine) DomainEnabledByManifest(ctx context.Context, domain contracts.DomainType, direction string) (bool, bool) {
+	m := e.getSyncManifest(ctx)
+	if m == nil {
+		return true, false
+	}
+	return m.IsDomainEnabled(domain, direction)
 }
 
 func computePayloadHash(v any) (string, bool) {
@@ -353,6 +417,12 @@ func (e *Engine) ExecuteDownstreamSync(ctx context.Context, domains []contracts.
 	var domainErrors []string
 
 	for _, domain := range domains {
+		if enabled, decided := e.DomainEnabledByManifest(ctx, domain, "sap_to_nembus"); decided && !enabled {
+			if e.sqlite != nil {
+				e.sqlite.Log(ctx, runID, string(domain), "INFO", fmt.Sprintf("[Downstream] Skipping %s: disabled by cloud sync-scope manifest", domain))
+			}
+			continue
+		}
 		since := e.resolveDownstreamSince(ctx, domain, syncStartTime)
 		querySince := since
 		if !querySince.IsZero() {
@@ -906,6 +976,27 @@ func (e *Engine) executePipeline(ctx context.Context, run *db.MigrationRun, doma
 			_ = e.sqlite.UpdateRunStatus(context.Background(), run.ID, contracts.StatusCancelled, "Operation cancelled")
 			return
 		default:
+		}
+
+		// Control-plane manifest gate (downstream). Fallback-safe when manifest unavailable.
+		if enabled, decided := e.DomainEnabledByManifest(ctx, domain, "sap_to_nembus"); decided && !enabled {
+			e.sqlite.Log(ctx, run.ID, string(domain), "INFO", fmt.Sprintf("Skipping domain %s: disabled by cloud sync-scope manifest (sap_to_nembus)", domain))
+			now := time.Now()
+			_ = e.sqlite.CreateOrUpdateStep(ctx, &db.MigrationStep{RunID: run.ID, Domain: domain, Status: contracts.StatusCompleted, StartedAt: now, FinishedAt: &now})
+			completedSteps++
+			e.broadcast(ProgressEvent{
+				Type:           "step_completed",
+				RunID:          run.ID,
+				Domain:         domain,
+				Status:         contracts.StatusCompleted,
+				TotalDomains:   len(domains),
+				CompletedSteps: completedSteps,
+				ProcessedCount: totalProcessed,
+				FailedCount:    totalFailed,
+				Message:        fmt.Sprintf("Skipped %s (disabled by control-plane manifest)", domain),
+				Timestamp:      time.Now(),
+			})
+			continue
 		}
 
 		step := &db.MigrationStep{

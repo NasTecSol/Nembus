@@ -2,6 +2,7 @@ package router
 
 import (
 	"github.com/NasTecSol/nembus-core/handler"
+	"github.com/NasTecSol/nembus-core/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -10,13 +11,14 @@ import (
 func RegisterOrderRoutes(r *gin.RouterGroup, h *handler.OrderHandler) {
 	orders := r.Group("/orders")
 	{
+		sap := middleware.RequireSAPEntitlement()
 		// Order header operations
 		orders.GET("", h.ListOrders)
 		orders.POST("", h.CreateOrder)
-		orders.GET("/unposted-sap", h.ListUnpostedSalesOrdersForSAP)
+		orders.GET("/unposted-sap", sap, h.ListUnpostedSalesOrdersForSAP)
 		orders.GET("/by-number/:order_number", h.GetOrderByNumber)
 		orders.GET("/:id", h.GetOrder)
-		orders.POST("/:id/sap-sync", h.MarkSalesOrderSAPSynced)
+		orders.POST("/:id/sap-sync", sap, h.MarkSalesOrderSAPSynced)
 		orders.PUT("/:id", h.UpdateOrder)
 		orders.PUT("/:id/status", h.UpdateOrderStatus)
 		orders.PUT("/:id/payment-status", h.UpdateOrderPaymentStatus)

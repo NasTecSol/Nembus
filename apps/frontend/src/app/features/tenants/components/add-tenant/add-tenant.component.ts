@@ -48,6 +48,11 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     { step: 5, title: 'Admin & Review' },
   ];
 
+  readonly countryPacks = [
+    { code: 'SA', label: 'Saudi Arabia (SA)', currency: 'SAR', timezone: 'Asia/Riyadh', fiscal: 'Jan (ZATCA)' },
+    { code: 'PK', label: 'Pakistan (PK)', currency: 'PKR', timezone: 'Asia/Karachi', fiscal: 'Jul (FBR)' },
+  ];
+
   readonly zatcaModes = [
     { value: 'disabled', label: 'Disabled' },
     { value: 'simulation', label: 'Simulation (Sandbox)' },
@@ -68,6 +73,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
   ) {
     this.tenantForm = this.fb.group({
       profile: ['retail', Validators.required],
+      country_code: ['SA', Validators.required],
       tenant_name: ['', [Validators.required, Validators.minLength(3)]],
       slug: ['', [Validators.required, Validators.pattern('^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')]],
       organization_name: ['', Validators.required],
@@ -182,6 +188,21 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     });
   }
 
+  selectCountry(code: string): void {
+    this.tenantForm.patchValue({ country_code: code });
+    const pack = this.countryPacks.find((c) => c.code === code);
+    if (pack) {
+      this.tenantForm.patchValue({
+        currency_code: pack.currency,
+        timezone: pack.timezone,
+      });
+      // ZATCA is SA-specific; keep toggle but default off for PK.
+      if (code === 'PK') {
+        this.tenantForm.patchValue({ enable_zatca: false, zatca_mode: 'disabled' });
+      }
+    }
+  }
+
   scheduleSlugCheck(slug: string): void {
     if (this.slugTimer) clearTimeout(this.slugTimer);
     const clean = slug.trim().toLowerCase();
@@ -210,6 +231,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
           this.tenantForm.get('tenant_name')?.valid &&
           this.tenantForm.get('slug')?.valid &&
           this.tenantForm.get('organization_name')?.valid &&
+          this.tenantForm.get('country_code')?.valid &&
           this.slugStatus !== 'unavailable'
         );
       case 3: {
@@ -283,6 +305,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
         tenant_name: v.tenant_name,
         slug: String(v.slug).trim().toLowerCase(),
         profile: v.profile,
+        country_code: v.country_code || 'SA',
         organization_name: v.organization_name,
         organization_code: orgCode,
         tax_id: v.tax_id || undefined,

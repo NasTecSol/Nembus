@@ -110,7 +110,7 @@ var Profiles = map[ProfileCode]Profile{
 			SupportsPickup: true, SupportsDelivery: true,
 		},
 		Metadata: map[string]any{
-			"integrations": map[string]bool{"sap": true, "zatca": false},
+			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
 				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
 				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/stock-counts"},
@@ -153,7 +153,7 @@ var Profiles = map[ProfileCode]Profile{
 			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
 		},
 		Metadata: map[string]any{
-			"integrations": map[string]bool{"sap": true, "zatca": true},
+			"integrations": map[string]bool{"sap": false, "zatca": true},
 			"ui_customization": ProfileUICustomization{
 				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
 				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/sessions"},
@@ -195,7 +195,7 @@ var Profiles = map[ProfileCode]Profile{
 			SupportsPickup: true, SupportsDelivery: true, SupportsDineIn: true,
 		},
 		Metadata: map[string]any{
-			"integrations": map[string]bool{"sap": true, "zatca": true},
+			"integrations": map[string]bool{"sap": false, "zatca": true},
 			"ui_customization": ProfileUICustomization{
 				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
 				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard/admin", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/sessions"},
@@ -238,7 +238,7 @@ var Profiles = map[ProfileCode]Profile{
 			SupportsPickup: true, SupportsDelivery: true,
 		},
 		Metadata: map[string]any{
-			"integrations": map[string]bool{"sap": true, "zatca": false},
+			"integrations": map[string]bool{"sap": false, "zatca": false},
 			"ui_customization": ProfileUICustomization{
 				EnabledSurfaces:     []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile},
 				DefaultLandingRoute: map[Surface]string{SurfaceBackOffice: "/dashboard", SurfacePOS: "/pos-dashboard", SurfaceMobile: "/mobile/retail"},

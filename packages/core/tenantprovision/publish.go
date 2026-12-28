@@ -343,13 +343,19 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 // SliceModulesFromRelease returns only the non-master-only modules enabled by
 // the template + integration flags, with profile ExcludeMenus / ExcludeSubmenus
 // applied so the provisioned tenant navigation matches the published profile.
-func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool) []tenantcatalog.GoldenModule {
-	allowed := make(map[string]struct{}, len(lt.ModuleCodes)+1)
+// SAP is never profile-implicit: it is added ONLY when enableSAP is explicitly true (M7).
+func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool, enableSAP bool) []tenantcatalog.GoldenModule {
+	allowed := make(map[string]struct{}, len(lt.ModuleCodes)+2)
 	for _, c := range lt.ModuleCodes {
 		allowed[c] = struct{}{}
 	}
 	if enableZATCA {
 		allowed["zatca"] = struct{}{}
+	}
+	if enableSAP {
+		for _, c := range tenantcatalog.SAPModuleCodes() {
+			allowed[c] = struct{}{}
+		}
 	}
 	prof, ok := lt.Snapshot.Profiles[lt.TemplateCode]
 	if !ok {

@@ -30,7 +30,7 @@ INSERT INTO organizations (
     fiscal_year_variant, is_active, metadata, default_tax_category_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9::int
-) RETURNING id, name, code, legal_name, tax_id, currency_code, fiscal_year_variant, is_active, metadata, created_at, updated_at, default_tax_category_id
+) RETURNING id, name, code, legal_name, tax_id, currency_code, default_currency, country_code, timezone, fiscal_year_start_month, fiscal_year_variant, locale_pack_version, is_active, metadata, created_at, updated_at, default_tax_category_id
 `
 
 type CreateOrganizationParams struct {
@@ -65,7 +65,12 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		&i.LegalName,
 		&i.TaxID,
 		&i.CurrencyCode,
+		&i.DefaultCurrency,
+		&i.CountryCode,
+		&i.Timezone,
+		&i.FiscalYearStartMonth,
 		&i.FiscalYearVariant,
+		&i.LocalePackVersion,
 		&i.IsActive,
 		&i.Metadata,
 		&i.CreatedAt,
@@ -85,7 +90,7 @@ func (q *Queries) DeleteOrganization(ctx context.Context, id int32) error {
 }
 
 const getOrganization = `-- name: GetOrganization :one
-SELECT id, name, code, legal_name, tax_id, currency_code, fiscal_year_variant, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations WHERE id = $1 LIMIT 1
+SELECT id, name, code, legal_name, tax_id, currency_code, default_currency, country_code, timezone, fiscal_year_start_month, fiscal_year_variant, locale_pack_version, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetOrganization(ctx context.Context, id int32) (Organization, error) {
@@ -98,7 +103,12 @@ func (q *Queries) GetOrganization(ctx context.Context, id int32) (Organization, 
 		&i.LegalName,
 		&i.TaxID,
 		&i.CurrencyCode,
+		&i.DefaultCurrency,
+		&i.CountryCode,
+		&i.Timezone,
+		&i.FiscalYearStartMonth,
 		&i.FiscalYearVariant,
+		&i.LocalePackVersion,
 		&i.IsActive,
 		&i.Metadata,
 		&i.CreatedAt,
@@ -109,7 +119,7 @@ func (q *Queries) GetOrganization(ctx context.Context, id int32) (Organization, 
 }
 
 const getOrganizationByCode = `-- name: GetOrganizationByCode :one
-SELECT id, name, code, legal_name, tax_id, currency_code, fiscal_year_variant, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations WHERE code = $1 LIMIT 1
+SELECT id, name, code, legal_name, tax_id, currency_code, default_currency, country_code, timezone, fiscal_year_start_month, fiscal_year_variant, locale_pack_version, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations WHERE code = $1 LIMIT 1
 `
 
 func (q *Queries) GetOrganizationByCode(ctx context.Context, code string) (Organization, error) {
@@ -122,7 +132,12 @@ func (q *Queries) GetOrganizationByCode(ctx context.Context, code string) (Organ
 		&i.LegalName,
 		&i.TaxID,
 		&i.CurrencyCode,
+		&i.DefaultCurrency,
+		&i.CountryCode,
+		&i.Timezone,
+		&i.FiscalYearStartMonth,
 		&i.FiscalYearVariant,
+		&i.LocalePackVersion,
 		&i.IsActive,
 		&i.Metadata,
 		&i.CreatedAt,
@@ -133,7 +148,7 @@ func (q *Queries) GetOrganizationByCode(ctx context.Context, code string) (Organ
 }
 
 const listOrganizations = `-- name: ListOrganizations :many
-SELECT id, name, code, legal_name, tax_id, currency_code, fiscal_year_variant, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations
+SELECT id, name, code, legal_name, tax_id, currency_code, default_currency, country_code, timezone, fiscal_year_start_month, fiscal_year_variant, locale_pack_version, is_active, metadata, created_at, updated_at, default_tax_category_id FROM organizations
 WHERE is_active = COALESCE($3, is_active)
 ORDER BY name
 LIMIT $1 OFFSET $2
@@ -161,7 +176,12 @@ func (q *Queries) ListOrganizations(ctx context.Context, arg ListOrganizationsPa
 			&i.LegalName,
 			&i.TaxID,
 			&i.CurrencyCode,
+			&i.DefaultCurrency,
+			&i.CountryCode,
+			&i.Timezone,
+			&i.FiscalYearStartMonth,
 			&i.FiscalYearVariant,
+			&i.LocalePackVersion,
 			&i.IsActive,
 			&i.Metadata,
 			&i.CreatedAt,
@@ -194,7 +214,7 @@ SET
         ELSE default_tax_category_id
     END
 WHERE id = $10
-RETURNING id, name, code, legal_name, tax_id, currency_code, fiscal_year_variant, is_active, metadata, created_at, updated_at, default_tax_category_id
+RETURNING id, name, code, legal_name, tax_id, currency_code, default_currency, country_code, timezone, fiscal_year_start_month, fiscal_year_variant, locale_pack_version, is_active, metadata, created_at, updated_at, default_tax_category_id
 `
 
 type UpdateOrganizationParams struct {
@@ -231,7 +251,12 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		&i.LegalName,
 		&i.TaxID,
 		&i.CurrencyCode,
+		&i.DefaultCurrency,
+		&i.CountryCode,
+		&i.Timezone,
+		&i.FiscalYearStartMonth,
 		&i.FiscalYearVariant,
+		&i.LocalePackVersion,
 		&i.IsActive,
 		&i.Metadata,
 		&i.CreatedAt,

@@ -109,8 +109,8 @@ func TestIsUUIDEntity(t *testing.T) {
 			intPullCount++
 		}
 	}
-	if uuidPullCount != 7 || intPullCount != 32 {
-		t.Fatalf("PullEntityTypes UUID/int split = %d/%d, want 7/32", uuidPullCount, intPullCount)
+	if uuidPullCount != 7 || intPullCount != 34 {
+		t.Fatalf("PullEntityTypes UUID/int split = %d/%d, want 7/34", uuidPullCount, intPullCount)
 	}
 
 	// Exact 1-of-9 split for LeafDeleteEntityTypes()

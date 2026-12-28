@@ -7,6 +7,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -40,7 +41,7 @@ INSERT INTO chart_of_accounts (
     is_active
 ) VALUES (
     $1, $2, $3, $4, $5, $6
-) RETURNING id, organization_id, account_code, account_name, account_type, parent_account_id, is_active, created_at
+) RETURNING id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at
 `
 
 type CreateChartOfAccountParams struct {
@@ -67,16 +68,24 @@ func (q *Queries) CreateChartOfAccount(ctx context.Context, arg CreateChartOfAcc
 		&i.OrganizationID,
 		&i.AccountCode,
 		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
 		&i.AccountType,
 		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.IsActive,
+		&i.Metadata,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getChartOfAccount = `-- name: GetChartOfAccount :one
-SELECT id, organization_id, account_code, account_name, account_type, parent_account_id, is_active, created_at FROM chart_of_accounts
+SELECT id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at FROM chart_of_accounts
 WHERE id = $1 LIMIT 1
 `
 
@@ -88,16 +97,24 @@ func (q *Queries) GetChartOfAccount(ctx context.Context, id int32) (ChartOfAccou
 		&i.OrganizationID,
 		&i.AccountCode,
 		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
 		&i.AccountType,
 		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.IsActive,
+		&i.Metadata,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const getChartOfAccountByCode = `-- name: GetChartOfAccountByCode :one
-SELECT id, organization_id, account_code, account_name, account_type, parent_account_id, is_active, created_at FROM chart_of_accounts
+SELECT id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at FROM chart_of_accounts
 WHERE organization_id = $1 AND account_code = $2
 LIMIT 1
 `
@@ -115,16 +132,59 @@ func (q *Queries) GetChartOfAccountByCode(ctx context.Context, arg GetChartOfAcc
 		&i.OrganizationID,
 		&i.AccountCode,
 		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
 		&i.AccountType,
 		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.IsActive,
+		&i.Metadata,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getChartOfAccountByRoleKey = `-- name: GetChartOfAccountByRoleKey :one
+SELECT id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at FROM chart_of_accounts
+WHERE organization_id = $1 AND system_role_key = $2
+LIMIT 1
+`
+
+type GetChartOfAccountByRoleKeyParams struct {
+	OrganizationID int32       `json:"organization_id"`
+	SystemRoleKey  pgtype.Text `json:"system_role_key"`
+}
+
+func (q *Queries) GetChartOfAccountByRoleKey(ctx context.Context, arg GetChartOfAccountByRoleKeyParams) (ChartOfAccount, error) {
+	row := q.db.QueryRow(ctx, getChartOfAccountByRoleKey, arg.OrganizationID, arg.SystemRoleKey)
+	var i ChartOfAccount
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.AccountCode,
+		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
+		&i.AccountType,
+		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
+		&i.IsActive,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const listChartOfAccountsByOrganization = `-- name: ListChartOfAccountsByOrganization :many
-SELECT id, organization_id, account_code, account_name, account_type, parent_account_id, is_active, created_at FROM chart_of_accounts
+SELECT id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at FROM chart_of_accounts
 WHERE organization_id = $1
   AND ($2::boolean IS NULL OR is_active = $2)
 ORDER BY account_code
@@ -149,10 +209,18 @@ func (q *Queries) ListChartOfAccountsByOrganization(ctx context.Context, arg Lis
 			&i.OrganizationID,
 			&i.AccountCode,
 			&i.AccountName,
+			&i.NameAr,
+			&i.Labels,
 			&i.AccountType,
 			&i.ParentAccountID,
+			&i.SystemRoleKey,
+			&i.CatalogOrigin,
+			&i.ContentHash,
+			&i.IsCustomized,
 			&i.IsActive,
+			&i.Metadata,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +240,7 @@ SET
     parent_account_id = COALESCE($3, parent_account_id),
     is_active = COALESCE($4, is_active)
 WHERE id = $5 AND organization_id = $6
-RETURNING id, organization_id, account_code, account_name, account_type, parent_account_id, is_active, created_at
+RETURNING id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at
 `
 
 type UpdateChartOfAccountParams struct {
@@ -199,10 +267,164 @@ func (q *Queries) UpdateChartOfAccount(ctx context.Context, arg UpdateChartOfAcc
 		&i.OrganizationID,
 		&i.AccountCode,
 		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
 		&i.AccountType,
 		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.IsActive,
+		&i.Metadata,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateChartOfAccountRoleAndProvenance = `-- name: UpdateChartOfAccountRoleAndProvenance :one
+UPDATE chart_of_accounts
+SET
+    system_role_key = COALESCE($1, system_role_key),
+    catalog_origin = COALESCE($2, catalog_origin),
+    content_hash = COALESCE($3, content_hash),
+    is_customized = COALESCE($4, is_customized),
+    name_ar = COALESCE($5, name_ar),
+    labels = COALESCE($6, labels),
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $7 AND organization_id = $8
+RETURNING id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at
+`
+
+type UpdateChartOfAccountRoleAndProvenanceParams struct {
+	SystemRoleKey  pgtype.Text     `json:"system_role_key"`
+	CatalogOrigin  pgtype.Text     `json:"catalog_origin"`
+	ContentHash    pgtype.Text     `json:"content_hash"`
+	IsCustomized   pgtype.Bool     `json:"is_customized"`
+	NameAr         pgtype.Text     `json:"name_ar"`
+	Labels         json.RawMessage `json:"labels"`
+	ID             int32           `json:"id"`
+	OrganizationID int32           `json:"organization_id"`
+}
+
+func (q *Queries) UpdateChartOfAccountRoleAndProvenance(ctx context.Context, arg UpdateChartOfAccountRoleAndProvenanceParams) (ChartOfAccount, error) {
+	row := q.db.QueryRow(ctx, updateChartOfAccountRoleAndProvenance,
+		arg.SystemRoleKey,
+		arg.CatalogOrigin,
+		arg.ContentHash,
+		arg.IsCustomized,
+		arg.NameAr,
+		arg.Labels,
+		arg.ID,
+		arg.OrganizationID,
+	)
+	var i ChartOfAccount
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.AccountCode,
+		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
+		&i.AccountType,
+		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
+		&i.IsActive,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertChartOfAccountByCode = `-- name: UpsertChartOfAccountByCode :one
+INSERT INTO chart_of_accounts (
+    organization_id,
+    account_code,
+    account_name,
+    name_ar,
+    labels,
+    account_type,
+    parent_account_id,
+    system_role_key,
+    catalog_origin,
+    content_hash,
+    is_customized,
+    is_active,
+    metadata
+) VALUES (
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+)
+ON CONFLICT (account_code) DO UPDATE SET
+    account_name = EXCLUDED.account_name,
+    name_ar = EXCLUDED.name_ar,
+    labels = EXCLUDED.labels,
+    account_type = EXCLUDED.account_type,
+    parent_account_id = EXCLUDED.parent_account_id,
+    system_role_key = EXCLUDED.system_role_key,
+    catalog_origin = EXCLUDED.catalog_origin,
+    content_hash = EXCLUDED.content_hash,
+    is_customized = EXCLUDED.is_customized,
+    is_active = EXCLUDED.is_active,
+    metadata = EXCLUDED.metadata,
+    updated_at = CURRENT_TIMESTAMP
+RETURNING id, organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id, system_role_key, catalog_origin, content_hash, is_customized, is_active, metadata, created_at, updated_at
+`
+
+type UpsertChartOfAccountByCodeParams struct {
+	OrganizationID  int32           `json:"organization_id"`
+	AccountCode     string          `json:"account_code"`
+	AccountName     string          `json:"account_name"`
+	NameAr          pgtype.Text     `json:"name_ar"`
+	Labels          json.RawMessage `json:"labels"`
+	AccountType     string          `json:"account_type"`
+	ParentAccountID pgtype.Int4     `json:"parent_account_id"`
+	SystemRoleKey   pgtype.Text     `json:"system_role_key"`
+	CatalogOrigin   pgtype.Text     `json:"catalog_origin"`
+	ContentHash     pgtype.Text     `json:"content_hash"`
+	IsCustomized    bool            `json:"is_customized"`
+	IsActive        pgtype.Bool     `json:"is_active"`
+	Metadata        json.RawMessage `json:"metadata"`
+}
+
+func (q *Queries) UpsertChartOfAccountByCode(ctx context.Context, arg UpsertChartOfAccountByCodeParams) (ChartOfAccount, error) {
+	row := q.db.QueryRow(ctx, upsertChartOfAccountByCode,
+		arg.OrganizationID,
+		arg.AccountCode,
+		arg.AccountName,
+		arg.NameAr,
+		arg.Labels,
+		arg.AccountType,
+		arg.ParentAccountID,
+		arg.SystemRoleKey,
+		arg.CatalogOrigin,
+		arg.ContentHash,
+		arg.IsCustomized,
+		arg.IsActive,
+		arg.Metadata,
+	)
+	var i ChartOfAccount
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.AccountCode,
+		&i.AccountName,
+		&i.NameAr,
+		&i.Labels,
+		&i.AccountType,
+		&i.ParentAccountID,
+		&i.SystemRoleKey,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
+		&i.IsActive,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

@@ -222,12 +222,29 @@ func (r *workflowMockRow) Scan(dest ...interface{}) error {
 				*taxIDPtr = pgtype.Text{String: "310123456700003", Valid: true}
 			}
 		}
-		if len(dest) > 8 {
+		// Post-M2 schema added locale/fiscal columns; metadata moved to index 13.
+		if len(dest) > 13 {
+			if v, ok := dest[5].(*pgtype.Text); ok { *v = pgtype.Text{String: "SAR", Valid: true} }
+			if v, ok := dest[6].(*pgtype.Text); ok { *v = pgtype.Text{String: "SAR", Valid: true} }
+			if v, ok := dest[7].(*pgtype.Text); ok { *v = pgtype.Text{String: "SA", Valid: true} }
+			if v, ok := dest[8].(*pgtype.Text); ok { *v = pgtype.Text{String: "Asia/Riyadh", Valid: true} }
+			if v, ok := dest[9].(*pgtype.Int4); ok { *v = pgtype.Int4{Int32: 1, Valid: true} }
+			if v, ok := dest[10].(*pgtype.Text); ok { *v = pgtype.Text{String: "calendar", Valid: true} }
 			metadata := r.mock.organizationMetadata
 			if metadata == nil {
 				metadata = json.RawMessage(testZatcaSellerMetadata)
 			}
-			*dest[8].(*json.RawMessage) = metadata
+			if p, ok := dest[13].(*json.RawMessage); ok {
+				*p = metadata
+			}
+		} else if len(dest) > 8 {
+			metadata := r.mock.organizationMetadata
+			if metadata == nil {
+				metadata = json.RawMessage(testZatcaSellerMetadata)
+			}
+			if p, ok := dest[8].(*json.RawMessage); ok {
+				*p = metadata
+			}
 		}
 		return nil
 

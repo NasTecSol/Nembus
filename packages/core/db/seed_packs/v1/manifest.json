@@ -1,5 +1,5 @@
 {
-  "content_hash": "15f4055a44556b74acb8d1e4d964f20e0fd99ceb50291d5cc6e64ec1f8a34357",
+  "content_hash": "ba7a8214f585059b759384c22b3cfe05705ed1d85531fd0c3bd330de378d92e9",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "saudia_full_enterprise",
@@ -10,5 +10,5 @@
     "sme_cafe",
     "apparel_bespoke_atelier"
   ],
-  "schema_version": 1
+  "schema_version": 2
 }

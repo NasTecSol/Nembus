@@ -201,6 +201,7 @@ CREATE TABLE sales_order_lines_v2 (
     unit_cost NUMERIC(19,6),
     
     notes TEXT,
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

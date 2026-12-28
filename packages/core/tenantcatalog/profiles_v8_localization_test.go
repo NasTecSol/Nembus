@@ -168,8 +168,12 @@ func TestSaudiaFullEnterpriseProfile(t *testing.T) {
 	if !ok {
 		t.Fatal("saudia_full_enterprise missing integrations metadata")
 	}
-	if !integrations["sap"] || !integrations["zatca"] {
-		t.Errorf("integrations = %v, want sap=true zatca=true", integrations)
+	// M7: SAP is opt-in only (explicit tenant entitlement/provisioning), never implicit by profile.
+	if integrations["sap"] {
+		t.Errorf("integrations.sap = %v, want false (SAP must be opt-in only; no profile heuristic)", integrations["sap"])
+	}
+	if !integrations["zatca"] {
+		t.Errorf("integrations.zatca = %v, want true", integrations["zatca"])
 	}
 
 	ui, ok := UICustomization(ProfileSaudiaFullEnterprise)

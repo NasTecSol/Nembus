@@ -42,6 +42,13 @@ export const ADMIN_ROUTES: Routes = [
              (m) => m.StorefrontAppsComponent
            ),
        },
+       {
+         path: "pack-upgrades",
+         loadComponent: () =>
+           import("./components/pack-upgrades/pack-upgrades.component").then(
+             (m) => m.PackUpgradesComponent
+           ),
+       },
         {
          path: "permissions",
          redirectTo: "menus",

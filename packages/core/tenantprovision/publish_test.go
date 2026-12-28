@@ -19,7 +19,7 @@ func TestSliceModulesFromReleaseAppliesProfileExclusions(t *testing.T) {
 		ModuleCodes:  retail.ModuleCodes,
 	}
 
-	mods := SliceModulesFromRelease(lt, false)
+	mods := SliceModulesFromRelease(lt, false, false)
 	if len(mods) != 11 {
 		t.Fatalf("retail modules = %d, want 11", len(mods))
 	}
@@ -74,10 +74,10 @@ func TestSliceModulesFromReleaseEnableZATCAAddsModule(t *testing.T) {
 		return false
 	}
 
-	if hasZatca(SliceModulesFromRelease(lt, false)) {
+	if hasZatca(SliceModulesFromRelease(lt, false, false)) {
 		t.Fatalf("zatca module provisioned without EnableZATCA")
 	}
-	if !hasZatca(SliceModulesFromRelease(lt, true)) {
+	if !hasZatca(SliceModulesFromRelease(lt, true, false)) {
 		t.Fatalf("zatca module missing with EnableZATCA")
 	}
 }
@@ -93,7 +93,7 @@ func TestSliceModulesFromReleaseFallbackProfile(t *testing.T) {
 		ModuleCodes:  tenantcatalog.Profiles[tenantcatalog.ProfileRetail].ModuleCodes,
 	}
 
-	for _, m := range SliceModulesFromRelease(lt, false) {
+	for _, m := range SliceModulesFromRelease(lt, false, false) {
 		for _, mu := range m.Menus {
 			if mu.Code == "admin_dashboard" || mu.Code == "report_suppliers" {
 				t.Fatalf("fallback profile exclusions not applied: menu %q present", mu.Code)
@@ -101,3 +101,33 @@ func TestSliceModulesFromReleaseFallbackProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestSliceModulesFromReleaseEnableSAPAddsModuleOnlyWhenExplicit(t *testing.T) {
+	rel := tenantcatalog.BuildReleaseSnapshot()
+	prof := rel.Profiles[tenantcatalog.ProfileWholesale] // historically coupled; must remain non-SAP unless explicit
+	lt := &LoadedTemplate{
+		Snapshot:     rel,
+		TemplateCode: tenantcatalog.ProfileWholesale,
+		ModuleCodes:  prof.ModuleCodes,
+	}
+	hasSAP := func(mods []tenantcatalog.GoldenModule) bool {
+		for _, m := range mods {
+			if tenantcatalog.IsSAPModule(m.Code) {
+				return true
+			}
+		}
+		return false
+	}
+	if hasSAP(SliceModulesFromRelease(lt, false, false)) {
+		t.Fatalf("wholesale profile must not include SAP module when enableSAP=false")
+	}
+	if !hasSAP(SliceModulesFromRelease(lt, false, true)) {
+		t.Fatalf("expected SAP module when enableSAP=true")
+	}
+	profRetail := rel.Profiles[tenantcatalog.ProfileRetail]
+	ltRetail := &LoadedTemplate{Snapshot: rel, TemplateCode: tenantcatalog.ProfileRetail, ModuleCodes: profRetail.ModuleCodes}
+	if hasSAP(SliceModulesFromRelease(ltRetail, false, false)) {
+		t.Fatalf("retail profile must not include SAP module when enableSAP=false")
+	}
+}
+
