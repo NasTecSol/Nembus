@@ -851,6 +851,23 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 	if err := s.applyCatalogFromRelease(ctx, tPool, mods, perms, nil, false, relVersion); err != nil {
 		return nil, fmt.Errorf("apply additive catalog rollout: %w", err)
 	}
+	// Rollout intentionally does not rewrite tenant role grants. However, when a
+	// profile newly includes the Users module, its existing tenant administrator
+	// needs the matching module-access grant or role-filtered navigation hides it.
+	if _, enabled := allowed["users"]; enabled {
+		_, err := tPool.Exec(ctx, `
+			INSERT INTO role_permissions (role_id, permission_id, metadata)
+			SELECT r.id, p.id, jsonb_build_object('catalog_origin', $1::text)
+			FROM roles r
+			JOIN permissions p ON p.code = 'users:access'
+			WHERE r.code = 'tenant_admin'
+			ON CONFLICT (role_id, permission_id) DO NOTHING`,
+			fmt.Sprintf("release:%d:rollout:tenant_admin:users:access", relVersion),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("grant tenant admin Users module access: %w", err)
+		}
+	}
 
 	uiMeta := ProfileUIMetadata(code)
 	if ui, ok := s.templateUICustomization(ctx, relID, code); ok {
