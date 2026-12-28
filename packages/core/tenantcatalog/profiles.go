@@ -772,6 +772,38 @@ var Profiles = map[ProfileCode]Profile{
 	},
 }
 
+// init keeps user and role administration available in every tenant profile.
+// Profile module lists remain tailored for all other modules.
+func init() {
+	for code, profile := range Profiles {
+		if hasModuleCode(profile.ModuleCodes, "users") {
+			continue
+		}
+		moduleCodes := append([]string(nil), profile.ModuleCodes...)
+		insertAt := 0
+		for i, moduleCode := range moduleCodes {
+			if moduleCode == "dashboard" {
+				insertAt = i + 1
+				break
+			}
+		}
+		moduleCodes = append(moduleCodes, "")
+		copy(moduleCodes[insertAt+1:], moduleCodes[insertAt:])
+		moduleCodes[insertAt] = "users"
+		profile.ModuleCodes = moduleCodes
+		Profiles[code] = profile
+	}
+}
+
+func hasModuleCode(codes []string, want string) bool {
+	for _, code := range codes {
+		if code == want {
+			return true
+		}
+	}
+	return false
+}
+
 func ProfileByCode(code ProfileCode) (Profile, bool) {
 	p, ok := Profiles[code]
 	return p, ok
