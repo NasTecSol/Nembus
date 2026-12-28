@@ -54,7 +54,6 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
     public isCartView: boolean = true;
     public isCartModalVisible: boolean = false;
     public isCheckingOut: boolean = false;
-    public selectedCartPaymentMethod: 'cash' | 'card' | 'partial' = 'cash';
     /** True if the logged-in user has the add_customer permission */
     public canCreateCustomer: boolean = false;
     /** True if the logged-in user has the customer_list permission */
@@ -705,24 +704,6 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         this.isCheckingOut = true;
         localStorage.removeItem('pos_transaction_id');
         try {
-            const gateway = this.selectedCartPaymentMethod === 'card' ? 'geidea_eft' : 'pos';
-            localStorage.setItem('pos_selected_payment_method', this.selectedCartPaymentMethod);
-            try {
-                await this.cartApi.updateCartPaymentMethod(
-                    cartId,
-                    {
-                        subtotal: this.displaySubtotal,
-                        discountAmount: this.displayDiscount,
-                        taxAmount: this.displayTax,
-                        totalAmount: this.displayTotal < 0 ? 0 : this.displayTotal,
-                    },
-                    this.selectedCartPaymentMethod,
-                    gateway
-                );
-            } catch (cartUpdateErr) {
-                console.warn('⚠️ Failed to pre-save payment method on cart:', cartUpdateErr);
-            }
-
             const response = await this.cartApi.checkoutCart(cartId);
 
             // Extract order ID — handles { data: { id } }, { data: { order_id } }, { id }, { order_id }
