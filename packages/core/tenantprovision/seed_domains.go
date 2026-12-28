@@ -362,7 +362,9 @@ func (s *Service) seedAllDomains(
 			if id, exists := taxIDByCode[alias]; exists {
 				taxIDByCode["VAT15"] = id
 				taxIDByCode["VAT15-INCL"] = taxIDByCode["S_INCL"]
-				if taxIDByCode["VAT15-INCL"] == 0 { taxIDByCode["VAT15-INCL"] = id }
+				if taxIDByCode["VAT15-INCL"] == 0 {
+					taxIDByCode["VAT15-INCL"] = id
+				}
 				break
 			}
 		}
@@ -370,7 +372,10 @@ func (s *Service) seedAllDomains(
 	// Ensure locale default is resolvable by generic key.
 	if _, ok := taxIDByCode["STANDARD"]; !ok {
 		for _, c := range []string{"S", "ST18", "VAT15"} {
-			if id, exists := taxIDByCode[c]; exists { taxIDByCode["STANDARD"] = id; break }
+			if id, exists := taxIDByCode[c]; exists {
+				taxIDByCode["STANDARD"] = id
+				break
+			}
 		}
 	}
 
@@ -781,7 +786,9 @@ func (s *Service) seedAllDomains(
 		_ = tx.QueryRow(ctx, `SELECT id FROM chart_of_accounts WHERE organization_id = $1 AND account_code = $2 LIMIT 1`, orgID, acc.Code).Scan(&id)
 		labelsJSON, _ := json.Marshal(acc.Labels)
 		nameAR := strings.TrimSpace(acc.Labels["ar"])
-		if nameAR == "" { nameAR = strings.TrimSpace(acc.Labels["ur"]) }
+		if nameAR == "" {
+			nameAR = strings.TrimSpace(acc.Labels["ur"])
+		}
 		accHash := tenantcatalog.ContentHash(acc)
 		metaJSON, _ := json.Marshal(map[string]any{"catalog_origin": origin, "locale_pack": locale.Code})
 		if id > 0 {
@@ -815,57 +822,140 @@ func (s *Service) seedAllDomains(
 	}
 	// Pass 1: locale top-level accounts
 	for _, acc := range locale.ChartOfAccounts {
-		if strings.TrimSpace(acc.ParentCode) != "" { continue }
+		if strings.TrimSpace(acc.ParentCode) != "" {
+			continue
+		}
 		id, err := upsertCOA(acc, localeOrigin+acc.Key, nil)
-		if err != nil { return "", fmt.Errorf("seed coa %s: %w", acc.Code, err) }
+		if err != nil {
+			return "", fmt.Errorf("seed coa %s: %w", acc.Code, err)
+		}
 		coaIDByCode[acc.Code] = id
-		if acc.SystemRoleKey != "" { coaIDByRole[acc.SystemRoleKey] = id }
+		if acc.SystemRoleKey != "" {
+			coaIDByRole[acc.SystemRoleKey] = id
+		}
 	}
 	// Pass 2: locale child accounts
 	for _, acc := range locale.ChartOfAccounts {
-		if strings.TrimSpace(acc.ParentCode) == "" { continue }
+		if strings.TrimSpace(acc.ParentCode) == "" {
+			continue
+		}
 		var parentArg any = nil
-		if pid, ok := coaIDByCode[acc.ParentCode]; ok { parentArg = pid }
+		if pid, ok := coaIDByCode[acc.ParentCode]; ok {
+			parentArg = pid
+		}
 		id, err := upsertCOA(acc, localeOrigin+acc.Key, parentArg)
-		if err != nil { return "", fmt.Errorf("seed coa child %s: %w", acc.Code, err) }
+		if err != nil {
+			return "", fmt.Errorf("seed coa child %s: %w", acc.Code, err)
+		}
 		coaIDByCode[acc.Code] = id
-		if acc.SystemRoleKey != "" { coaIDByRole[acc.SystemRoleKey] = id }
+		if acc.SystemRoleKey != "" {
+			coaIDByRole[acc.SystemRoleKey] = id
+		}
 	}
 	// Pass 3: vertical additive CoA overlays (attached by parent system_role_key)
 	if vp, ok := tenantcatalog.VerticalProfileByCode(lt.TemplateCode); ok {
 		for _, acc := range vp.CoAOverlay {
 			var parentArg any = nil
 			if acc.ParentSystemRoleKey != "" {
-				if pid, ok := coaIDByRole[acc.ParentSystemRoleKey]; ok { parentArg = pid }
+				if pid, ok := coaIDByRole[acc.ParentSystemRoleKey]; ok {
+					parentArg = pid
+				}
 			}
 			if acc.ParentCode != "" && parentArg == nil {
-				if pid, ok := coaIDByCode[acc.ParentCode]; ok { parentArg = pid }
+				if pid, ok := coaIDByCode[acc.ParentCode]; ok {
+					parentArg = pid
+				}
 			}
 			id, err := upsertCOA(acc, fmt.Sprintf("vertical:%s:%s", vp.Code, acc.Key), parentArg)
-			if err != nil { return "", fmt.Errorf("seed vertical coa %s: %w", acc.Code, err) }
+			if err != nil {
+				return "", fmt.Errorf("seed vertical coa %s: %w", acc.Code, err)
+			}
 			coaIDByCode[acc.Code] = id
-			if acc.SystemRoleKey != "" { coaIDByRole[acc.SystemRoleKey] = id }
+			if acc.SystemRoleKey != "" {
+				coaIDByRole[acc.SystemRoleKey] = id
+			}
 		}
+	}
+	// Domain templates may contain GL mappings whose account is not part of the
+	// selected locale pack or vertical overlay (for example, manufacturing cost
+	// accounts included in the shared domain bundle). Seed those missing accounts
+	// so every published mapping has a resolvable target, while leaving locale and
+	// overlay accounts authoritative when their account codes already exist.
+	seedDomainAccounts := func(parented bool) error {
+		for _, acc := range bundle.ChartOfAccounts {
+			if (strings.TrimSpace(acc.ParentCode) != "") != parented {
+				continue
+			}
+			if _, exists := coaIDByCode[acc.Code]; exists {
+				continue
+			}
+			var id int32
+			if err := tx.QueryRow(ctx, `SELECT id FROM chart_of_accounts WHERE organization_id = $1 AND account_code = $2 LIMIT 1`, orgID, acc.Code).Scan(&id); err == nil && id > 0 {
+				coaIDByCode[acc.Code] = id
+				continue
+			}
+			var parentArg any
+			if acc.ParentCode != "" {
+				if parentID, ok := coaIDByCode[acc.ParentCode]; ok {
+					parentArg = parentID
+				}
+			}
+			labelsJSON, _ := json.Marshal(map[string]string{"en": acc.Name})
+			metaJSON, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + acc.Key})
+			err := tx.QueryRow(ctx, `
+				INSERT INTO chart_of_accounts (
+					organization_id, account_code, account_name, labels, account_type, parent_account_id,
+					system_role_key, catalog_origin, content_hash, is_customized, metadata, is_active
+				)
+				VALUES ($1,$2,$3,$4::jsonb,$5,$6,NULL,$7,$8,false,$9::jsonb,true)
+				RETURNING id`,
+				orgID, acc.Code, acc.Name, labelsJSON, acc.Type, parentArg,
+				originPrefix+acc.Key, tenantcatalog.ContentHash(acc), metaJSON,
+			).Scan(&id)
+			if err != nil {
+				return fmt.Errorf("seed domain coa %s: %w", acc.Code, err)
+			}
+			coaIDByCode[acc.Code] = id
+		}
+		return nil
+	}
+	if err := seedDomainAccounts(false); err != nil {
+		return "", err
+	}
+	if err := seedDomainAccounts(true); err != nil {
+		return "", err
 	}
 	// Ensure role map also reflects any pre-existing rows (idempotent reruns / backfill safety)
 	for roleKey, code := range map[string]string{
 		"cash": "1010", "bank_clearing": "1020", "accounts_receivable": "1100", "inventory": "1200",
 		"accounts_payable": "2010", "tax_payable": "2100", "equity": "3000", "sales_revenue": "4000", "cogs": "5000",
 	} {
-		if _, ok := coaIDByRole[roleKey]; ok { continue }
-		if id, ok := coaIDByCode[code]; ok { coaIDByRole[roleKey] = id }
+		if _, ok := coaIDByRole[roleKey]; ok {
+			continue
+		}
+		if id, ok := coaIDByCode[code]; ok {
+			coaIDByRole[roleKey] = id
+		}
 	}
 
 	// Wire tax categories and payment methods to GL accounts via system_role_key (no hardcoded codes).
 	for _, tc := range locale.TaxCategories {
-		if tc.GLRoleKey == "" { continue }
+		if tc.GLRoleKey == "" {
+			continue
+		}
 		glID, ok := coaIDByRole[tc.GLRoleKey]
-		if !ok { continue }
+		if !ok {
+			continue
+		}
 		_, _ = tx.Exec(ctx, `UPDATE tax_categories SET gl_account_id = COALESCE(gl_account_id, $1), gl_role_key = COALESCE(NULLIF(gl_role_key,''), $2) WHERE code = $3 AND (is_customized = false OR gl_account_id IS NULL)`, glID, tc.GLRoleKey, tc.Code)
 		for _, comp := range tc.Components {
-			if comp.GLRoleKey == "" { continue }
+			if comp.GLRoleKey == "" {
+				continue
+			}
 			cglID, ok := coaIDByRole[comp.GLRoleKey]
-			if !ok { continue }
+			if !ok {
+				continue
+			}
 			_, _ = tx.Exec(ctx, `
 				UPDATE tax_category_components tcc
 				SET gl_account_id = COALESCE(tcc.gl_account_id, $1),
@@ -879,7 +969,9 @@ func (s *Service) seedAllDomains(
 	}
 	for _, pm := range locale.PaymentMethods {
 		glID, ok := coaIDByRole[pm.ClearingGLRoleKey]
-		if !ok { continue }
+		if !ok {
+			continue
+		}
 		_, _ = tx.Exec(ctx, `UPDATE tenant_payment_methods SET clearing_account_id = COALESCE(clearing_account_id, $1), clearing_role_key = COALESCE(NULLIF(clearing_role_key,''), $2), updated_at = NOW() WHERE organization_id = $3 AND code = $4 AND (is_customized = false OR clearing_account_id IS NULL)`, glID, pm.ClearingGLRoleKey, orgID, pm.Code)
 	}
 
@@ -969,7 +1061,10 @@ func (s *Service) seedAllDomains(
 	sapAgentKey := ""
 	if req.EnableSAP {
 		// Default Sync Scope Control Matrix (M8) - idempotent, preserves customized rows.
-		syncScopes := []struct{ Domain, Direction, Mode, Quarantine string; Enabled, AutoPost, Approval bool }{
+		syncScopes := []struct {
+			Domain, Direction, Mode, Quarantine string
+			Enabled, AutoPost, Approval         bool
+		}{
 			{"items", "sap_to_nembus", "staging", "quarantine_on_error", true, false, false},
 			{"business_partners", "sap_to_nembus", "staging", "quarantine_on_error", true, false, false},
 			{"price_lists", "sap_to_nembus", "staging", "quarantine_on_error", true, false, true},
@@ -1019,7 +1114,9 @@ func (s *Service) seedAllDomains(
 			sum := sha256.Sum256([]byte(sapAgentKey))
 			hash := hex.EncodeToString(sum[:])
 			hint := sapAgentKey
-			if len(hint) > 8 { hint = hint[len(hint)-8:] }
+			if len(hint) > 8 {
+				hint = hint[len(hint)-8:]
+			}
 			_, err := tx.Exec(ctx, `
 				INSERT INTO sap_agent_pairings (organization_id, agent_id, agent_name, api_key_hash, api_key_hint, status, metadata)
 				VALUES ($1,$2,$3,$4,$5,'active',$6::jsonb)

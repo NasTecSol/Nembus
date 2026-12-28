@@ -51,6 +51,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
   readonly countryPacks = [
     { code: 'SA', label: 'Saudi Arabia (SA)', currency: 'SAR', timezone: 'Asia/Riyadh', fiscal: 'Jan (ZATCA)' },
     { code: 'PK', label: 'Pakistan (PK)', currency: 'PKR', timezone: 'Asia/Karachi', fiscal: 'Jul (FBR)' },
+    { code: 'AE', label: 'United Arab Emirates (AE)', currency: 'AED', timezone: 'Asia/Dubai', fiscal: 'Jan (UAE VAT)' },
   ];
 
   readonly zatcaModes = [
@@ -196,8 +197,8 @@ export class AddTenantComponent implements OnInit, OnDestroy {
         currency_code: pack.currency,
         timezone: pack.timezone,
       });
-      // ZATCA is SA-specific; keep toggle but default off for PK.
-      if (code === 'PK') {
+      // ZATCA is Saudi-specific; turn it off for other locale packs.
+      if (code !== 'SA') {
         this.tenantForm.patchValue({ enable_zatca: false, zatca_mode: 'disabled' });
       }
     }

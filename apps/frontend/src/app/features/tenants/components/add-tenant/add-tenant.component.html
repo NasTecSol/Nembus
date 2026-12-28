@@ -203,11 +203,18 @@
             <label class="mb-1.5 block text-sm font-medium text-slate-700">VAT / Tax ID</label>
             <input type="text" formControlName="tax_id" data-testid="input-tax-id" placeholder="300000000000003" class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm" />
           </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">Country / Locale Pack</label>
+            <select formControlName="country_code" data-testid="select-country" (change)="selectCountry($any($event.target).value)" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
+              <option *ngFor="let pack of countryPacks" [value]="pack.code">{{ pack.label }} — {{ pack.fiscal }}</option>
+            </select>
+          </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="mb-1.5 block text-sm font-medium text-slate-700">Currency</label>
               <select formControlName="currency_code" data-testid="select-currency" class="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm">
                 <option value="SAR">SAR</option>
+                <option value="PKR">PKR</option>
                 <option value="AED">AED</option>
                 <option value="USD">USD</option>
               </select>
