@@ -55,8 +55,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  // Partial (Split) Payments State (hardcoded max 3 legs, e.g. 2 Cards + 1 Cash)
-  public readonly MAX_SPLIT_PAYMENTS = 3;
+  // Partial (Split) Payments State
   public splitPayments: Array<{
     methodId: string | number;
     name: string;
@@ -76,6 +75,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   // Geidea Local ECR Terminal State
   public isProcessingCard: boolean = false;
+  public geideaActiveAmount: number = 0;
   public geideaCountdown: number = 90;
   public geideaCountdownTimer: any = null;
   public geideaStatusMessage: string = '';
@@ -292,10 +292,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   addSplitPayment(): void {
-    if (this.splitPayments.length >= this.MAX_SPLIT_PAYMENTS) {
-      this.toasty.warning(`Maximum ${this.MAX_SPLIT_PAYMENTS} split payments allowed per order.`);
-      return;
-    }
     const amount = parseFloat(this.splitAmountInput) || 0;
     if (amount <= 0) {
       this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
@@ -1086,6 +1082,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     let cardTxResult: GeideaTransactionResult | null = null;
     const invoiceOrEcrRef = ecrRef || String(posTransactionId || orderId);
     this.geideaErrorMessage = '';
+    this.geideaActiveAmount = cardAmount;
     this.isProcessingCard = true;
     this.geideaStatusMessage = 'Please Insert / Swipe / Tap Card';
     this.geideaStatusArabic = 'يرجى إدخال أو تمرير البطاقة في الجهاز';
@@ -1177,6 +1174,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     } finally {
       this.stopGeideaCountdown();
       this.isProcessingCard = false;
+      this.geideaActiveAmount = 0;
     }
 
     if (!cardTxResult || !cardTxResult.success) {
