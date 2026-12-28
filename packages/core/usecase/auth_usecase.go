@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/NasTecSol/nembus-core/biometrics"
@@ -45,8 +46,11 @@ func (uc *AuthUseCase) Login(ctx context.Context, userLogin, password string) *r
 		return utils.NewResponse(utils.CodeBadReq, "password cannot be empty", nil)
 	}
 
-	// Get user by username
+	// Get user by username (fallback to email when userLogin contains '@')
 	user, err := uc.repo.GetUserByUsername(ctx, userLogin)
+	if err != nil && errors.Is(err, pgx.ErrNoRows) && strings.Contains(userLogin, "@") {
+		user, err = uc.repo.GetUserByEmail(ctx, userLogin)
+	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Do not reveal whether the username exists.
@@ -72,9 +76,11 @@ func (uc *AuthUseCase) Login(ctx context.Context, userLogin, password string) *r
 	}
 
 	// Generate JWT token bound to the tenant that authenticated this login.
+	// Always stamp canonical user.Username so master-operator checks pass even
+	// when the user signed in with their email address.
 	userIDStr := strconv.FormatInt(int64(user.ID), 10)
 	tenantSlug, _ := ctx.Value(middleware.TenantSlugKey).(string)
-	token, err := middleware.GenerateJWTTokenForTenant(userIDStr, userLogin, tenantSlug, user.OrganizationID)
+	token, err := middleware.GenerateJWTTokenForTenant(userIDStr, user.Username, tenantSlug, user.OrganizationID)
 	if err != nil {
 		return utils.NewResponse(utils.CodeError, "failed to generate token", nil)
 	}

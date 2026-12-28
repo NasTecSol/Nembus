@@ -8,14 +8,20 @@ import {
   CustomerCredit,
   DiningTable,
   KdsTicket,
+  ParkedBill,
+  PastBill,
   ProductItem,
+  SMECatalogEnvelope,
+  SMEVertical,
   Tenant,
   UserProfile,
 } from '../types';
 
-const FALLBACK_CATALOG: BackendCatalogConfig = {
+const RETAIL_FALLBACK_CATALOG: BackendCatalogConfig = {
   loadedFromBackend: false,
-  themePreset: 'nembus-lite-sme',
+  profileCode: 'sme_retail',
+  businessVertical: 'retail',
+  themePreset: 'nembus-lite-retail',
   theme: {
     primary: '#009689',
     navy: '#0F172B',
@@ -32,14 +38,57 @@ const FALLBACK_CATALOG: BackendCatalogConfig = {
   currency: 'SAR',
   textDirection: 'ltr',
   featureFlags: {
-    table_service: true,
-    mobile_kds: true,
+    table_service: false,
+    mobile_kds: false,
+    customers_tab: true,
     zatca: true,
     multi_branch: false,
     whatsapp_receipts: true,
     owner_pin_override: true,
   },
-  labelOverrides: {},
+  labelOverrides: {
+    inventory_products: 'My Items',
+    inventory_counts: 'Check & Fix Stock',
+    customers: 'Customers (Who Owes Me)',
+  },
+  navModules: [],
+};
+
+const CAFE_FALLBACK_CATALOG: BackendCatalogConfig = {
+  loadedFromBackend: false,
+  profileCode: 'sme_cafe',
+  businessVertical: 'cafe',
+  themePreset: 'nembus-lite-cafe',
+  theme: {
+    primary: '#D97706',
+    navy: '#18181B',
+    accent: '#10B981',
+    canvas: '#FAFAF9',
+    surface: '#FFFFFF',
+    border: '#E7E5E4',
+    success: '#10B981',
+    warning: '#F79009',
+    danger: '#EA2929',
+    billPrinted: '#7C3AED',
+    whatsapp: '#16A34A',
+  },
+  currency: 'SAR',
+  textDirection: 'ltr',
+  featureFlags: {
+    table_service: true,
+    mobile_kds: true,
+    customers_tab: false,
+    zatca: true,
+    multi_branch: false,
+    whatsapp_receipts: true,
+    owner_pin_override: true,
+  },
+  labelOverrides: {
+    inventory_products: 'My Items',
+    inventory_counts: 'Check & Fix Stock',
+    restaurant_catalog: 'Menu & Modifiers',
+    restaurant_dining: 'Orders & Tables',
+  },
   navModules: [],
 };
 
@@ -78,6 +127,45 @@ const INITIAL_APPROVALS: ApprovalRequest[] = [
   { id: 2, title: 'Void Bill (SAR 120)', requestedBy: 'Cashier Sara', reference: '#B-1041' },
 ];
 
+const INITIAL_PAST_BILLS: PastBill[] = [
+  { id: 'b-1044', number: '#B-1044', time: '14:22', method: 'Card', total: 124, itemsCount: 4, status: 'paid' },
+  { id: 'b-1043', number: '#B-1043', time: '13:55', method: 'Cash', total: 78, itemsCount: 3, status: 'paid' },
+];
+
+function decodeJwtPayload(jwt: string): Record<string, any> | null {
+  try {
+    const parts = jwt.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const decoded =
+      typeof atob === 'function'
+        ? atob(padded)
+        : Buffer.from(padded, 'base64').toString('utf8');
+    return JSON.parse(decoded);
+  } catch {
+    return null;
+  }
+}
+
+function inferVertical(
+  profileCode?: string,
+  smeCat?: SMECatalogEnvelope,
+  featureFlags?: Record<string, boolean>
+): SMEVertical {
+  if (smeCat?.business_vertical === 'cafe' || smeCat?.business_vertical === 'retail') {
+    return smeCat.business_vertical;
+  }
+  const code = (profileCode || '').toLowerCase();
+  if (code.includes('cafe') || code.includes('restaurant') || code.includes('coffee')) {
+    return 'cafe';
+  }
+  if (code.includes('retail')) {
+    return 'retail';
+  }
+  return featureFlags?.table_service ? 'cafe' : 'retail';
+}
+
 interface SnackbarState {
   visible: boolean;
   message: string;
@@ -93,6 +181,7 @@ interface AppContextValue {
   user: UserProfile | null;
   activeStoreId: number;
   catalog: BackendCatalogConfig;
+  setPreviewVertical: (v: SMEVertical) => void;
   isSyncing: boolean;
   // Operational state
   shiftOpen: boolean;
@@ -105,15 +194,22 @@ interface AppContextValue {
   addToCart: (p: ProductItem) => void;
   stepCart: (productId: number, delta: number) => void;
   clearCart: () => void;
-  completeSale: (method: string, total: number) => void;
+  parkedBills: ParkedBill[];
+  parkCurrentBill: () => void;
+  resumeParkedBill: (billId: string) => void;
+  pastBills: PastBill[];
+  voidPastBill: (billId: string) => void;
+  completeSale: (method: string, total: number) => Promise<void>;
   customers: CustomerCredit[];
   setCustomers: React.Dispatch<React.SetStateAction<CustomerCredit[]>>;
+  addCustomer: (name: string, phone: string) => Promise<void>;
   tables: DiningTable[];
   setTables: React.Dispatch<React.SetStateAction<DiningTable[]>>;
   kdsOrders: KdsTicket[];
   setKdsOrders: React.Dispatch<React.SetStateAction<KdsTicket[]>>;
   approvals: ApprovalRequest[];
   setApprovals: React.Dispatch<React.SetStateAction<ApprovalRequest[]>>;
+  decideApproval: (id: string | number, decision: 'approve' | 'reject') => Promise<void>;
   openShift: (floatAmt: number) => Promise<void>;
   closeShift: (countedCash: number) => Promise<void>;
   // Auth & Backend Catalog Sync
@@ -134,7 +230,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [token, setToken] = useState('');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [activeStoreId, setActiveStoreId] = useState(1);
-  const [catalog, setCatalog] = useState<BackendCatalogConfig>(FALLBACK_CATALOG);
+  const [activeTerminalId, setActiveTerminalId] = useState<number | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<BackendCatalogConfig>(RETAIL_FALLBACK_CATALOG);
   const [isSyncing, setIsSyncing] = useState(false);
 
   const [shiftOpen, setShiftOpen] = useState(true);
@@ -146,6 +244,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     { productId: 1, name: 'Arabica Coffee 250g', price: 42, qty: 1 },
     { productId: 3, name: 'Sourdough Loaf', price: 18, qty: 2 },
   ]);
+  const [parkedBills, setParkedBills] = useState<ParkedBill[]>([]);
+  const [pastBills, setPastBills] = useState<PastBill[]>(INITIAL_PAST_BILLS);
   const [customers, setCustomers] = useState<CustomerCredit[]>(INITIAL_CUSTOMERS);
   const [tables, setTables] = useState<DiningTable[]>(INITIAL_TABLES);
   const [kdsOrders, setKdsOrders] = useState<KdsTicket[]>(INITIAL_KDS);
@@ -160,7 +260,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSnackbar({ visible: true, message, onUndo });
   }, []);
 
-  // Pure consumer of backend SME Golden Catalog + live tenant operational data
+  const setPreviewVertical = useCallback((v: SMEVertical) => {
+    setCatalog(v === 'cafe' ? CAFE_FALLBACK_CATALOG : RETAIL_FALLBACK_CATALOG);
+  }, []);
+
+  // Pure consumer of tenant's live backend profile (`sme_retail` or `sme_cafe`)
+  // via GET /api/navigation/user/:id?surface=mobile + operational APIs.
   const syncBackendCatalogAndData = useCallback(
     async (overrideToken?: string, overrideSlug?: string, overrideUserId?: number) => {
       const authToken = overrideToken ?? token;
@@ -169,63 +274,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!authToken || !slug) return;
 
       setIsSyncing(true);
-      try {
-        // 1. Fetch live `sme` Golden Catalog profile from backend
-        try {
-          const res = await apiRequest<any>('/api/onboarding/catalog/profiles/sme', {
-            baseUrl: apiBaseUrl,
-            tenantSlug: slug,
-            token: authToken,
-          });
-          const detail = res?.data || res;
-          const ui = detail?.ui_config;
-          if (ui) {
-            const tokens = ui.theme_tokens || {};
-            setCatalog((prev) => ({
-              ...prev,
-              loadedFromBackend: true,
-              releaseVersion: detail.release_version,
-              themePreset: ui.theme_preset || prev.themePreset,
-              currency: ui.default_currency || prev.currency,
-              textDirection: ui.text_direction === 'rtl' ? 'rtl' : 'ltr',
-              featureFlags: { ...prev.featureFlags, ...(ui.feature_flags || {}) },
-              labelOverrides: { ...(ui.label_overrides || {}) },
-              theme: {
-                ...prev.theme,
-                primary: tokens['--brand-primary'] || prev.theme.primary,
-                navy: tokens['--sidebar-bg'] || prev.theme.navy,
-                accent: tokens['--brand-accent'] || prev.theme.accent,
-                canvas: tokens['--surface-tint'] || prev.theme.canvas,
-                success: tokens['--color-success'] || prev.theme.success,
-                warning: tokens['--color-warning'] || prev.theme.warning,
-                danger: tokens['--color-danger'] || prev.theme.danger,
-                billPrinted: tokens['--color-bill-printed'] || prev.theme.billPrinted,
-                whatsapp: tokens['--color-whatsapp'] || prev.theme.whatsapp,
-              },
-            }));
-          }
-        } catch {
-          // If tenant user doesn't have master-catalog endpoint permission, fall back to user nav
-        }
+      let resolvedVertical: SMEVertical = catalog.businessVertical;
 
-        // 2. Fetch tenant's seeded navigation tree from backend
+      try {
+        // 1. Fetch tenant's live mobile navigation + metadata (profile_code, ui_config, sme_catalog)
         if (uid) {
           try {
-            const navRes = await apiRequest<any>(`/api/navigation/user/${uid}`, {
+            const navRes = await apiRequest<any>(`/api/navigation/user/${uid}?surface=mobile`, {
               baseUrl: apiBaseUrl,
               tenantSlug: slug,
               token: authToken,
             });
             const mods = Array.isArray(navRes) ? navRes : navRes?.data || navRes?.modules || [];
-            if (mods.length > 0) {
-              setCatalog((prev) => ({ ...prev, loadedFromBackend: true, navModules: mods }));
-            }
+            const meta = navRes?.metadata || {};
+            const ui = meta?.ui_config || {};
+            const smeCat: SMECatalogEnvelope | undefined = meta?.sme_catalog;
+            const profileCode: string = meta?.profile_code || ui?.profile_code || 'sme_retail';
+            const flags: Record<string, boolean> = ui?.feature_flags || {};
+            const vertical = inferVertical(profileCode, smeCat, flags);
+            resolvedVertical = vertical;
+
+            const baseFallback = vertical === 'cafe' ? CAFE_FALLBACK_CATALOG : RETAIL_FALLBACK_CATALOG;
+            const tokens = ui?.theme_tokens || {};
+
+            setCatalog({
+              loadedFromBackend: true,
+              profileCode,
+              businessVertical: vertical,
+              themePreset: ui?.theme_preset || baseFallback.themePreset,
+              currency: ui?.default_currency || baseFallback.currency,
+              textDirection: ui?.text_direction === 'rtl' ? 'rtl' : 'ltr',
+              featureFlags: { ...baseFallback.featureFlags, ...flags },
+              labelOverrides: { ...baseFallback.labelOverrides, ...(ui?.label_overrides || {}) },
+              smeCatalog: smeCat,
+              navModules: mods,
+              theme: {
+                ...baseFallback.theme,
+                primary: tokens['--brand-primary'] || baseFallback.theme.primary,
+                navy: tokens['--sidebar-bg'] || baseFallback.theme.navy,
+                accent: tokens['--brand-accent'] || baseFallback.theme.accent,
+                canvas: tokens['--surface-tint'] || baseFallback.theme.canvas,
+                surface: tokens['--color-surface'] || baseFallback.theme.surface,
+                border: tokens['--color-border'] || baseFallback.theme.border,
+                success: tokens['--color-success'] || baseFallback.theme.success,
+                warning: tokens['--color-warning'] || baseFallback.theme.warning,
+                danger: tokens['--color-danger'] || baseFallback.theme.danger,
+                billPrinted: tokens['--color-bill-printed'] || baseFallback.theme.billPrinted,
+                whatsapp: tokens['--color-whatsapp'] || baseFallback.theme.whatsapp,
+              },
+            });
           } catch {
-            // Keep existing navModules
+            // Keep existing catalog if navigation call fails
           }
         }
 
-        // 3. Fetch active store, products, transactions, and customers
+        // 2. Fetch active store & default POS terminal
         let storeId = activeStoreId;
         try {
           const storesRes = await apiRequest<any>('/api/stores', {
@@ -235,24 +338,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           });
           const list = Array.isArray(storesRes) ? storesRes : storesRes?.data || [];
           if (list[0]?.id) {
-            storeId = list[0].id;
+            storeId = Number(list[0].id);
             setActiveStoreId(storeId);
           }
         } catch {}
 
         try {
-          const prodRes = await apiRequest<any>(`/api/pos/stores/${storeId}/products`, {
+          const termRes = await apiRequest<any>(`/api/pos/stores/${storeId}/terminals/active`, {
             baseUrl: apiBaseUrl,
             tenantSlug: slug,
             token: authToken,
           });
+          const tList = Array.isArray(termRes) ? termRes : termRes?.data || [];
+          if (tList[0]?.id) {
+            setActiveTerminalId(Number(tList[0].id));
+          }
+        } catch {}
+
+        // 3. Fetch store products (including out-of-stock so newly seeded SME items always appear)
+        try {
+          const prodRes = await apiRequest<any>(
+            `/api/pos/stores/${storeId}/products?include_out_of_stock=true`,
+            {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            }
+          );
           const list = Array.isArray(prodRes) ? prodRes : prodRes?.data || [];
           if (list.length > 0) {
             setProducts(
-              list.slice(0, 30).map((p: any) => {
-                const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 10);
+              list.slice(0, 40).map((p: any) => {
+                const qty = Number(p.quantity_available ?? p.quantity_on_hand ?? p.stock ?? 0);
                 return {
-                  id: p.id || p.product_id,
+                  id: Number(p.id || p.product_id),
                   name: p.name || p.product_name || 'Item',
                   category: p.category_name || 'All',
                   price: Number(p.price || p.unit_price || p.retail_price || 0),
@@ -262,9 +381,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 };
               })
             );
+            setCart([]);
           }
         } catch {}
 
+        // 4. Fetch today's transactions & past bills
         try {
           const txRes = await apiRequest<any>(`/api/pos/stores/${storeId}/transactions`, {
             baseUrl: apiBaseUrl,
@@ -272,12 +393,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             token: authToken,
           });
           const list = Array.isArray(txRes) ? txRes : txRes?.data || [];
+          const sum = list.reduce((acc: number, t: any) => acc + Number(t.total_amount || 0), 0);
+          setTodaySales(sum);
           if (list.length > 0) {
-            const sum = list.reduce((acc: number, t: any) => acc + Number(t.total_amount || 0), 0);
-            setTodaySales(sum);
+            setPastBills(
+              list.slice(0, 20).map((t: any) => ({
+                id: String(t.id),
+                number: t.transaction_number || `#${t.id}`,
+                time: t.transaction_date ? String(t.transaction_date).slice(11, 16) : 'Today',
+                method: t.payment_method || 'POS',
+                total: Number(t.total_amount || 0),
+                itemsCount: Number(t.items_count || 1),
+                status: t.status === 'voided' ? 'voided' : 'paid',
+              }))
+            );
+          } else {
+            setPastBills([]);
           }
         } catch {}
 
+        // 5. Fetch customers
         try {
           const custRes = await apiRequest<any>('/api/customers', {
             baseUrl: apiBaseUrl,
@@ -287,7 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const list = Array.isArray(custRes) ? custRes : custRes?.data || [];
           if (list.length > 0) {
             setCustomers(
-              list.slice(0, 20).map((c: any) => {
+              list.slice(0, 30).map((c: any) => {
                 const bal = Number(c.balance_due ?? c.outstanding_balance ?? 0);
                 return {
                   id: c.id,
@@ -301,11 +436,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           }
         } catch {}
+
+        // 6. Fetch pending approvals
+        try {
+          const appRes = await apiRequest<any>('/api/approvals', {
+            baseUrl: apiBaseUrl,
+            tenantSlug: slug,
+            token: authToken,
+          });
+          const list = Array.isArray(appRes) ? appRes : appRes?.data || [];
+          setApprovals(
+            list
+              .filter((a: any) => !a.status || a.status === 'pending')
+              .slice(0, 20)
+              .map((a: any) => ({
+                id: a.id,
+                title: a.action || a.domain || 'Approval Request',
+                requestedBy: a.requester_name || `User #${a.requested_by || 1}`,
+                reference: a.reference_code || `#${a.id}`,
+              }))
+          );
+        } catch {}
+
+        // 7. Cafe SME only: hydrate live restaurant tables & KDS orders
+        if (resolvedVertical === 'cafe') {
+          try {
+            const tblRes = await apiRequest<any>('/api/restaurant/tables', {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            });
+            const tList = Array.isArray(tblRes) ? tblRes : tblRes?.data || [];
+            if (tList.length > 0) {
+              setTables(
+                tList.slice(0, 20).map((t: any) => ({
+                  id: Number(t.id),
+                  name: t.name || t.table_number || `Table ${t.id}`,
+                  seats: Number(t.capacity || t.seats || 4),
+                  status: t.status === 'occupied' ? 'occupied' : t.status === 'bill_printed' ? 'printed' : 'free',
+                  total: Number(t.current_total || 0),
+                  minutes: Number(t.elapsed_minutes || 0),
+                }))
+              );
+            }
+          } catch {}
+
+          try {
+            const kdsRes = await apiRequest<any>('/api/kitchen/orders', {
+              baseUrl: apiBaseUrl,
+              tenantSlug: slug,
+              token: authToken,
+            });
+            const kList = Array.isArray(kdsRes) ? kdsRes : kdsRes?.data || [];
+            if (kList.length > 0) {
+              setKdsOrders(
+                kList.slice(0, 20).map((o: any) => ({
+                  id: String(o.order_number || o.id),
+                  table: o.table_name || 'Takeaway',
+                  minutes: Number(o.elapsed_minutes || 1),
+                  status: o.status === 'ready' ? 'ready' : 'cooking',
+                  items: Array.isArray(o.items)
+                    ? o.items.map((it: any) => `${it.quantity || 1}x ${it.name || it.product_name || 'Item'}`)
+                    : ['Order items'],
+                }))
+              );
+            }
+          } catch {}
+        }
       } finally {
         setIsSyncing(false);
       }
     },
-    [apiBaseUrl, token, selectedTenant, user, activeStoreId]
+    [apiBaseUrl, token, selectedTenant, user, activeStoreId, catalog.businessVertical]
   );
 
   const login = useCallback(
@@ -316,12 +518,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tenantSlug: slug,
         body: { user_login: userLogin, password },
       });
-      const payload = res?.data || res;
-      const jwt = payload?.token || payload?.access_token || '';
-      const profile: UserProfile = payload?.user || {
-        id: payload?.user_id || 1,
-        username: userLogin,
-      };
+      const payload = res?.data ?? res;
+      const jwt =
+        typeof payload === 'string'
+          ? payload
+          : payload?.token || payload?.access_token || '';
+      const claims = jwt ? decodeJwtPayload(jwt) : null;
+      const decodedUserId = Number(
+        claims?.user_id ?? claims?.sub ?? payload?.user?.id ?? payload?.user_id ?? 1
+      );
+      const profile: UserProfile =
+        typeof payload === 'object' && payload?.user
+          ? payload.user
+          : {
+              id: Number.isFinite(decodedUserId) && decodedUserId > 0 ? decodedUserId : 1,
+              username: claims?.username || userLogin,
+            };
       setToken(jwt);
       setUser(profile);
       await AsyncStorage.setItem('nembus_lite_token', jwt);
@@ -334,6 +546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = useCallback(async () => {
     setToken('');
     setUser(null);
+    setActiveSessionId(null);
     await AsyncStorage.removeItem('nembus_lite_token');
   }, []);
 
@@ -367,31 +580,212 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearCart = useCallback(() => setCart([]), []);
 
+  const parkCurrentBill = useCallback(() => {
+    if (cart.length === 0) return;
+    const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const now = new Date();
+    const parked: ParkedBill = {
+      id: `hold-${Date.now()}`,
+      createdAt: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      lines: [...cart],
+      total,
+    };
+    setParkedBills((prev) => [parked, ...prev]);
+    setCart([]);
+    showSnackbar('Bill parked! Tap Held to resume');
+  }, [cart, showSnackbar]);
+
+  const resumeParkedBill = useCallback(
+    (billId: string) => {
+      const found = parkedBills.find((b) => b.id === billId);
+      if (!found) return;
+      setCart(found.lines);
+      setParkedBills((prev) => prev.filter((b) => b.id !== billId));
+      showSnackbar('Resumed parked bill');
+    },
+    [parkedBills, showSnackbar]
+  );
+
+  const voidPastBill = useCallback(
+    (billId: string) => {
+      setPastBills((prev) =>
+        prev.map((b) => (b.id === billId ? { ...b, status: 'voided' } : b))
+      );
+      showSnackbar('Bill voided with Owner PIN');
+    },
+    [showSnackbar]
+  );
+
   const completeSale = useCallback(
-    (method: string, total: number) => {
+    async (method: string, total: number) => {
+      const itemsCount = cart.reduce((s, c) => s + c.qty, 0);
+      const now = new Date();
+      let txNumber = `#B-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      if (token && selectedTenant?.slug && activeSessionId && activeTerminalId && user?.id) {
+        try {
+          const res = await apiRequest<any>('/api/pos/transactions', {
+            method: 'POST',
+            baseUrl: apiBaseUrl,
+            tenantSlug: selectedTenant.slug,
+            token,
+            body: {
+              store_id: activeStoreId,
+              pos_terminal_id: activeTerminalId,
+              cashier_session_id: activeSessionId,
+              cashier_id: user.id,
+              subtotal: total.toFixed(2),
+              tax_amount: '0.00',
+              discount_amount: '0.00',
+              total_amount: total.toFixed(2),
+              lines: cart.map((c) => ({
+                product_id: c.productId,
+                quantity: String(c.qty),
+                unit_price: c.price.toFixed(2),
+                line_total: (c.price * c.qty).toFixed(2),
+              })),
+            },
+          });
+          const created = res?.data || res;
+          if (created?.transaction_number) txNumber = created.transaction_number;
+        } catch {
+          // Still complete locally for smooth MVP flow
+        }
+      }
+
       setTodaySales((s) => s + total);
       if (method === 'Cash') setCashInHand((c) => c + total);
+      setPastBills((prev) => [
+        {
+          id: `bill-${Date.now()}`,
+          number: txNumber,
+          time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          method,
+          total,
+          itemsCount,
+          status: 'paid',
+        },
+        ...prev,
+      ]);
       setCart([]);
-      showSnackbar(`Bill paid (${catalog.currency} ${total.toFixed(2)}) via ${method}`);
+      showSnackbar(`Bill ${txNumber} paid (${catalog.currency} ${total.toFixed(2)}) via ${method}`);
     },
-    [catalog.currency, showSnackbar]
+    [
+      cart,
+      token,
+      selectedTenant,
+      activeSessionId,
+      activeTerminalId,
+      user,
+      apiBaseUrl,
+      activeStoreId,
+      catalog.currency,
+      showSnackbar,
+    ]
+  );
+
+  const addCustomer = useCallback(
+    async (name: string, phone: string) => {
+      const trimmedName = name.trim();
+      const trimmedPhone = phone.trim() || '-';
+      if (!trimmedName) return;
+
+      let createdId: string | number = Date.now();
+      if (token && selectedTenant?.slug) {
+        try {
+          const res = await apiRequest<any>('/api/customers', {
+            method: 'POST',
+            baseUrl: apiBaseUrl,
+            tenantSlug: selectedTenant.slug,
+            token,
+            body: { name: trimmedName, phone: trimmedPhone },
+          });
+          const data = res?.data || res;
+          if (data?.id) createdId = data.id;
+        } catch {
+          // Graceful local fallback
+        }
+      }
+      setCustomers((prev) => [
+        { id: createdId, name: trimmedName, phone: trimmedPhone, balance: 0, status: 'paid', note: 'All Paid' },
+        ...prev,
+      ]);
+      showSnackbar(`Added customer "${trimmedName}"`);
+    },
+    [token, selectedTenant, apiBaseUrl, showSnackbar]
+  );
+
+  const decideApproval = useCallback(
+    async (id: string | number, decision: 'approve' | 'reject') => {
+      if (token && selectedTenant?.slug) {
+        try {
+          await apiRequest(`/api/approvals/${id}/${decision}`, {
+            method: 'POST',
+            baseUrl: apiBaseUrl,
+            tenantSlug: selectedTenant.slug,
+            token,
+            body: { comment: decision === 'approve' ? 'Approved in Nembus Lite' : 'Rejected in Nembus Lite' },
+          });
+        } catch {
+          // Graceful local fallback
+        }
+      }
+      setApprovals((prev) => prev.filter((a) => a.id !== id));
+      showSnackbar(decision === 'approve' ? 'Request Approved' : 'Request Rejected');
+    },
+    [token, selectedTenant, apiBaseUrl, showSnackbar]
   );
 
   const openShift = useCallback(
     async (floatAmt: number) => {
+      if (token && selectedTenant?.slug && activeTerminalId && user?.id) {
+        try {
+          const res = await apiRequest<any>('/api/cashier-sessions', {
+            method: 'POST',
+            baseUrl: apiBaseUrl,
+            tenantSlug: selectedTenant.slug,
+            token,
+            body: {
+              cashier_id: user.id,
+              pos_terminal_id: activeTerminalId,
+              session_number: `SME-${Date.now()}`,
+              opening_balance: floatAmt.toFixed(2),
+            },
+          });
+          const data = res?.data || res;
+          if (data?.id) setActiveSessionId(String(data.id));
+        } catch {}
+      }
       setOpeningFloat(floatAmt);
       setShiftOpen(true);
       showSnackbar(`Day started with ${catalog.currency} ${floatAmt.toFixed(2)}`);
     },
-    [catalog.currency, showSnackbar]
+    [token, selectedTenant, activeTerminalId, user, apiBaseUrl, catalog.currency, showSnackbar]
   );
 
   const closeShift = useCallback(
     async (countedCash: number) => {
+      if (token && selectedTenant?.slug && activeSessionId) {
+        try {
+          await apiRequest(`/api/cashier-sessions/${activeSessionId}/close`, {
+            method: 'PUT',
+            baseUrl: apiBaseUrl,
+            tenantSlug: selectedTenant.slug,
+            token,
+            body: {
+              closing_balance: countedCash.toFixed(2),
+              expected_balance: (openingFloat + cashInHand).toFixed(2),
+              variance: (countedCash - (openingFloat + cashInHand)).toFixed(2),
+              closing_note: 'Closed from Nembus Lite',
+            },
+          });
+          setActiveSessionId(null);
+        } catch {}
+      }
       setShiftOpen(false);
       showSnackbar(`Day closed • Counted ${catalog.currency} ${countedCash.toFixed(2)}`);
     },
-    [catalog.currency, showSnackbar]
+    [token, selectedTenant, activeSessionId, apiBaseUrl, openingFloat, cashInHand, catalog.currency, showSnackbar]
   );
 
   return (
@@ -405,6 +799,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user,
         activeStoreId,
         catalog,
+        setPreviewVertical,
         isSyncing,
         shiftOpen,
         openingFloat,
@@ -416,15 +811,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addToCart,
         stepCart,
         clearCart,
+        parkedBills,
+        parkCurrentBill,
+        resumeParkedBill,
+        pastBills,
+        voidPastBill,
         completeSale,
         customers,
         setCustomers,
+        addCustomer,
         tables,
         setTables,
         kdsOrders,
         setKdsOrders,
         approvals,
         setApprovals,
+        decideApproval,
         openShift,
         closeShift,
         login,

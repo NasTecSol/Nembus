@@ -19,11 +19,25 @@ const METHODS = ['Cash', 'Card', 'Bank Transfer', 'Split'];
 export const SellScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
-  const { catalog, products, cart, addToCart, stepCart, clearCart, completeSale, showSnackbar } =
-    useApp();
+  const {
+    catalog,
+    products,
+    cart,
+    addToCart,
+    stepCart,
+    parkedBills,
+    parkCurrentBill,
+    resumeParkedBill,
+    pastBills,
+    voidPastBill,
+    completeSale,
+    showSnackbar,
+  } = useApp();
 
   const [search, setSearch] = useState('');
   const [payOpen, setPayOpen] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
   const [payMethod, setPayMethod] = useState('Cash');
   const [discountPct, setDiscountPct] = useState(0);
   const [cashReceived, setCashReceived] = useState(100);
@@ -54,13 +68,24 @@ export const SellScreen: React.FC = () => {
         <Text style={styles.title}>Quick Bill</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
+            onPress={() => setPastOpen(true)}
+            style={styles.pastBtn}
+          >
+            <Text style={styles.pastText}>Bills</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             onPress={() => {
-              clearCart();
-              showSnackbar('Bill parked! Ready for next customer');
+              if (cart.length > 0) {
+                parkCurrentBill();
+              } else {
+                setHeldOpen(true);
+              }
             }}
             style={styles.holdBtn}
           >
-            <Text style={styles.holdText}>Hold</Text>
+            <Text style={styles.holdText}>
+              {cart.length > 0 ? 'Hold' : `Held (${parkedBills.length})`}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
@@ -248,8 +273,8 @@ export const SellScreen: React.FC = () => {
             ) : null}
 
             <TouchableOpacity
-              onPress={() => {
-                completeSale(payMethod, total);
+              onPress={async () => {
+                await completeSale(payMethod, total);
                 setDiscountPct(0);
                 setPayOpen(false);
               }}
@@ -262,6 +287,96 @@ export const SellScreen: React.FC = () => {
 
             <TouchableOpacity onPress={() => setPayOpen(false)} style={styles.cancelBtn}>
               <Text style={styles.cancelTxt}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Held / Parked Bills Sheet */}
+      <Modal visible={heldOpen} transparent animationType="slide" onRequestClose={() => setHeldOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Parked Bills</Text>
+            {parkedBills.length === 0 ? (
+              <Text style={styles.emptySheetTxt}>No parked bills right now.</Text>
+            ) : (
+              parkedBills.map((b) => (
+                <TouchableOpacity
+                  key={b.id}
+                  onPress={() => {
+                    resumeParkedBill(b.id);
+                    setHeldOpen(false);
+                  }}
+                  style={styles.billRow}
+                >
+                  <View>
+                    <Text style={styles.billTitle}>
+                      {b.lines.length} items • {b.createdAt}
+                    </Text>
+                    <Text style={styles.billSub}>Tap to resume into Quick Bill</Text>
+                  </View>
+                  <Text style={styles.billTotal}>
+                    {catalog.currency} {b.total.toFixed(2)}
+                  </Text>
+                </TouchableOpacity>
+              ))
+            )}
+            <TouchableOpacity onPress={() => setHeldOpen(false)} style={styles.cancelBtn}>
+              <Text style={styles.cancelTxt}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Past Bills & Void Sheet */}
+      <Modal visible={pastOpen} transparent animationType="slide" onRequestClose={() => setPastOpen(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Past Bills &amp; Returns</Text>
+            {pastBills.length === 0 ? (
+              <Text style={styles.emptySheetTxt}>No bills recorded today yet.</Text>
+            ) : (
+              pastBills.slice(0, 6).map((b) => (
+                <View key={b.id} style={styles.billRow}>
+                  <View>
+                    <Text style={styles.billTitle}>
+                      {b.number} • {b.method} ({b.time})
+                    </Text>
+                    <Text
+                      style={[
+                        styles.billSub,
+                        b.status === 'voided' && { color: catalog.theme.danger },
+                      ]}
+                    >
+                      {b.status === 'voided' ? 'Voided' : `${b.itemsCount} items • Paid`}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <Text style={styles.billTotal}>
+                      {catalog.currency} {b.total.toFixed(2)}
+                    </Text>
+                    {b.status === 'paid' ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setPastOpen(false);
+                          setPinModal({
+                            open: true,
+                            reason: `Void Bill ${b.number} (${catalog.currency} ${b.total.toFixed(2)})`,
+                            onOk: () => voidPastBill(b.id),
+                          });
+                        }}
+                      >
+                        <Text style={{ color: catalog.theme.danger, fontSize: 12, fontWeight: '700' }}>
+                          Void (PIN)
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+              ))
+            )}
+            <TouchableOpacity onPress={() => setPastOpen(false)} style={styles.cancelBtn}>
+              <Text style={styles.cancelTxt}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -286,6 +401,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   title: { fontSize: 22, fontWeight: '800', color: '#0F172B' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pastBtn: { paddingHorizontal: 12, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9', justifyContent: 'center' },
+  pastText: { color: '#334155', fontWeight: '700', fontSize: 13 },
   holdBtn: { paddingHorizontal: 14, height: 40, borderRadius: 12, backgroundColor: '#FFFBEB', justifyContent: 'center' },
   holdText: { color: '#B45309', fontWeight: '700', fontSize: 13 },
   scanBtn: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -323,4 +440,9 @@ const styles = StyleSheet.create({
   confirmTxt: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   cancelBtn: { alignItems: 'center', paddingTop: 14 },
   cancelTxt: { fontSize: 14, fontWeight: '600', color: '#64748B' },
+  emptySheetTxt: { fontSize: 14, color: '#64748B', textAlign: 'center', paddingVertical: 20 },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  billTitle: { fontSize: 15, fontWeight: '700', color: '#0F172B' },
+  billSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  billTotal: { fontSize: 15, fontWeight: '800', color: '#0F172B' },
 });

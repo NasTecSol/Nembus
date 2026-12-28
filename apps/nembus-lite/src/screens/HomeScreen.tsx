@@ -97,7 +97,8 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             <Text style={styles.heroLabel}>Today's Sales</Text>
             <View style={styles.growthPill}>
               <Text style={[styles.growthText, { color: catalog.theme.accent }]}>
-                {catalog.loadedFromBackend ? `Live v${catalog.releaseVersion || 1}` : '+14%'}
+                {catalog.businessVertical === 'cafe' ? 'Cafe SME' : 'Retail SME'}
+                {catalog.loadedFromBackend ? ' • Live' : ' • Preview'}
               </Text>
             </View>
           </View>
@@ -139,7 +140,9 @@ export const HomeScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           </View>
 
           <TouchableOpacity
-            onPress={() => navigation.navigate('More')}
+            onPress={() =>
+              navigation.navigate(catalog.businessVertical === 'cafe' ? 'More' : 'Customers')
+            }
             style={styles.metricCard}
           >
             <Text style={styles.metricLabel}>To Collect (Credit)</Text>

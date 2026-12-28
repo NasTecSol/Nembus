@@ -1,3 +1,5 @@
+export type SMEVertical = 'retail' | 'cafe';
+
 export interface Tenant {
   id?: string;
   tenant_name: string;
@@ -28,8 +30,27 @@ export interface CatalogTheme {
   whatsapp: string;
 }
 
+export interface SMECatalogEnvelope {
+  app_name: string;
+  platform: string;
+  mode: string;
+  business_vertical: SMEVertical;
+  version: string;
+  opt_in_addons?: Array<{
+    code: string;
+    name: string;
+    icon: string;
+    color: string;
+    default_enabled: boolean;
+    effect: string;
+  }>;
+  microcopy_overrides?: Record<string, string>;
+}
+
 export interface BackendCatalogConfig {
   loadedFromBackend: boolean;
+  profileCode: string;
+  businessVertical: SMEVertical;
   releaseVersion?: number;
   themePreset: string;
   theme: CatalogTheme;
@@ -37,6 +58,7 @@ export interface BackendCatalogConfig {
   textDirection: 'ltr' | 'rtl';
   featureFlags: Record<string, boolean>;
   labelOverrides: Record<string, string>;
+  smeCatalog?: SMECatalogEnvelope;
   navModules: Array<{
     code: string;
     name: string;
@@ -59,6 +81,23 @@ export interface CartLine {
   name: string;
   price: number;
   qty: number;
+}
+
+export interface ParkedBill {
+  id: string;
+  createdAt: string;
+  lines: CartLine[];
+  total: number;
+}
+
+export interface PastBill {
+  id: string;
+  number: string;
+  time: string;
+  method: string;
+  total: number;
+  itemsCount: number;
+  status: 'paid' | 'voided' | 'refunded';
 }
 
 export interface CustomerCredit {

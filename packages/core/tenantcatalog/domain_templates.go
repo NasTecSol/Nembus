@@ -320,6 +320,42 @@ func basePriceLists() []SamplePriceListTemplate {
 }
 
 func baseProducts(profile ProfileCode) []SampleProductTemplate {
+	if profile == ProfileSMERetail {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SME-RET-001", Name: "Fresh Milk 1L", Description: "Seed everyday retail item for Nembus Lite Retail SME",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 5.50, RetailPrice: 8.50, WholesalePrice: 7.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SME-RET-002", Name: "Arabica Coffee", Description: "Seed retail shelf item with pack sizes for Nembus Lite Retail SME",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 12, TaxCode: "VAT15",
+				CostPrice: 24.00, RetailPrice: 42.00, WholesalePrice: 35.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SME-RET-002-250G", Name: "250g Pack", Attributes: map[string]any{"weight": "250g"}, Retail: 42.00, Wholesale: 35.00},
+					{SKU: "SME-RET-002-500G", Name: "500g Pack", Attributes: map[string]any{"weight": "500g"}, Retail: 78.00, Wholesale: 65.00},
+				},
+			},
+		}
+	}
+	if profile == ProfileSMECafe {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SME-CAFE-001", Name: "Butter Croissant", Description: "Seed bakery item for Nembus Lite Cafe SME",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 4.50, RetailPrice: 11.00, WholesalePrice: 9.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SME-CAFE-002", Name: "Iced Spanish Latte", Description: "Seed signature drink with cup sizes for Nembus Lite Cafe SME",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 7.00, RetailPrice: 22.00, WholesalePrice: 18.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SME-CAFE-002-REG", Name: "Regular (12oz)", Attributes: map[string]any{"size": "Regular"}, Retail: 22.00, Wholesale: 18.00},
+					{SKU: "SME-CAFE-002-LRG", Name: "Large (16oz)", Attributes: map[string]any{"size": "Large"}, Retail: 26.00, Wholesale: 22.00},
+				},
+			},
+		}
+	}
 	if profile == ProfileCoffee {
 		return []SampleProductTemplate{
 			{

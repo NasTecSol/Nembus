@@ -2,15 +2,18 @@ package tenantcatalog
 
 import "testing"
 
-// TestFourPublishedV1Profiles locks the v1 Dev catalogue set: exactly the 4
-// curated profiles (2 generalized + 2 specialized) published by default, while
-// legacy profiles remain in Profiles for backwards-compatible tenant lookup.
+// TestNineOrderedProfiles locks the v1 Dev catalogue set: the 6 curated
+// profiles (2 generalized enterprise + 2 specialized hybrid + 2 specialized
+// SME Nembus Lite) published by default, while legacy profiles remain in
+// Profiles for backwards-compatible tenant lookup.
 func TestNineOrderedProfiles(t *testing.T) {
 	want := []ProfileCode{
 		ProfileSaudiaFullEnterprise,
 		ProfileCafeRestaurantEnterprise,
 		ProfileHybridRetailWarehouseCafe,
 		ProfileHybridWarehouseRetailClothing,
+		ProfileSMERetail,
+		ProfileSMECafe,
 	}
 	got := OrderedProfileCodes()
 	if len(got) != len(want) {

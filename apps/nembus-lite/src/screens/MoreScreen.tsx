@@ -15,13 +15,16 @@ export const MoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     customers,
     setCustomers,
     approvals,
-    setApprovals,
+    decideApproval,
+    setPreviewVertical,
     logout,
     syncBackendCatalogAndData,
     showSnackbar,
   } = useApp();
 
   const [section, setSection] = useState<'hub' | 'customers' | 'reports' | 'approvals'>('hub');
+  const customersPromotedToTab =
+    catalog.businessVertical === 'retail' && catalog.featureFlags.table_service !== true;
 
   const recordPayment = (id: string | number) => {
     setCustomers((prev) =>
@@ -169,19 +172,13 @@ export const MoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                 </Text>
                 <View style={styles.actionRow}>
                   <TouchableOpacity
-                    onPress={() => {
-                      setApprovals((p) => p.filter((x) => x.id !== a.id));
-                      showSnackbar('Request Rejected');
-                    }}
+                    onPress={() => decideApproval(a.id, 'reject')}
                     style={styles.rejectBtn}
                   >
                     <Text style={styles.rejectTxt}>Reject</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    onPress={() => {
-                      setApprovals((p) => p.filter((x) => x.id !== a.id));
-                      showSnackbar('Request Approved');
-                    }}
+                    onPress={() => decideApproval(a.id, 'approve')}
                     style={[styles.payBtn, { backgroundColor: catalog.theme.success }]}
                   >
                     <Text style={styles.payBtnTxt}>Approve</Text>
@@ -201,10 +198,12 @@ export const MoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         <Text style={styles.title}>More</Text>
 
         <View style={styles.menuGroup}>
-          <TouchableOpacity onPress={() => setSection('customers')} style={styles.menuItem}>
-            <Text style={styles.itemName}>Customers (Who Owes Me)</Text>
-            <Text style={[styles.linkVal, { color: catalog.theme.warning }]}>&rarr;</Text>
-          </TouchableOpacity>
+          {!customersPromotedToTab ? (
+            <TouchableOpacity onPress={() => setSection('customers')} style={styles.menuItem}>
+              <Text style={styles.itemName}>Customers (Who Owes Me)</Text>
+              <Text style={[styles.linkVal, { color: catalog.theme.warning }]}>&rarr;</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             onPress={() => showSnackbar('Suppliers & Payouts')}
             style={styles.menuItem}
@@ -226,9 +225,26 @@ export const MoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             onPress={() => syncBackendCatalogAndData()}
             style={styles.menuItem}
           >
-            <Text style={styles.itemName}>Sync Latest Catalog from Backend</Text>
+            <Text style={styles.itemName}>
+              Sync Catalog ({catalog.profileCode})
+            </Text>
             <Text style={[styles.linkVal, { color: catalog.theme.primary }]}>↻</Text>
           </TouchableOpacity>
+          {!catalog.loadedFromBackend ? (
+            <TouchableOpacity
+              onPress={() => {
+                const next = catalog.businessVertical === 'cafe' ? 'retail' : 'cafe';
+                setPreviewVertical(next);
+                showSnackbar(`Switched preview to ${next === 'cafe' ? 'SME Cafe' : 'SME Retail'}`);
+              }}
+              style={styles.menuItem}
+            >
+              <Text style={styles.itemName}>
+                Preview Mode: {catalog.businessVertical === 'cafe' ? 'SME Cafe' : 'SME Retail'}
+              </Text>
+              <Text style={[styles.linkVal, { color: catalog.theme.primary }]}>Switch</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <TouchableOpacity

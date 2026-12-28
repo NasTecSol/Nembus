@@ -10,6 +10,7 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SellScreen } from '../screens/SellScreen';
 import { OrdersTablesScreen } from '../screens/OrdersTablesScreen';
+import { CustomersScreen } from '../screens/CustomersScreen';
 import { StockScreen } from '../screens/StockScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 
@@ -18,7 +19,7 @@ const Tab = createBottomTabNavigator();
 
 const MainTabs: React.FC = () => {
   const { catalog } = useApp();
-  const showTables = catalog.featureFlags.table_service !== false;
+  const isCafe = catalog.businessVertical === 'cafe' || catalog.featureFlags.table_service === true;
 
   return (
     <Tab.Navigator
@@ -49,7 +50,7 @@ const MainTabs: React.FC = () => {
         }}
       />
 
-      {showTables ? (
+      {isCafe ? (
         <Tab.Screen
           name="Tables"
           component={OrdersTablesScreen}
@@ -59,7 +60,17 @@ const MainTabs: React.FC = () => {
             ),
           }}
         />
-      ) : null}
+      ) : (
+        <Tab.Screen
+          name="Customers"
+          component={CustomersScreen}
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="people-outline" size={size} color={color} />
+            ),
+          }}
+        />
+      )}
 
       <Tab.Screen
         name="Sell"
