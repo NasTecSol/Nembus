@@ -1223,9 +1223,10 @@ func (uc *CartUseCase) ConvertToOrder(ctx context.Context, cartID uuid.UUID) *re
 				fmt.Printf("Warning: failed to sync POS transaction lines: %s\n", err.Error())
 				return err
 			}
-			// If the cart had payment method/gateway set (settled), insert pos_payment for reconciliation
+			// Only record pos_payments & session cash balance at checkout if the order is already paid.
+			// Normal POS orders are paid on the Checkout screen via PUT /api/orders/:id/payment-status.
 			order, err := activeRepo.GetSalesOrderV2(ctx, orderID)
-			if err == nil && order.TotalAmount.Valid {
+			if err == nil && order.TotalAmount.Valid && order.PaymentStatus == repository.PaymentStatusPaid {
 				paymentMethod := "cash"
 				if order.PaymentMethod.Valid && order.PaymentMethod.String != "" {
 					paymentMethod = order.PaymentMethod.String

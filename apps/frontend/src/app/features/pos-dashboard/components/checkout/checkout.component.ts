@@ -10,7 +10,7 @@ import { ClearCart, SetOrderId, SetCartNotes } from '../../../../core/store/cart
 import { ClearRestaurantOrder } from '../../../../core/store/restaurant/restaurant-order.actions';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
 import { StoreService } from '../../../../core/services/store.service';
-import { CartApiService } from '../../../../core/services/cart-api.service';
+import { CartApiService, OrderPaymentLegPayload } from '../../../../core/services/cart-api.service';
 import { ToastrService } from 'ngx-toastr';
 import { CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -55,8 +55,17 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  // Partial (Split) Payments State
-  public splitPayments: Array<{ methodId: string | number; name: string; amount: number; icon: string }> = [];
+  // Partial (Split) Payments State (hardcoded max 3 legs, e.g. 2 Cards + 1 Cash)
+  public readonly MAX_SPLIT_PAYMENTS = 3;
+  public splitPayments: Array<{
+    methodId: string | number;
+    name: string;
+    amount: number;
+    icon: string;
+    status: 'pending' | 'approved' | 'failed';
+    geideaResult?: GeideaTransactionResult | null;
+    geideaPaymentId?: string;
+  }> = [];
   public selectedSplitMethod: any = null;
   public splitAmountInput: string = '';
 
@@ -144,12 +153,30 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           this.paymentOptions = fallbackOptions;
         }
 
-        // Auto-select Cash as default
-        const cashOption = this.paymentOptions.find((o: any) => o.name.toLowerCase() === 'cash');
-        if (cashOption) {
-          this.selectedPaymentMethod = cashOption;
-        } else if (this.paymentOptions.length > 0) {
-          this.selectedPaymentMethod = this.paymentOptions[0];
+        // Pre-select payment method chosen on cart sidebar (fallback to Cash)
+        const preselected = (localStorage.getItem('pos_selected_payment_method') || '').toLowerCase();
+        let matchedOption: any = null;
+        if (preselected === 'card') {
+          matchedOption = this.paymentOptions.find((o: any) => this.isCardPayment(o));
+        } else if (preselected === 'partial') {
+          matchedOption = this.paymentOptions.find((o: any) => {
+            const id = String(o.id || '').toLowerCase();
+            const name = String(o.name || '').toLowerCase();
+            return id.includes('partial') || name.includes('partial') || id.includes('split') || name.includes('split');
+          });
+        } else if (preselected === 'cash') {
+          matchedOption = this.paymentOptions.find((o: any) => String(o.name || '').toLowerCase() === 'cash');
+        }
+
+        if (matchedOption) {
+          this.selectPaymentMethod(matchedOption);
+        } else {
+          const cashOption = this.paymentOptions.find((o: any) => o.name.toLowerCase() === 'cash');
+          if (cashOption) {
+            this.selectedPaymentMethod = cashOption;
+          } else if (this.paymentOptions.length > 0) {
+            this.selectedPaymentMethod = this.paymentOptions[0];
+          }
         }
       });
 
@@ -283,6 +310,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   addSplitPayment(): void {
+    if (this.splitPayments.length >= this.MAX_SPLIT_PAYMENTS) {
+      this.toasty.warning(`Maximum ${this.MAX_SPLIT_PAYMENTS} split payments allowed per order.`);
+      return;
+    }
     const amount = parseFloat(this.splitAmountInput) || 0;
     if (amount <= 0) {
       this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
@@ -301,7 +332,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       methodId: this.selectedSplitMethod.id,
       name: this.selectedSplitMethod.name,
       amount: amount,
-      icon: this.getPaymentIcon(this.selectedSplitMethod)
+      icon: this.getPaymentIcon(this.selectedSplitMethod),
+      status: 'pending',
     });
 
     const remaining = this.getRemainingBalance();
@@ -311,6 +343,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   removeSplitPayment(index: number): void {
     if (index >= 0 && index < this.splitPayments.length) {
+      if (this.splitPayments[index].status === 'approved') {
+        this.toasty.warning('Cannot remove an already approved card payment leg.');
+        return;
+      }
       this.splitPayments.splice(index, 1);
       const remaining = this.getRemainingBalance();
       this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
@@ -581,123 +617,91 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const tenderedVal = this.isRefundMode ? this.refundDue : (isPartial ? this.getTotalSplitPaid() : (parseFloat(this.amountTendered) || 0));
     const changeVal = Math.max(this.changeDue, 0);
 
-    // If card payment is selected, trigger Geidea EFT terminal first
-    const needsCardPayment = !isPartial && this.isCardPayment(this.selectedPaymentMethod);
-    let cardTxResult: GeideaTransactionResult | null = null;
-    const posTransactionId = Number(localStorage.getItem('pos_transaction_id'));
+    // Card payment execution (single card OR sequential card legs in split payment)
+    const needsSingleCardPayment = !isPartial && this.isCardPayment(this.selectedPaymentMethod);
+    const pendingCardSplits = isPartial
+      ? this.splitPayments.filter(s => this.isCardPayment({ id: s.methodId, name: s.name }) && s.status !== 'approved')
+      : [];
+    const posTransactionId = (localStorage.getItem('pos_transaction_id') || '').trim();
 
-    if (needsCardPayment && !this.isRefundMode && !this.geideaService.isWails() && (!Number.isInteger(posTransactionId) || posTransactionId <= 0)) {
+    if ((needsSingleCardPayment || pendingCardSplits.length > 0) && !this.isRefundMode && !this.geideaService.isWails() && !posTransactionId) {
       this.toasty.error('No valid POS transaction ID was returned by checkout. Please restart checkout before taking card payment.');
       return;
     }
 
-    if (needsCardPayment) {
+    let cardTxResult: GeideaTransactionResult | null = null;
+
+    if (needsSingleCardPayment) {
       const cardAmount = this.isRefundMode ? this.refundDue : settledAmount;
-      this.geideaErrorMessage = '';
-      this.isProcessingCard = true;
-      this.geideaStatusMessage = 'Please Insert / Swipe / Tap Card';
-      this.geideaStatusArabic = 'يرجى إدخال أو تمرير البطاقة في الجهاز';
-
-      this.startGeideaCountdown(() => {
-        this.isProcessingCard = false;
-        this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
-        this.showGeideaRecoveryModal = true;
-      });
-
-      try {
-        if (this.isRefundMode) {
-          const origRrn = (this.cart as any)?.metadata?.rrn || '000000000000';
-          cardTxResult = await this.geideaService.refund({
-            amount: cardAmount,
-            invoice_number: String(orderId),
-            rrn: origRrn
-          });
-        } else if (this.geideaService.isWails()) {
-          // Direct communication to physical terminal connected to this PC (COM / TCP)
-          cardTxResult = await this.geideaService.purchase({
-            amount: cardAmount,
-            invoice_number: String(posTransactionId || orderId)
-          });
-        } else {
-          const terminalId = Number(localStorage.getItem('terminal_id'));
-          if (!Number.isInteger(terminalId) || terminalId <= 0) {
-            throw new Error('A valid POS terminal ID is required for card payment.');
-          }
-
-          const response = await firstValueFrom(this.http.post<any>(
-            `${this.apiUrl}/api/pos/payments/geidea/purchase`,
-            {
-              transaction_id: posTransactionId,
-              terminal_id: terminalId,
-              amount: Number(cardAmount.toFixed(2))
-            }
-          ));
-          const result = response?.data ?? response;
-          const paymentStatus = String(result?.status ?? result?.payment_status ?? '').toLowerCase();
-          const hasApiError = Boolean(
-            result?.error || result?.error_message || response?.error || response?.error_message ||
-            ['failed', 'declined', 'error', 'cancelled', 'canceled', 'rejected'].includes(paymentStatus)
-          );
-          cardTxResult = {
-            ...result,
-            success: result?.success ?? response?.success ?? !hasApiError,
-            response_code: result?.response_code ?? '',
-            response_message_en: result?.response_message_en ?? result?.message ?? result?.error?.message ?? result?.error ?? 'Card payment approved',
-            response_message_ar: result?.response_message_ar ?? '',
-            amount: result?.amount ?? cardAmount,
-            cashback_amount: result?.cashback_amount ?? 0,
-            card_number: result?.card_number ?? '',
-            card_scheme: result?.card_scheme ?? '',
-            card_scheme_code: result?.card_scheme_code ?? '',
-            stan: result?.stan ?? '',
-            date_time: result?.date_time ?? new Date().toISOString(),
-            expiry_date: result?.expiry_date ?? '',
-            rrn: result?.rrn ?? '',
-            auth_code: result?.auth_code ?? '',
-            terminal_id: String(result?.terminal_id ?? terminalId),
-            merchant_id: result?.merchant_id ?? '',
-            ecr_number: result?.ecr_number ?? String(posTransactionId),
-            bank_id: result?.bank_id ?? '',
-            mcc: result?.mcc ?? '',
-            card_entry_mode: result?.card_entry_mode ?? '',
-            aid: result?.aid ?? '',
-            tvr: result?.tvr ?? '',
-            tsi: result?.tsi ?? '',
-            cvr: result?.cvr ?? '',
-            cryptogram: result?.cryptogram ?? ''
-          } as GeideaTransactionResult;
-        }
-      } catch (err: any) {
-        console.error('❌ Card payment failed:', err);
-        this.geideaErrorMessage = this.getGeideaPaymentError(err);
-        this.toasty.error(this.geideaErrorMessage);
-        this.stopGeideaCountdown();
-        this.isProcessingCard = false;
-        this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
-        this.showGeideaRecoveryModal = true;
-        return;
-      } finally {
-        this.stopGeideaCountdown();
-        this.isProcessingCard = false;
-      }
-
-      if (!cardTxResult || !cardTxResult.success) {
-        const errorMsg = cardTxResult?.response_message_en || 'Card Payment Declined / تم رفض العملية';
-        this.toasty.error(errorMsg);
+      cardTxResult = await this.executeGeideaTransaction(cardAmount, orderId, posTransactionId, this.isRefundMode);
+      if (!cardTxResult) {
         return;
       }
-
       this.geideaLastResult = cardTxResult;
       this.toasty.success(cardTxResult.response_message_en || 'Payment Approved / تمت العملية بنجاح');
+    } else if (pendingCardSplits.length > 0) {
+      for (let i = 0; i < this.splitPayments.length; i++) {
+        const leg = this.splitPayments[i];
+        if (!this.isCardPayment({ id: leg.methodId, name: leg.name }) || leg.status === 'approved') {
+          continue;
+        }
+        const legResult = await this.executeGeideaTransaction(leg.amount, orderId, posTransactionId, false);
+        if (!legResult) {
+          leg.status = 'failed';
+          this.toasty.warning('Card payment failed or cancelled. Approved legs are preserved — retry or switch the remaining balance to Cash.');
+          return;
+        }
+        leg.status = 'approved';
+        leg.geideaResult = legResult;
+        leg.geideaPaymentId = (legResult as any)?.id || (legResult as any)?.payment_id || undefined;
+        cardTxResult = legResult;
+        this.geideaLastResult = legResult;
+        this.toasty.success(`${leg.name} (${leg.amount.toFixed(2)}) Approved`);
+      }
     }
 
     try {
       console.log(`🚀 Completing order #${orderId}...`);
 
       const paymentStatus = 'paid';
-      const paymentGateway = needsCardPayment ? 'geidea_eft' : 'pos';
+      const paymentGateway = needsSingleCardPayment ? 'geidea_eft' : 'pos';
+      const paymentsPayload: OrderPaymentLegPayload[] = isPartial
+        ? this.splitPayments.map(leg => {
+            const isCard = this.isCardPayment({ id: leg.methodId, name: leg.name });
+            return {
+              payment_id: leg.geideaPaymentId,
+              payment_method: isCard ? 'card' : (String(leg.name || 'cash').toLowerCase().includes('cash') ? 'cash' : String(leg.name).toLowerCase()),
+              payment_gateway: isCard ? 'geidea_eft' : 'pos',
+              amount: leg.amount.toFixed(2),
+              reference_number: leg.geideaResult?.rrn || undefined,
+              rrn: leg.geideaResult?.rrn || undefined,
+              auth_code: leg.geideaResult?.auth_code || undefined,
+              card_scheme: leg.geideaResult?.card_scheme || undefined,
+              masked_pan: leg.geideaResult?.card_number || undefined,
+            };
+          })
+        : [{
+            payment_id: (cardTxResult as any)?.id || (cardTxResult as any)?.payment_id || undefined,
+            payment_method: needsSingleCardPayment ? 'card' : paymentMethod,
+            payment_gateway: paymentGateway,
+            amount: settledAmount.toFixed(2),
+            reference_number: cardTxResult?.rrn || undefined,
+            rrn: cardTxResult?.rrn || undefined,
+            auth_code: cardTxResult?.auth_code || undefined,
+            card_scheme: cardTxResult?.card_scheme || undefined,
+            masked_pan: cardTxResult?.card_number || undefined,
+          }];
 
-      await this.cartApi.completeOrder(orderId, paymentStatus, settledAmount, paymentMethod, paymentGateway, tenderedVal, changeVal);
+      await this.cartApi.completeOrder(
+        orderId,
+        paymentStatus,
+        settledAmount,
+        needsSingleCardPayment ? 'card' : paymentMethod,
+        paymentGateway,
+        tenderedVal,
+        changeVal,
+        paymentsPayload
+      );
 
       // Re-sync session summary from backend to keep drawer in sync
       const activeSession = this.sessionService.getActiveSession();
@@ -819,6 +823,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       // Clear cart state
       this.store.dispatch(new ClearCart());
       localStorage.removeItem('pos_transaction_id');
+      localStorage.removeItem('pos_selected_payment_method');
 
       // Fire print request (non-blocking)
       this.sendPrintReceipt(orderId, cartSnapshot, paidAmount, paymentMethod, isPartial ? this.splitPayments : []).catch(err => {
@@ -1047,5 +1052,108 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     if (res?.status === 'approved' || res?.resolution_type === 'manual_slip' || res?.resolution_type === 'query') {
       await this.completeOrder();
     }
+  }
+
+  private async executeGeideaTransaction(
+    cardAmount: number,
+    orderId: string | number,
+    posTransactionId: string,
+    isRefund: boolean
+  ): Promise<GeideaTransactionResult | null> {
+    let cardTxResult: GeideaTransactionResult | null = null;
+    this.geideaErrorMessage = '';
+    this.isProcessingCard = true;
+    this.geideaStatusMessage = 'Please Insert / Swipe / Tap Card';
+    this.geideaStatusArabic = 'يرجى إدخال أو تمرير البطاقة في الجهاز';
+
+    this.startGeideaCountdown(() => {
+      this.isProcessingCard = false;
+      this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
+      this.showGeideaRecoveryModal = true;
+    });
+
+    try {
+      if (isRefund) {
+        const origRrn = (this.cart as any)?.metadata?.rrn || '000000000000';
+        cardTxResult = await this.geideaService.refund({
+          amount: cardAmount,
+          invoice_number: String(orderId),
+          rrn: origRrn
+        });
+      } else if (this.geideaService.isWails()) {
+        cardTxResult = await this.geideaService.purchase({
+          amount: cardAmount,
+          invoice_number: String(posTransactionId || orderId)
+        });
+      } else {
+        const terminalId = Number(localStorage.getItem('terminal_id'));
+        if (!Number.isInteger(terminalId) || terminalId <= 0) {
+          throw new Error('A valid POS terminal ID is required for card payment.');
+        }
+
+        const response = await firstValueFrom(this.http.post<any>(
+          `${this.apiUrl}/api/pos/payments/geidea/purchase`,
+          {
+            transaction_id: posTransactionId,
+            terminal_id: terminalId,
+            amount: Number(cardAmount.toFixed(2))
+          }
+        ));
+        const result = response?.data ?? response;
+        const paymentStatus = String(result?.status ?? result?.payment_status ?? '').toLowerCase();
+        const hasApiError = Boolean(
+          result?.error || result?.error_message || response?.error || response?.error_message ||
+          ['failed', 'declined', 'error', 'cancelled', 'canceled', 'rejected'].includes(paymentStatus)
+        );
+        cardTxResult = {
+          ...result,
+          success: result?.success ?? response?.success ?? !hasApiError,
+          response_code: result?.response_code ?? '',
+          response_message_en: result?.response_message_en ?? result?.message ?? result?.error?.message ?? result?.error ?? 'Card payment approved',
+          response_message_ar: result?.response_message_ar ?? '',
+          amount: result?.amount ?? cardAmount,
+          cashback_amount: result?.cashback_amount ?? 0,
+          card_number: result?.card_number ?? '',
+          card_scheme: result?.card_scheme ?? '',
+          card_scheme_code: result?.card_scheme_code ?? '',
+          stan: result?.stan ?? '',
+          date_time: result?.date_time ?? new Date().toISOString(),
+          expiry_date: result?.expiry_date ?? '',
+          rrn: result?.rrn ?? '',
+          auth_code: result?.auth_code ?? '',
+          terminal_id: String(result?.terminal_id ?? terminalId),
+          merchant_id: result?.merchant_id ?? '',
+          ecr_number: result?.ecr_number ?? String(posTransactionId),
+          bank_id: result?.bank_id ?? '',
+          mcc: result?.mcc ?? '',
+          card_entry_mode: result?.card_entry_mode ?? '',
+          aid: result?.aid ?? '',
+          tvr: result?.tvr ?? '',
+          tsi: result?.tsi ?? '',
+          cvr: result?.cvr ?? '',
+          cryptogram: result?.cryptogram ?? ''
+        } as GeideaTransactionResult;
+      }
+    } catch (err: any) {
+      console.error('❌ Card payment failed:', err);
+      this.geideaErrorMessage = this.getGeideaPaymentError(err);
+      this.toasty.error(this.geideaErrorMessage);
+      this.stopGeideaCountdown();
+      this.isProcessingCard = false;
+      this.geideaPaymentContext = { ecrRef: String(orderId), amount: cardAmount, paymentId: 0 };
+      this.showGeideaRecoveryModal = true;
+      return null;
+    } finally {
+      this.stopGeideaCountdown();
+      this.isProcessingCard = false;
+    }
+
+    if (!cardTxResult || !cardTxResult.success) {
+      const errorMsg = cardTxResult?.response_message_en || 'Card Payment Declined / تم رفض العملية';
+      this.toasty.error(errorMsg);
+      return null;
+    }
+
+    return cardTxResult;
   }
 }

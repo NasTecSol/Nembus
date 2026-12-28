@@ -2135,6 +2135,7 @@
       "TAX_RATE": "Tax Rate",
       "INCLUSIVE": "(Inclusive)",
       "EXCLUSIVE": "(Exclusive)",
+      "PRICE_INCL_TAX": "Incl. tax",
       "TOTAL_LABEL": "Total",
       "SELECTED": "Selected:",
       "SELECT_PACKAGE_SIZE": "Select package size and quantity",

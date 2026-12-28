@@ -654,7 +654,9 @@ closeDetail(): void {
     getDetailDisplayPrice(): string {
         const pkg = this.detailPackage;
         if (!pkg || pkg.price == null) return 'N/A';
-        return `${pkg.currency_code || this.currencyService.code} ${(pkg.price * this.detailQty).toFixed(2)}`;
+        const priceIncludingTax = this.getPriceIncludingTax(this.selectedDetailProduct, pkg.price);
+        if (priceIncludingTax == null) return 'N/A';
+        return `${pkg.currency_code || this.currencyService.code} ${(priceIncludingTax * this.detailQty).toFixed(2)}`;
     }
 
     /** Returns packages filtered by type for the detail panel price table */
@@ -1181,6 +1183,21 @@ async addToCartWithPackage(product: Product, pkg: ProductPackage, quantity: numb
             return 'N/A';
         }
         return `${currencyCode} ${Number(price).toFixed(2)}`;
+    }
+
+    /** Returns the customer-facing price after tax; inclusive prices stay unchanged. */
+    getPriceIncludingTax(product: Product | null | undefined, price: number | null | undefined): number | null {
+        if (price === null || price === undefined || !Number.isFinite(Number(price))) {
+            return null;
+        }
+
+        const amount = Number(price);
+        const taxRate = Number(product?.taxRate ?? 0);
+        if (product?.taxIsInclusive !== false || !Number.isFinite(taxRate) || taxRate <= 0) {
+            return amount;
+        }
+
+        return Number((amount * (1 + taxRate / 100)).toFixed(2));
     }
 
     // Helper: Get package description

@@ -2001,6 +2001,7 @@
       "TAX_RATE": "نسبة الضريبة",
       "INCLUSIVE": "(شاملة)",
       "EXCLUSIVE": "(غير شاملة)",
+      "PRICE_INCL_TAX": "شامل الضريبة",
       "TOTAL_LABEL": "الإجمالي",
       "SELECTED": "المختار:",
       "SELECT_PACKAGE_SIZE": "اختر حجم الباقة والكمية",

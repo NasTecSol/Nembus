@@ -168,6 +168,27 @@ export class CashierSessionService {
     return this.activeSessionFetch;
   }
 
+  /** Restore one open session confirmed by Cloud after the local tenant clone. */
+  async restoreOpenSession(session: CashierSession): Promise<CashierSession> {
+    const cashierId = this.getCashierId();
+    const terminalId = this.getTerminalId();
+    const status = String(session?.status || '').toLowerCase();
+    if (!cashierId || !terminalId || status !== 'open'
+      || Number(session.cashier_id) !== cashierId
+      || Number(session.pos_terminal_id) !== terminalId
+      || !this.isValidSessionId(session.id)) {
+      throw new Error('Cloud session does not match this cashier and terminal.');
+    }
+
+    const url = `${this.apiUrl}/api/cashier-sessions/restore-open`;
+    await firstValueFrom(this.http.post<any>(url, { session }));
+    const restored = await this.fetchActiveSession(cashierId);
+    if (!restored || restored.id !== session.id) {
+      throw new Error('POS did not confirm the restored cashier session.');
+    }
+    return restored;
+  }
+
   private async fetchActiveSessionFromServer(cashierId?: number): Promise<CashierSession | null> {
     const targetCashierId = cashierId || this.getCashierId();
     

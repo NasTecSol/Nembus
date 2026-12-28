@@ -2,6 +2,19 @@
 SELECT * FROM pos_transactions
 WHERE id = $1;
 
+-- name: GetPosTransactionBySalesOrderID :one
+SELECT * FROM pos_transactions
+WHERE sales_order_id = $1
+LIMIT 1;
+
+-- name: UpdatePosTransactionPaymentDetails :exec
+UPDATE pos_transactions
+SET amount_paid = $2,
+    change_given = $3,
+    metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
 -- name: CreatePosTransaction :one
 INSERT INTO pos_transactions (
     transaction_number,
@@ -74,12 +87,41 @@ SELECT
     COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
     COALESCE(puc.conversion_factor, 1)::numeric AS uom_conversion_factor,
     (tl.uom_id IS NULL OR tl.uom_id = p.base_uom_id)::boolean AS is_base_uom,
-    COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code
+    COALESCE(NULLIF(p.metadata->>'sap_vat_group', ''), tc.code, '')::text AS sap_tax_code,
+    COALESCE(
+        (SELECT CASE
+            WHEN COUNT(*) > 1 THEN 'partial'
+            WHEN COUNT(*) = 1 THEN MAX(LOWER(pp.payment_method))
+            ELSE NULL
+        END
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        NULLIF(LOWER(so.payment_method), ''),
+        ''
+    )::text AS payment_method,
+    COALESCE(
+        (SELECT json_agg(json_build_object(
+            'id', pp.id,
+            'transaction_id', pp.transaction_id,
+            'payment_method', pp.payment_method,
+            'payment_gateway', pp.payment_gateway,
+            'amount', pp.amount,
+            'reference_number', pp.reference_number,
+            'rrn', pp.rrn,
+            'auth_code', pp.auth_code,
+            'card_scheme', pp.card_scheme,
+            'masked_pan', pp.masked_pan,
+            'status', pp.status,
+            'created_at', pp.created_at
+        ) ORDER BY pp.created_at)
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        '[]'::json
+    )::jsonb AS payments
 FROM pos_transactions t
 JOIN cashiers          cshr  ON t.cashier_id         = cshr.id
 JOIN users             cashier ON cshr.user_id        = cashier.id
 JOIN pos_terminals     term  ON t.pos_terminal_id     = term.id
 JOIN cashier_sessions  sess  ON t.cashier_session_id  = sess.id
+LEFT JOIN sales_orders_v2 so ON t.sales_order_id      = so.id
 LEFT JOIN customers    cust  ON t.customer_id         = cust.id
 LEFT JOIN pos_transaction_lines tl   ON tl.transaction_id = t.id
 LEFT JOIN products          p     ON tl.product_id         = p.id
@@ -242,17 +284,46 @@ SELECT
     COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cashier.first_name, cashier.last_name)), ''), NULLIF(cashier.username, ''), NULLIF(cshr.cashier_code, ''), '')::text AS cashier_name,
     COALESCE(term.terminal_name, '') AS terminal_name,
     COALESCE(COUNT(tl.id), 0) AS items_count,
-    COALESCE(SUM(tl.quantity), 0) AS total_quantity
+    COALESCE(SUM(tl.quantity), 0) AS total_quantity,
+    COALESCE(
+        (SELECT CASE
+            WHEN COUNT(*) > 1 THEN 'partial'
+            WHEN COUNT(*) = 1 THEN MAX(LOWER(pp.payment_method))
+            ELSE NULL
+        END
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        NULLIF(LOWER(so.payment_method), ''),
+        ''
+    )::text AS payment_method,
+    COALESCE(
+        (SELECT json_agg(json_build_object(
+            'id', pp.id,
+            'transaction_id', pp.transaction_id,
+            'payment_method', pp.payment_method,
+            'payment_gateway', pp.payment_gateway,
+            'amount', pp.amount,
+            'reference_number', pp.reference_number,
+            'rrn', pp.rrn,
+            'auth_code', pp.auth_code,
+            'card_scheme', pp.card_scheme,
+            'masked_pan', pp.masked_pan,
+            'status', pp.status,
+            'created_at', pp.created_at
+        ) ORDER BY pp.created_at)
+        FROM pos_payments pp WHERE pp.transaction_id = t.id),
+        '[]'::json
+    )::jsonb AS payments
 FROM pos_transactions t
 LEFT JOIN cashiers cshr ON t.cashier_id = cshr.id
 LEFT JOIN users cashier ON cshr.user_id = cashier.id
 LEFT JOIN pos_terminals term ON t.pos_terminal_id = term.id
+LEFT JOIN sales_orders_v2 so ON t.sales_order_id = so.id
 LEFT JOIN customers cust ON t.customer_id = cust.id
 LEFT JOIN pos_transaction_lines tl ON tl.transaction_id = t.id
 WHERE t.store_id = sqlc.arg('store_id')
   AND (sqlc.narg('from_date')::timestamp IS NULL OR t.transaction_date >= sqlc.narg('from_date'))
   AND (sqlc.narg('to_date')::timestamp IS NULL OR t.transaction_date <= sqlc.narg('to_date'))
-GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata
+GROUP BY t.id, cashier.first_name, cashier.last_name, cashier.username, cshr.cashier_code, term.terminal_name, cust.name, cust.customer_code, cust.metadata, so.payment_method
 ORDER BY t.transaction_date DESC, t.id DESC
 LIMIT sqlc.arg('limit') OFFSET sqlc.arg('offset');
 

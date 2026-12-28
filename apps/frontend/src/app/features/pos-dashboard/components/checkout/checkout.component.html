@@ -209,8 +209,8 @@
                 </div>
                 <button
                   (click)="addSplitPayment()"
-                  [disabled]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
-                  [class.opacity-50]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  [disabled]="splitPayments.length >= MAX_SPLIT_PAYMENTS || !splitAmountInput || parseAmount(splitAmountInput) <= 0"
+                  [class.opacity-50]="splitPayments.length >= MAX_SPLIT_PAYMENTS || !splitAmountInput || parseAmount(splitAmountInput) <= 0"
                   class="btn-pos-gradient text-white font-bold text-xs px-3.5 py-2.5 rounded-lg transition-all flex items-center gap-1 shadow-sm shrink-0">
                   <i class="fas fa-plus-circle"></i>
                   <span>{{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }}</span>
@@ -221,7 +221,7 @@
             <!-- Split Payments List -->
             <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               <label class="text-[10px] text-gray-500 font-bold uppercase tracking-wide block">
-                {{ 'POS.CHECKOUT.SPLIT_PAYMENTS' | translate }} ({{ splitPayments.length }})
+                {{ 'POS.CHECKOUT.SPLIT_PAYMENTS' | translate }} ({{ splitPayments.length }} / {{ MAX_SPLIT_PAYMENTS }})
               </label>
               
               <div *ngIf="splitPayments.length === 0" class="text-center py-3 bg-gray-50 rounded-lg border border-dashed border-gray-200 text-gray-400 text-xs font-medium">
@@ -230,16 +230,21 @@
 
               <div
                 *ngFor="let split of splitPayments; let idx = index"
-                class="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-200 text-xs shadow-2xs">
+                class="flex items-center justify-between p-2 rounded-lg bg-white border text-xs shadow-2xs"
+                [class.border-emerald-400]="split.status === 'approved'"
+                [class.border-red-300]="split.status === 'failed'"
+                [class.border-gray-200]="split.status === 'pending'">
                 <div class="flex items-center gap-2 min-w-0">
                   <div class="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-800 flex items-center justify-center text-xs shrink-0">
                     <i [class]="'fas ' + split.icon"></i>
                   </div>
                   <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
+                  <span *ngIf="split.status === 'approved'" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Paid</span>
+                  <span *ngIf="split.status === 'failed'" class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">Failed</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <span class="font-bold text-emerald-700">{{ currencyService.currency() }} {{ split.amount.toFixed(2) }}</span>
-                  <button (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
+                  <button *ngIf="split.status !== 'approved'" (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
                     <i class="fas fa-trash-alt text-xs"></i>
                   </button>
                 </div>

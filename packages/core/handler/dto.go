@@ -1276,11 +1276,27 @@ type UpdateOrderStatusRequest struct {
 	OrderStatus string `json:"order_status" binding:"required" example:"confirmed"`
 }
 
+type OrderPaymentLegRequest struct {
+	PaymentID       *string                `json:"payment_id,omitempty"`
+	PaymentMethod   string                 `json:"payment_method" binding:"required"`
+	PaymentGateway  *string                `json:"payment_gateway,omitempty"`
+	Amount          string                 `json:"amount" binding:"required"`
+	ReferenceNumber *string                `json:"reference_number,omitempty"`
+	RRN             *string                `json:"rrn,omitempty"`
+	AuthCode        *string                `json:"auth_code,omitempty"`
+	CardScheme      *string                `json:"card_scheme,omitempty"`
+	MaskedPAN       *string                `json:"masked_pan,omitempty"`
+	Metadata        map[string]interface{} `json:"metadata,omitempty"`
+}
+
 type UpdateOrderPaymentStatusRequest struct {
-	PaymentStatus  string  `json:"payment_status" binding:"required" example:"paid"`
-	PaidAmount     string  `json:"paid_amount" binding:"required" example:"95.00"`
-	PaymentMethod  *string `json:"payment_method,omitempty" example:"card"`
-	PaymentGateway *string `json:"payment_gateway,omitempty" example:"stripe"`
+	PaymentStatus  string                   `json:"payment_status" binding:"required" example:"paid"`
+	PaidAmount     string                   `json:"paid_amount" binding:"required" example:"95.00"`
+	PaymentMethod  *string                  `json:"payment_method,omitempty" example:"card"`
+	PaymentGateway *string                  `json:"payment_gateway,omitempty" example:"stripe"`
+	AmountTendered *string                  `json:"amount_tendered,omitempty" example:"100.00"`
+	ChangeGiven    *string                  `json:"change_given,omitempty" example:"5.00"`
+	Payments       []OrderPaymentLegRequest `json:"payments,omitempty"`
 }
 
 type UpdateOrderFulfillmentStatusRequest struct {
@@ -1417,6 +1433,12 @@ type OpenCashierSessionRequest struct {
 	SessionNumber  string `json:"session_number" binding:"required" example:"SES-20261026-001"`
 	OpeningBalance string `json:"opening_balance" binding:"required" example:"100.00"`
 	SupervisorID   *int32 `json:"supervisor_id,omitempty"`
+}
+
+// RestoreOpenCashierSessionRequest restores one Cloud-confirmed open session
+// into a freshly cloned POS database without opening a new session.
+type RestoreOpenCashierSessionRequest struct {
+	Session json.RawMessage `json:"session" binding:"required"`
 }
 
 type CloseCashierSessionRequest struct {

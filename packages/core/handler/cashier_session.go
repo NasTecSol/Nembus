@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -156,6 +157,32 @@ func (h *CashierSessionHandler) GetActiveCashierSession(c *gin.Context) {
 	}
 
 	resp := h.useCase.GetActiveCashierSession(c.Request.Context(), int32(cashierID))
+	c.JSON(resp.StatusCode, resp)
+}
+
+// RestoreOpenCashierSession restores one Cloud-confirmed open session after a tenant clone.
+func (h *CashierSessionHandler) RestoreOpenCashierSession(c *gin.Context) {
+	repo := h.getRepositoryFromContext(c)
+	if repo == nil {
+		return
+	}
+	h.useCase.SetRepository(repo)
+	var req RestoreOpenCashierSessionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, err.Error(), nil))
+		return
+	}
+	var session struct {
+		ID            uuid.UUID `json:"id"`
+		CashierID     int32     `json:"cashier_id"`
+		PosTerminalID int32     `json:"pos_terminal_id"`
+		Status        string    `json:"status"`
+	}
+	if err := json.Unmarshal(req.Session, &session); err != nil || session.ID == uuid.Nil || session.CashierID <= 0 || session.PosTerminalID <= 0 || session.Status != "open" {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "session must be a valid open cashier session", nil))
+		return
+	}
+	resp := h.useCase.RestoreOpenCashierSession(c.Request.Context(), req.Session)
 	c.JSON(resp.StatusCode, resp)
 }
 

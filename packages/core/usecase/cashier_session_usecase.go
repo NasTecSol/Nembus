@@ -54,6 +54,16 @@ func (uc *CashierSessionUseCase) GetActiveCashierSession(ctx context.Context, ca
 	return utils.NewResponse(utils.CodeOK, "active cashier session fetched successfully", session)
 }
 
+func (uc *CashierSessionUseCase) RestoreOpenCashierSession(ctx context.Context, payload []byte) *repository.Response {
+	if resp := uc.repoOrErr(); resp != nil {
+		return resp
+	}
+	if err := uc.repo.RestoreOpenCashierSession(ctx, payload); err != nil {
+		return utils.NewResponse(utils.CodeError, "failed to restore open cashier session", err.Error())
+	}
+	return utils.NewResponse(utils.CodeOK, "open cashier session restored", nil)
+}
+
 func (uc *CashierSessionUseCase) GetSessionByID(ctx context.Context, id uuid.UUID) *repository.Response {
 	if resp := uc.repoOrErr(); resp != nil {
 		return resp
