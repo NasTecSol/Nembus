@@ -867,6 +867,20 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 		if err != nil {
 			return nil, fmt.Errorf("grant tenant admin Users module access: %w", err)
 		}
+		var adminHasUsersAccess bool
+		if err := tPool.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1
+				FROM roles r
+				JOIN role_permissions rp ON rp.role_id = r.id
+				JOIN permissions p ON p.id = rp.permission_id
+				WHERE r.code = 'tenant_admin' AND p.code = 'users:access'
+			)`).Scan(&adminHasUsersAccess); err != nil {
+			return nil, fmt.Errorf("verify tenant admin Users module access: %w", err)
+		}
+		if !adminHasUsersAccess {
+			return nil, fmt.Errorf("tenant admin role or users:access permission missing after catalog rollout")
+		}
 	}
 
 	uiMeta := ProfileUIMetadata(code)
