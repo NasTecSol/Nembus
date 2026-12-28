@@ -660,7 +660,7 @@ func (s *Service) seedAllDomains(
 			orgID, st.Code, st.Name, st.Description, schemaJSON, pricingJSON, uiJSON, meta,
 		).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("seed spec_template %s: %w", st.Code, err)
+			return "", fmt.Errorf("seed spec_template %s: %w", st.Code, err)
 		}
 		specTemplateIDByCode[st.Code] = id
 	}
@@ -668,11 +668,11 @@ func (s *Service) seedAllDomains(
 	for _, link := range bundle.ProductSpecLinks {
 		prodID, ok := productIDByKey[link.ProductKey]
 		if !ok {
-			return fmt.Errorf("seed product_spec_link %s references missing product key %s", link.Key, link.ProductKey)
+			return "", fmt.Errorf("seed product_spec_link %s references missing product key %s", link.Key, link.ProductKey)
 		}
 		tmplID, ok := specTemplateIDByCode[link.SpecTemplateCode]
 		if !ok {
-			return fmt.Errorf("seed product_spec_link %s references missing spec template %s", link.Key, link.SpecTemplateCode)
+			return "", fmt.Errorf("seed product_spec_link %s references missing spec template %s", link.Key, link.SpecTemplateCode)
 		}
 		var addonProductID any = nil
 		if link.AddonServiceSKU != "" {
@@ -694,14 +694,14 @@ func (s *Service) seedAllDomains(
 			orgID, prodID, tmplID, addonProductID, link.IsRequired, link.SortOrder, meta,
 		)
 		if err != nil {
-			return fmt.Errorf("seed product_spec_link %s: %w", link.Key, err)
+			return "", fmt.Errorf("seed product_spec_link %s: %w", link.Key, err)
 		}
 	}
 
 	for _, bom := range bundle.BOMTemplates {
 		prodID, ok := productIDByKey[bom.ProductKey]
 		if !ok {
-			return fmt.Errorf("seed bom_template %s references missing product key %s", bom.Code, bom.ProductKey)
+			return "", fmt.Errorf("seed bom_template %s references missing product key %s", bom.Code, bom.ProductKey)
 		}
 		var outputUOMID any = nil
 		if bom.OutputUOMCode != "" {
@@ -730,15 +730,15 @@ func (s *Service) seedAllDomains(
 			orgID, prodID, bom.Code, bom.Name, bom.IsDefault, outputQty, outputUOMID, meta,
 		).Scan(&bomID)
 		if err != nil {
-			return fmt.Errorf("seed bom_template %s: %w", bom.Code, err)
+			return "", fmt.Errorf("seed bom_template %s: %w", bom.Code, err)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM bom_lines WHERE bom_template_id = $1 AND organization_id = $2`, bomID, orgID); err != nil {
-			return fmt.Errorf("reset bom_lines %s: %w", bom.Code, err)
+			return "", fmt.Errorf("reset bom_lines %s: %w", bom.Code, err)
 		}
 		for _, line := range bom.Lines {
 			compID, ok := productIDByKey[line.ComponentProductKey]
 			if !ok {
-				return fmt.Errorf("seed bom_line %s references missing component product key %s", bom.Code, line.ComponentProductKey)
+				return "", fmt.Errorf("seed bom_line %s references missing component product key %s", bom.Code, line.ComponentProductKey)
 			}
 			var lineUOMID any = nil
 			if line.UOMCode != "" {
@@ -753,7 +753,7 @@ func (s *Service) seedAllDomains(
 				bomID, orgID, compID, line.Quantity, lineUOMID, line.ScrapPercentage, line.IsOptional, line.SortOrder, lineMeta,
 			)
 			if err != nil {
-				return fmt.Errorf("seed bom_line %s: %w", bom.Code, err)
+				return "", fmt.Errorf("seed bom_line %s: %w", bom.Code, err)
 			}
 		}
 	}
