@@ -1,5 +1,5 @@
 {
-  "content_hash": "9ac2a53f836baaa518a6dfa7a882e9b39467eb554178e24b6d1f60085890a558",
+  "content_hash": "4280e49765559d6f68ed52c828b3f238bb2a3fb25664f6614d45ee5aca12bf64",
   "generated_by": "go generate ./tenantcatalog/...",
   "profiles": [
     "saudia_full_enterprise",

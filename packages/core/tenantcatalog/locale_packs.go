@@ -127,12 +127,11 @@ func localePackPK() LocalePack {
 func localePackAE() LocalePack {
 	return LocalePack{
 		Code: "AE", CountryCode: "AE", Name: "United Arab Emirates (UAE VAT)",
-		Currency: "AED", Timezone: "Asia/Dubai", FiscalYearStartMonth: 1, FiscalRegime: "zatca",
+		Currency: "AED", Timezone: "Asia/Dubai", FiscalYearStartMonth: 1, FiscalRegime: "noop",
 		FiscalConfig: map[string]any{
-			"regime":           "zatca",
-			"e_invoicing":      "phase2",
-			"b2b_clearance":    true,
-			"b2c_reporting":    true,
+			"regime":           "noop",
+			"authority":        "fta",
+			"e_invoicing":      "none",
 			"currency_code":    "AED",
 			"default_tax_code": "S",
 			"country_code":     "AE",
