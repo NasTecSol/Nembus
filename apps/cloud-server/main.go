@@ -281,6 +281,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		fiscalRouter.Register(fiscal.RegimeFBR, fbr.NewAdapter(nil))
 		fiscalRouter.Register(fiscal.RegimeNoop, fiscal.NewNoopAdapter())
 		router.RegisterFiscalDispatchRoutes(api, handler.NewFiscalDispatchHandler(fiscalRouter))
+		router.RegisterOrgLocalizationRoutes(api, handler.NewOrgLocalizationHandler())
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)

@@ -31,8 +31,8 @@ func TestExpansionPlaybook_Country3_AE_DeclarativeOnboarding(t *testing.T) {
 	if ae.Timezone != "Asia/Dubai" {
 		t.Fatalf("AE timezone want Asia/Dubai got %s", ae.Timezone)
 	}
-	if ae.FiscalRegime == "" {
-		t.Fatal("AE fiscal regime must be declared")
+	if ae.FiscalRegime != "noop" {
+		t.Fatalf("AE fiscal regime want noop (FTA non-ZATCA), got %q", ae.FiscalRegime)
 	}
 	if ae.FiscalConfig["country_code"] != "AE" {
 		t.Fatalf("AE fiscal config country_code mismatch: %v", ae.FiscalConfig["country_code"])

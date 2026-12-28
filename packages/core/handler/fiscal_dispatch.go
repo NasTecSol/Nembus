@@ -25,8 +25,35 @@ type fiscalSubmitRequest struct {
 	Invoice      *fiscal.InvoiceContext `json:"invoice"`
 }
 
+func resolveFiscalOrgID(c *gin.Context) int32 {
+	if v, exists := c.Get(string(middleware.OrgIDKey)); exists {
+		switch n := v.(type) {
+		case int32:
+			if n > 0 {
+				return n
+			}
+		case int:
+			if n > 0 {
+				return int32(n)
+			}
+		case int64:
+			if n > 0 {
+				return int32(n)
+			}
+		case float64:
+			if n > 0 {
+				return int32(n)
+			}
+		}
+	}
+	if orgID, ok := c.Request.Context().Value(middleware.OrgIDKey).(int32); ok && orgID > 0 {
+		return orgID
+	}
+	return 0
+}
+
 func (h *FiscalDispatchHandler) ValidateConfig(c *gin.Context) {
-	orgID, _ := c.Request.Context().Value(middleware.OrgIDKey).(int32)
+	orgID := resolveFiscalOrgID(c)
 	if orgID <= 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "organization context required"})
 		return
@@ -50,7 +77,7 @@ func (h *FiscalDispatchHandler) ValidateConfig(c *gin.Context) {
 }
 
 func (h *FiscalDispatchHandler) CheckStatus(c *gin.Context) {
-	orgID, _ := c.Request.Context().Value(middleware.OrgIDKey).(int32)
+	orgID := resolveFiscalOrgID(c)
 	if orgID <= 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "organization context required"})
 		return
