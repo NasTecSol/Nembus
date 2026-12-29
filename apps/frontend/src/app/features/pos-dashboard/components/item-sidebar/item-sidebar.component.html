@@ -241,7 +241,7 @@
               <i class="fas fa-trash-alt text-[10px]"></i>
             </button>
             <p class="font-black text-xs" [ngClass]="item.isReturn ? 'text-red-600' : 'text-slate-900'">
-              {{ (item.isReturn ? '-' : '') + currencyService.currency() + ' ' + (item.price * item.quantity).toFixed(2) }}
+              {{ (item.isReturn ? '-' : '') + currencyService.currency() + ' ' + getItemDisplayTotal(item).toFixed(2) }}
             </p>
           </div>
         </div>
