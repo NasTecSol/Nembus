@@ -81,6 +81,8 @@ export class PriceComponent implements OnInit, OnDestroy {
   currencySymbol = "SAR ";
   hasVariants = false;
   productVariants: { id: number; name: string }[] = [];
+  selectedEditVariantId: number | null = null;
+  private hasChosenEditVariant = false;
 
   priceList: { id: number; name: string }[] = [];
   uomOptions: { value: string; label: string; code?: string }[] = [];
@@ -424,7 +426,26 @@ export class PriceComponent implements OnInit, OnDestroy {
   }
 
   addPricingRow(): void {
-    this.pricingRows.push(this.emptyPricingRow());
+    const row = this.emptyPricingRow();
+    if (this.isEditMode && this.hasVariants) {
+      row.productVariantId = this.selectedEditVariantId;
+    }
+    this.pricingRows.push(row);
+  }
+
+  shouldShowPricingRow(row: PricingRow): boolean {
+    return !this.isEditMode ||
+      !this.hasVariants ||
+      row.productVariantId === this.selectedEditVariantId;
+  }
+
+  onEditVariantChange(variantId: number | null): void {
+    this.selectedEditVariantId = variantId;
+    this.hasChosenEditVariant = true;
+  }
+
+  get hasVisiblePricingRows(): boolean {
+    return this.pricingRows.some(row => this.shouldShowPricingRow(row));
   }
 
   removePricingRow(index: number): void {
@@ -1232,6 +1253,30 @@ export class PriceComponent implements OnInit, OnDestroy {
         name: variant?.variant_name || "",
       }))
       .filter((variant) => variant.id > 0 && !!variant.name);
+    this.ensureSelectedEditVariant();
+  }
+
+  private ensureSelectedEditVariant(): void {
+    if (!this.isEditMode || !this.hasVariants) return;
+
+    const selectedExists = this.productVariants.some(
+      variant => variant.id === this.selectedEditVariantId
+    );
+    if (!selectedExists) {
+      const firstPricedVariant = this.pricingRows.find(
+        row => row.productVariantId !== null &&
+          this.productVariants.some(variant => variant.id === row.productVariantId)
+      )?.productVariantId;
+      this.selectedEditVariantId = firstPricedVariant ??
+        this.productVariants[0]?.id ??
+        null;
+    }
+
+    if (this.selectedEditVariantId !== null) {
+      this.pricingRows
+        .filter(row => !row.id && row.productVariantId === null)
+        .forEach(row => row.productVariantId = this.selectedEditVariantId);
+    }
   }
 
   private loadExistingPrices(): void {
@@ -1263,6 +1308,16 @@ export class PriceComponent implements OnInit, OnDestroy {
         isManualPrice: true,
       };
     });
+    if (!this.hasChosenEditVariant) {
+      const firstPricedVariant = this.pricingRows.find(
+        row => row.productVariantId !== null &&
+          this.productVariants.some(variant => variant.id === row.productVariantId)
+      )?.productVariantId;
+      if (firstPricedVariant !== undefined) {
+        this.selectedEditVariantId = firstPricedVariant;
+      }
+    }
+    this.ensureSelectedEditVariant();
     this.clearPricingErrors();
   }
 

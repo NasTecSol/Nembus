@@ -185,21 +185,35 @@
         </button>
       </div>
 
+      <label *ngIf="isEditMode && hasVariants" class="mb-4 block max-w-sm">
+        <span class="mb-1.5 block text-xs font-semibold text-slate-700">Variant</span>
+        <select class="input !m-0 h-10 w-full border-slate-200"
+          name="editPriceVariantId"
+          [(ngModel)]="selectedEditVariantId"
+          (ngModelChange)="onEditVariantChange($event)">
+          <option [ngValue]="null">Select variant</option>
+          <option *ngFor="let variant of productVariants" [ngValue]="variant.id">
+            {{ variant.name }}
+          </option>
+        </select>
+      </label>
+
       <div class="overflow-x-auto">
-        <table class="w-full text-sm" [ngClass]="hasVariants ? 'min-w-[820px]' : 'min-w-[660px]'">
+        <table class="w-full text-sm" [ngClass]="hasVariants && !isEditMode ? 'min-w-[820px]' : 'min-w-[660px]'">
           <thead>
             <tr class="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
               <th class="w-36 pb-2.5 pr-2">Unit</th>
               <th class="w-40 pb-2.5 px-2">Price list</th>
               <th class="w-32 pb-2.5 px-2">Unit price</th>
               <th class="w-36 pb-2.5 px-2">Qty range</th>
-              <th *ngIf="hasVariants" class="w-36 pb-2.5 px-2">Variant</th>
+              <th *ngIf="hasVariants && !isEditMode" class="w-36 pb-2.5 px-2">Variant</th>
               <th class="w-40 pb-2.5 px-2">Barcode</th>
               <th class="w-8 pb-2.5"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <ng-container *ngFor="let row of pricingRows; let i = index">
+              <ng-container *ngIf="shouldShowPricingRow(row)">
               <tr>
                 <td class="py-2.5 pr-2">
                   <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
@@ -235,7 +249,7 @@
                       placeholder="Max" aria-label="Maximum quantity" />
                   </div>
                 </td>
-                <td *ngIf="hasVariants" class="px-2 py-2.5">
+                <td *ngIf="hasVariants && !isEditMode" class="px-2 py-2.5">
                   <select class="input !m-0 h-9 w-full rounded-lg border-slate-200 bg-slate-50/60 px-2.5 text-xs"
                     [(ngModel)]="row.productVariantId"
                     [name]="'baseVariant_' + i" (ngModelChange)="onPricingChange(i)">
@@ -261,12 +275,18 @@
                 </td>
               </tr>
               <tr *ngIf="row.duplicateError">
-                <td [attr.colspan]="hasVariants ? 7 : 6" class="bg-rose-50/50 px-3 py-1.5 text-xs text-rose-600">
+                <td [attr.colspan]="hasVariants && !isEditMode ? 7 : 6" class="bg-rose-50/50 px-3 py-1.5 text-xs text-rose-600">
                   <i class="fa fa-exclamation-circle mr-1" aria-hidden="true"></i>
                   <span translate>PRICING.DUPLICATE_ERROR</span>
                 </td>
               </tr>
+              </ng-container>
             </ng-container>
+            <tr *ngIf="isEditMode && hasVariants && !hasVisiblePricingRows">
+              <td colspan="6" class="px-4 py-6 text-center text-sm text-slate-500">
+                No prices for this variant. Add a price tier to set one.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
