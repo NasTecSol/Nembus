@@ -541,7 +541,7 @@
                [class.bg-red-50]="showSplitStepperOverlay && splitStepperStage === 'failed'"
                [class.border-red-200]="showSplitStepperOverlay && splitStepperStage === 'failed'"
                [class.bg-blue-50]="!showSplitStepperOverlay || (splitStepperStage !== 'transitioning' && splitStepperStage !== 'failed')"
-               [class.border-blue-200/60]="!showSplitStepperOverlay || (splitStepperStage !== 'transitioning' && splitStepperStage !== 'failed')">
+               [class.border-blue-200]="!showSplitStepperOverlay || (splitStepperStage !== 'transitioning' && splitStepperStage !== 'failed')">
             <div class="flex items-center justify-center gap-2 font-bold text-sm"
                  [class.text-emerald-700]="showSplitStepperOverlay && splitStepperStage === 'transitioning'"
                  [class.text-red-700]="showSplitStepperOverlay && splitStepperStage === 'failed'"
