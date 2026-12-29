@@ -110,4 +110,49 @@ describe('InventoryDetailComponent stock adjustment', () => {
     );
     http.expectNone(`${environment.baseUrl}/api/inventory-stock/99/adjust`);
   });
+
+  it('filters edit stock rows by the selected variant', () => {
+    component.hasVariants = true;
+    component.productVariants = [
+      {
+        id: 12,
+        variant_name: 'Large',
+        variant_sku: 'L',
+        is_active: true,
+        variant_attributes: {},
+        image_url: '',
+      },
+      {
+        id: 13,
+        variant_name: 'Small',
+        variant_sku: 'S',
+        is_active: true,
+        variant_attributes: {},
+        image_url: '',
+      },
+    ];
+    const otherVariantRow = {
+      ...component.stockAdjustmentRows[0],
+      stockId: 100,
+      variantId: 13,
+      variantName: 'Small',
+      sku: 'S',
+    };
+    component.stockAdjustmentRows.push(otherVariantRow);
+    component.selectedEditVariantId = 13;
+
+    expect(component.visibleStockAdjustmentRows).toEqual([otherVariantRow]);
+  });
+
+  it('shows every edit stock row when the product has no variants', () => {
+    component.stockAdjustmentRows.push({
+      ...component.stockAdjustmentRows[0],
+      stockId: 100,
+      storeId: 8,
+    });
+
+    expect(component.visibleStockAdjustmentRows).toEqual(
+      component.stockAdjustmentRows,
+    );
+  });
 });

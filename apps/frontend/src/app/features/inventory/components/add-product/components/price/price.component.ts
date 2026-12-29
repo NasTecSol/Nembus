@@ -826,21 +826,21 @@ export class PriceComponent implements OnInit, OnDestroy {
         product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
         uom_id: Number(row.uomId || this.baseUomId),
         min_quantity: Number(row.minQty ?? 1),
-        max_quantity: row.maxQty == null ? null : Number(row.maxQty),
+        max_quantity: this.optionalQuantity(row.maxQty),
         price: Number(row.price),
       };
       const request = row.id
         ? this.addProductService.updateProductPrice(row.id, {
             price: String(payload.price),
             min_quantity: String(payload.min_quantity),
-            max_quantity: payload.max_quantity == null ? null : String(payload.max_quantity),
+            max_quantity: payload.max_quantity === null ? null : String(payload.max_quantity),
             is_active: true,
           })
         : this.addProductService.postProductPrice(payload);
       return request.pipe(tap((response: any) => {
         row.originalPrice = row.price;
         row.originalMinQty = row.minQty;
-        row.originalMaxQty = row.maxQty;
+        row.originalMaxQty = this.optionalQuantity(row.maxQty);
         if (!row.id) {
           row.id = Number(response?.data?.id ?? response?.id) || undefined;
         }
@@ -907,7 +907,14 @@ export class PriceComponent implements OnInit, OnDestroy {
     if (!row.priceListId || row.price == null) return false;
     return row.price !== row.originalPrice ||
       row.minQty !== row.originalMinQty ||
-      row.maxQty !== row.originalMaxQty;
+      this.optionalQuantity(row.maxQty) !== this.optionalQuantity(row.originalMaxQty);
+  }
+
+  private optionalQuantity(value: number | string | null | undefined): number | null {
+    if (value == null || (typeof value === "string" && value.trim() === "")) {
+      return null;
+    }
+    return Number(value);
   }
 
   updateUomConversionsOnly(): void {
@@ -1048,6 +1055,7 @@ export class PriceComponent implements OnInit, OnDestroy {
         product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
         uom_id: Number(row.uomId || this.baseUomId),
         min_quantity: Number(row.minQty ?? 1),
+        max_quantity: this.optionalQuantity(row.maxQty),
         price: Number(row.price),
       }));
 
@@ -1073,6 +1081,7 @@ export class PriceComponent implements OnInit, OnDestroy {
           ? this.addProductService.updateProductPrice(existingId, {
               price: String(payload.price),
               min_quantity: String(payload.min_quantity),
+              max_quantity: payload.max_quantity === null ? null : String(payload.max_quantity),
               is_active: true,
             })
           : this.addProductService.postProductPrice(payload);

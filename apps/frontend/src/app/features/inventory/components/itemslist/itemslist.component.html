@@ -1,5 +1,5 @@
 <ng-container *ngIf="!isEditMode; else editProductView">
-  <div class="flex max-h-[calc(100vh-12rem)] min-h-[28rem] flex-col overflow-hidden rounded-xl border border-[#e4e7ec] bg-white p-4 md:p-6">
+  <div class="flex min-h-[28rem] flex-col rounded-xl border border-[#e4e7ec] bg-white p-4 md:p-6">
     <div class="flex shrink-0 flex-col gap-4 border-b border-[#eaecf0] px-4 py-3 md:flex-row md:items-start md:justify-between">
       <div>
         <div class="flex flex-wrap items-center gap-2">
@@ -109,10 +109,10 @@
       </button>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col">
-      <div class="min-h-0 flex-1 overflow-auto">
+    <div class="flex flex-col">
+      <div class="overflow-x-auto">
         <table class="min-w-full">
-          <thead class="sticky top-0 z-10 bg-[#f9fafb]">
+          <thead class="bg-[#f9fafb]">
             <tr class="text-left text-[11px] uppercase tracking-[0.06em] text-[#667085]">
               <th *ngIf="isColumnVisible('sku')" class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.SKU' | translate }}</th>
               <th class="px-4 py-3 font-semibold">{{ 'ITEMS_LIST.TABLE.PRODUCT_NAME' | translate }}</th>
@@ -207,7 +207,7 @@
       </div>
 
       <div
-        class="flex shrink-0 flex-col gap-3 border-t border-[#eaecf0] bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
+        class="flex flex-col gap-3 border-t border-[#eaecf0] bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
         <p class="text-sm text-[#667085]">
           {{ 'ITEMS_LIST.SHOWING' | translate }}
           <span class="font-semibold text-[#101828]">{{ showingFrom }}</span>

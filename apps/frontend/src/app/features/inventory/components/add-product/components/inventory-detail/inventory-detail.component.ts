@@ -71,6 +71,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   productVariants: ProductVariantOption[] = [];
   variantStockRows: VariantStockRow[] = [];
   stockAdjustmentRows: StockAdjustmentRow[] = [];
+  selectedEditVariantId: number | null = null;
   selectedVariantCards: ProductVariantOption[] = [];
   private readonly locationNames = new Map<number, string>();
   private inventoryStockId: number | null = null;
@@ -496,21 +497,6 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       });
   }
 
-  get primaryStoreLocationLabel(): string {
-    const firstRow = this.stockAdjustmentRows[0];
-    if (firstRow) {
-      const store = this.storeName(firstRow.storeId);
-      const loc = firstRow.storageLocationId ? this.locationName(firstRow.storageLocationId) : "";
-      return loc ? `${store} · ${loc}` : store;
-    }
-    if (this.inventoryPayload.store_id) {
-      const store = this.storeName(Number(this.inventoryPayload.store_id));
-      const locObj = this.storageLocations.find(l => Number(l.id) === Number(this.inventoryPayload.storage_location_id));
-      return locObj ? `${store} · ${locObj.name}` : store;
-    }
-    return "";
-  }
-
   get totalAvailableAfter(): string {
     if (this.isEditMode && this.stockAdjustmentRows.length > 0) {
       const total = this.stockAdjustmentRows.reduce(
@@ -534,6 +520,14 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       row =>
         !!row.stockId &&
         (this.adjustmentDelta(row) !== "0" || this.hasStockSettingsChanges(row))
+    );
+  }
+
+  get visibleStockAdjustmentRows(): StockAdjustmentRow[] {
+    if (!this.hasVariants) return this.stockAdjustmentRows;
+    if (this.selectedEditVariantId === null) return [];
+    return this.stockAdjustmentRows.filter(
+      row => row.variantId === this.selectedEditVariantId
     );
   }
 
@@ -648,6 +642,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
 
     if (!this.hasVariants) {
       this.inventoryPayload.product_variant_id = null;
+      this.selectedEditVariantId = null;
       this.variantStockRows = [];
       return;
     }
@@ -675,6 +670,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       this.inventoryPayload.product_variant_id = null;
     }
 
+    this.ensureSelectedEditVariant();
     this.syncSelectedVariantCards();
 
     if (stillExists) {
@@ -722,6 +718,13 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         errorMessage: "",
       };
     });
+    const firstStockVariantId = this.stockAdjustmentRows.find(
+      row => row.variantId !== null
+    )?.variantId;
+    if (firstStockVariantId !== undefined) {
+      this.selectedEditVariantId = firstStockVariantId;
+    }
+    this.ensureSelectedEditVariant();
     if (this.isEditMode) {
       this.loadStockLocationNames(rows);
     }
@@ -772,6 +775,26 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     ) {
       this.loadExistingStorageLocations(this.inventoryPayload.store_id, this.inventoryPayload.storage_location_id);
     }
+  }
+
+  private ensureSelectedEditVariant(): void {
+    if (!this.hasVariants) {
+      this.selectedEditVariantId = null;
+      return;
+    }
+
+    const selectedExists = this.productVariants.some(
+      variant => variant.id === this.selectedEditVariantId
+    );
+    if (selectedExists) return;
+
+    const firstStockVariant = this.stockAdjustmentRows.find(
+      row => row.variantId !== null &&
+        this.productVariants.some(variant => variant.id === row.variantId)
+    )?.variantId;
+    this.selectedEditVariantId = firstStockVariant ??
+      this.productVariants[0]?.id ??
+      null;
   }
 
   private hasSharedInventoryChanges(): boolean {
