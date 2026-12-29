@@ -241,7 +241,7 @@
               <i class="fas fa-trash-alt text-[10px]"></i>
             </button>
             <p class="font-black text-xs" [ngClass]="item.isReturn ? 'text-red-600' : 'text-slate-900'">
-              {{ (item.isReturn ? '-' : '') + currencyService.currency() + ' ' + (item.price * item.quantity).toFixed(2) }}
+              {{ (item.isReturn ? '-' : '') + currencyService.currency() + ' ' + getItemDisplayTotal(item).toFixed(2) }}
             </p>
           </div>
         </div>
@@ -292,40 +292,6 @@
           <span [style.color]="displayTotal < 0 ? '#e11d48' : '#0F172B'">{{ displayTotal < 0 ? 'REFUND DUE' : ('POS.CART.TOTAL' | translate) }}</span>
           <span [style.color]="displayTotal < 0 ? '#e11d48' : '#009689'">{{ currencyService.currency() }} {{ (displayTotal < 0 ? -displayTotal : displayTotal) | number:'1.2-2' }}</span>
         </div>
-      </div>
-
-      <!-- Payment Method Pre-Selection (persisted on cart before creating sales_orders_v2) -->
-      <div class="grid grid-cols-3 gap-1.5">
-        <button type="button"
-                (click)="selectedCartPaymentMethod = 'cash'"
-                [class.ring-2]="selectedCartPaymentMethod === 'cash'"
-                [class.ring-[#009689]]="selectedCartPaymentMethod === 'cash'"
-                [style.background]="selectedCartPaymentMethod === 'cash' ? '#ecfdf5' : '#fff'"
-                [style.color]="selectedCartPaymentMethod === 'cash' ? '#009689' : '#475569'"
-                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
-          <i class="fas fa-money-bill-wave text-[10px] shrink-0"></i>
-          <span>Cash</span>
-        </button>
-        <button type="button"
-                (click)="selectedCartPaymentMethod = 'card'"
-                [class.ring-2]="selectedCartPaymentMethod === 'card'"
-                [class.ring-[#009689]]="selectedCartPaymentMethod === 'card'"
-                [style.background]="selectedCartPaymentMethod === 'card' ? '#ecfdf5' : '#fff'"
-                [style.color]="selectedCartPaymentMethod === 'card' ? '#009689' : '#475569'"
-                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
-          <i class="fas fa-credit-card text-[10px] shrink-0"></i>
-          <span>Card</span>
-        </button>
-        <button type="button"
-                (click)="selectedCartPaymentMethod = 'partial'"
-                [class.ring-2]="selectedCartPaymentMethod === 'partial'"
-                [class.ring-[#009689]]="selectedCartPaymentMethod === 'partial'"
-                [style.background]="selectedCartPaymentMethod === 'partial' ? '#ecfdf5' : '#fff'"
-                [style.color]="selectedCartPaymentMethod === 'partial' ? '#009689' : '#475569'"
-                class="h-8 px-2 rounded-lg border border-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap transition-all">
-          <i class="fas fa-columns text-[10px] shrink-0"></i>
-          <span>Split</span>
-        </button>
       </div>
 
       <!-- Actions -->
