@@ -288,7 +288,13 @@ scheduleCartRefresh(cartId: number | string, store: Store): void {
               priceListId: Number(item.price_list_id ?? item.price_list?.id) || existing?.priceListId,
               isPromotional: existing?.isPromotional,
               promotionName: existing?.promotionName,
-              discountPercent: existing?.discountPercent
+              discountPercent: existing?.discountPercent,
+              taxAmount: !keepMenuPromotionPrice && item.tax_amount !== undefined && item.tax_amount !== null
+                ? Number(item.tax_amount)
+                : existing?.taxAmount,
+              totalAmount: !keepMenuPromotionPrice && (item.line_total ?? item.total_amount) !== undefined && (item.line_total ?? item.total_amount) !== null
+                ? Number(item.line_total ?? item.total_amount)
+                : existing?.totalAmount
             };
           });
 

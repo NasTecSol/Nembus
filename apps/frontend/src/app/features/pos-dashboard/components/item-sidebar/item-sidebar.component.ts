@@ -751,6 +751,19 @@ export class ItemSidebarComponent implements OnInit, OnDestroy {
         return item ? item.id : index;
     }
 
+    getItemDisplayTotal(item: CartItem): number {
+        const base = (Number(item.price) || 0) * (Number(item.quantity) || 0);
+        if (item.totalAmount !== undefined && item.totalAmount !== null && Number.isFinite(Number(item.totalAmount))) {
+            return Math.abs(Number(item.totalAmount));
+        }
+        if (item.taxAmount !== undefined && item.taxAmount !== null && Number.isFinite(Number(item.taxAmount))) {
+            return Math.abs(base + Number(item.taxAmount));
+        }
+        const sub = this.displaySubtotal;
+        const taxRate = sub > 0 && this.displayTax >= 0 ? (this.displayTax / sub) : 0.15;
+        return Math.abs(base * (1 + taxRate));
+    }
+
     private async validateWholesaleCartStock(): Promise<boolean> {
         if (this.currentSalesMode !== 'wholesale') return true;
 
