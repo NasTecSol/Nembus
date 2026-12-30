@@ -87,7 +87,7 @@
               </p>
             </div>
             <div class="flex items-center justify-between text-[10px]">
-              <span *ngIf="!item.isCombo" class="text-slate-400 font-mono text-[9px]" dir="ltr">SKU: {{ item.sku }}</span>
+              <span *ngIf="!item.isCombo && item.sku" class="text-slate-400 font-mono text-[9px]" dir="ltr">SKU: {{ item.sku }}</span>
               <span *ngIf="item.isCombo" class="text-slate-500 font-medium">Includes: {{ item.components.join(', ') }}</span>
               <div class="text-slate-550 flex items-center gap-1.5">
                 <bdi *ngIf="item.isCombo" class="font-medium">
@@ -253,7 +253,7 @@
   <!-- Return / Refund Modal -->
   <app-return-modal
     [isVisible]="showReturnModal"
-    [transaction]="transaction"
+    [transaction]="returnTransaction || transaction"
     (closed)="showReturnModal = false"
     (returnProcessed)="onReturnCompleted($event)"
     (exchangeInCart)="onExchangeInCart($event)"
