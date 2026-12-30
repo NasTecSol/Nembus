@@ -336,7 +336,7 @@
                 class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize"
                 [ngClass]="getStatusBadgeClass(item.status)"
               >
-                {{ formatStatus(item.status) }}
+                {{ 'POS.BILLS.STATUS_' + (item.status || 'completed').toUpperCase() | translate }}
               </span>
             </td>
 
@@ -429,7 +429,7 @@
             class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize"
             [ngClass]="getStatusBadgeClass(selectedTransaction.status)"
           >
-            {{ formatStatus(selectedTransaction.status) }}
+            {{ 'POS.BILLS.STATUS_' + (selectedTransaction.status || 'completed').toUpperCase() | translate }}
           </span>
         </div>
         <p class="text-xs text-gray-400 mt-1">

@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnInit, Output, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { firstValueFrom, timeout } from 'rxjs';
+import { environment } from '../../../../../environments/environment';
 import { CashierSession, CashierSessionService } from '../../../../core/services/cashier-session.service';
 import { PosTransactionService } from '../../../../core/services/pos-transaction.service';
+import { StoreService } from '../../../../core/services/store.service';
 import { ToastrService } from 'ngx-toastr';
 import { formatLocalDateTime, calculateDuration } from '../../../../core/utils/date-time.utils';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -46,6 +48,20 @@ export interface DenominationItem {
   label: string;
   count: number | null;
   total: number;
+}
+
+interface CardPaymentMethodSummary {
+  method: string;
+  paymentCount: number;
+  received: number;
+}
+
+interface CardPaymentSummary {
+  paymentCount: number;
+  totalReceived: number;
+  methods: CardPaymentMethodSummary[];
+  otherPaymentCount: number;
+  otherReceived: number;
 }
 
 @Component({
@@ -169,6 +185,26 @@ export interface DenominationItem {
                       <span class="whitespace-nowrap font-extrabold">{{ getVariance() >= 0 ? '+' : '' }}{{ currencyService.currency() }} {{ getVariance().toFixed(2) }}</span>
                       <span class="text-[10px] font-semibold uppercase text-end shrink-0 whitespace-nowrap">{{ getVariance() === 0 ? ('POS.CLOSE_SESSION.PERFECT_MATCH' | translate) : getVariance() > 0 ? ('POS.CLOSE_SESSION.OVERAGE' | translate) : ('POS.CLOSE_SESSION.SHORTAGE' | translate) }}</span>
                     </div>
+                  </div>
+                </div>
+
+                <!-- Read-only card tender breakdown. This never contributes to drawer cash. -->
+                <div *ngIf="cardPaymentSummary" class="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 font-semibold text-blue-900">
+                    <span><i class="fas fa-credit-card me-1.5"></i>{{ 'POS.CLOSE_SESSION.CARD_PAYMENTS' | translate }}</span>
+                    <span>{{ cardPaymentSummary.paymentCount }} {{ 'POS.CLOSE_SESSION.PAYMENTS_COUNT' | translate }}</span>
+                  </div>
+                  <div class="flex justify-between border-t border-blue-100 pt-1.5 font-bold text-blue-900">
+                    <span>{{ 'POS.CLOSE_SESSION.TOTAL_CARD_RECEIVED' | translate }}</span>
+                    <span>{{ currencyService.currency() }} {{ formatCardAmount(cardPaymentSummary.totalReceived) }}</span>
+                  </div>
+                  <div *ngFor="let method of cardPaymentSummary.methods" class="flex justify-between gap-2 text-blue-800">
+                    <span class="truncate">{{ method.method }} ({{ method.paymentCount }})</span>
+                    <span class="shrink-0">{{ currencyService.currency() }} {{ formatCardAmount(method.received) }}</span>
+                  </div>
+                  <div *ngIf="cardPaymentSummary.otherPaymentCount > 0" class="flex justify-between gap-2 text-blue-800">
+                    <span>{{ 'POS.CLOSE_SESSION.OTHER_CARD_METHODS' | translate }} ({{ cardPaymentSummary.otherPaymentCount }})</span>
+                    <span class="shrink-0">{{ currencyService.currency() }} {{ formatCardAmount(cardPaymentSummary.otherReceived) }}</span>
                   </div>
                 </div>
 
@@ -496,6 +532,20 @@ export interface DenominationItem {
                     <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.TOTAL_TRANSACTIONS' | translate }}</span><span class="font-semibold text-gray-800">{{ summary.total_transactions || summary.transaction_count || 0 }}</span></div>
                     <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CASH_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.cash_sales || '0.00' }}</span></div>
                     <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.CARD_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.card_sales || '0.00' }}</span></div>
+                    <div *ngIf="cardPaymentSummary" class="mt-1 rounded-md border border-blue-100 bg-blue-50/70 p-2 space-y-1">
+                      <div class="flex justify-between gap-2 font-semibold text-blue-900">
+                        <span>{{ 'POS.CLOSE_SESSION.TOTAL_CARD_RECEIVED' | translate }} ({{ cardPaymentSummary.paymentCount }})</span>
+                        <span>{{ currencyService.currency() }} {{ formatCardAmount(cardPaymentSummary.totalReceived) }}</span>
+                      </div>
+                      <div *ngFor="let method of cardPaymentSummary.methods" class="flex justify-between gap-2 text-blue-800">
+                        <span class="truncate">{{ method.method }} ({{ method.paymentCount }})</span>
+                        <span class="shrink-0">{{ currencyService.currency() }} {{ formatCardAmount(method.received) }}</span>
+                      </div>
+                      <div *ngIf="cardPaymentSummary.otherPaymentCount > 0" class="flex justify-between gap-2 text-blue-800">
+                        <span>{{ 'POS.CLOSE_SESSION.OTHER_CARD_METHODS' | translate }} ({{ cardPaymentSummary.otherPaymentCount }})</span>
+                        <span class="shrink-0">{{ currencyService.currency() }} {{ formatCardAmount(cardPaymentSummary.otherReceived) }}</span>
+                      </div>
+                    </div>
                     <div class="flex justify-between items-center py-0.5"><span class="text-gray-500">{{ 'POS.CLOSE_SESSION.OTHER_SALES' | translate }}</span><span class="font-semibold text-gray-800">{{ currencyService.currency() }} {{ summary.other_sales || '0.00' }}</span></div>
                   </div>
                 </div>
@@ -584,6 +634,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
   public errorMessage: string = '';
   public showSummary: boolean = false;
   public summary: SessionSummary | undefined;
+  public cardPaymentSummary: CardPaymentSummary | null = null;
 
   public showSupervisorModal: boolean = false;
   public supervisorId?: number;
@@ -744,6 +795,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     private toasty: ToastrService,
     private navPermission: NavPermissionService,
     private http: HttpClient,
+    private storeService: StoreService,
     private translate: TranslateService,
     private printerService: ReceiptPrinterService
   ) {}
@@ -836,7 +888,11 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
 
       console.log('✅ Cashier:', this.cashierName, 'Terminal:', this.terminalName);
       this.setExpectedBalance({ expected_balance: this.sessionService.getDrawerAmount() }, 'drawer');
-      await this.refreshExpectedBalanceFromSummary(session.id);
+      this.cardPaymentSummary = null;
+      await Promise.all([
+        this.refreshExpectedBalanceFromSummary(session.id),
+        this.refreshCardPaymentSummary(session.id)
+      ]);
     } else {
       console.warn('⚠️ No active session found');
       this.cashierName = 'Unknown';
@@ -844,6 +900,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       this.sessionDuration = 'N/A';
       this.openingBalance = '0.00';
       this.closeData.expected_balance = '0.00';
+      this.cardPaymentSummary = null;
     }
   }
 
@@ -998,9 +1055,75 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
       };
     } finally {
       // Always show the summary screen — regardless of API success/failure
+      void this.refreshCardPaymentSummary(sessionId);
       this.showSummary = true;
       this.sessionClosed.emit(this.summary);
     }
+  }
+
+  private async refreshCardPaymentSummary(sessionId: string): Promise<void> {
+    try {
+      const tenantId = this.getTenantId();
+      const params = new HttpParams().set('cashier_session_id', sessionId);
+      const headers = new HttpHeaders({ 'x-tenant-id': tenantId });
+      const response: any = await firstValueFrom(this.http.get<any>(
+        `${environment.baseUrl}/api/reports/z-report`,
+        { params, headers }
+      ).pipe(timeout(5000)));
+      const report = response?.data ?? response;
+      const payments: any[] = Array.isArray(report?.payments) ? report.payments : [];
+      const methods = payments
+        .filter(payment => this.isCardPaymentMethod(String(payment?.method || '')))
+        .map(payment => ({
+          method: String(payment.method || '').trim().toUpperCase(),
+          paymentCount: Number(payment.payment_count) || 0,
+          received: this.parseAmount(payment.received) ?? 0
+        }))
+        .filter(payment => payment.method.length > 0)
+        .sort((a, b) => b.received - a.received || a.method.localeCompare(b.method));
+
+      const visibleMethods = methods.slice(0, 5);
+      const hiddenMethods = methods.slice(5);
+      this.cardPaymentSummary = {
+        paymentCount: methods.reduce((total, method) => total + method.paymentCount, 0),
+        totalReceived: methods.reduce((total, method) => total + method.received, 0),
+        methods: visibleMethods,
+        otherPaymentCount: hiddenMethods.reduce((total, method) => total + method.paymentCount, 0),
+        otherReceived: hiddenMethods.reduce((total, method) => total + method.received, 0)
+      };
+    } catch (error) {
+      // This is supplementary read-only information. It must never block session close.
+      console.warn('Could not load card payment summary for cashier session:', error);
+    }
+  }
+
+  private getTenantId(): string {
+    const tenantId = localStorage.getItem('last_cloned_tenant') || localStorage.getItem('tenantId');
+    if (tenantId) return tenantId;
+    try {
+      const decoded = JSON.parse(localStorage.getItem('decoded') || '{}');
+      return String(decoded?.organization_id ?? decoded?.user_id ?? '1');
+    } catch {
+      return '1';
+    }
+  }
+
+  private isCardPaymentMethod(methodName: string): boolean {
+    const normalizedName = methodName.trim().toLowerCase();
+    if (!normalizedName || normalizedName === 'cash') return false;
+
+    const configuredOption = this.storeService.getPaymentOptions().find((option: any) =>
+      String(option?.name || '').trim().toLowerCase() === normalizedName
+    );
+    const id = String(configuredOption?.id || '').toLowerCase();
+    const label = `${id} ${normalizedName}`;
+    return ['card', 'mada', 'debit', 'credit', 'eft', 'visa', 'mastercard', 'master card', 'amex', 'american express']
+      .some(term => label.includes(term));
+  }
+
+  formatCardAmount(amount: number | string | undefined): string {
+    const parsed = Number(amount);
+    return Number.isFinite(parsed) ? parsed.toFixed(2) : '0.00';
   }
 
   public isPrintingSummary: boolean = false;
@@ -1048,6 +1171,22 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
           cash_sales: parseFloat(String(s.cash_sales)) || 0,
           card_sales: parseFloat(String(s.card_sales)) || 0,
           other_sales: parseFloat(String(s.other_sales)) || 0,
+          card_payment_count: this.cardPaymentSummary?.paymentCount || 0,
+          card_received: this.cardPaymentSummary?.totalReceived || 0,
+          card_payment_methods: [
+            ...(this.cardPaymentSummary?.methods || []).map(method => ({
+              method: method.method,
+              payment_count: method.paymentCount,
+              received: method.received
+            })),
+            ...(this.cardPaymentSummary?.otherPaymentCount
+              ? [{
+                  method: this.translate.instant('POS.CLOSE_SESSION.OTHER_CARD_METHODS'),
+                  payment_count: this.cardPaymentSummary.otherPaymentCount,
+                  received: this.cardPaymentSummary.otherReceived
+                }]
+              : [])
+          ],
           opened_at: openedAt,
           closed_at: closedAt,
           closing_note: s.closing_note || '',
@@ -1184,6 +1323,7 @@ export class CloseSessionModalComponent implements OnInit, OnChanges {
     };
     this.clearSupervisorApproval();
     this.expectedBalanceSource = 'session';
+    this.cardPaymentSummary = null;
     this.errorMessage = '';
   }
 

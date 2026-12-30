@@ -1380,7 +1380,7 @@ WHERE quote_id = $1;
 -- name: ReopenCart :one
 WITH order_to_delete AS (
     SELECT id, store_id FROM sales_orders_v2 
-    WHERE source_cart_id = $1 
+    WHERE source_cart_id = $1
       AND order_status IN ('draft', 'pending')
 ),
 lines_to_delete AS (
