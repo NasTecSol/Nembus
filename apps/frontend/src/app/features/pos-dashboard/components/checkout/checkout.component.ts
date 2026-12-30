@@ -387,11 +387,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   addCardSplit(): void {
     const idx = this.cardSplits.length + 1;
+    const remaining = this.getRemainingUnpaid();
     this.cardSplits.push({
       id: `card-${Date.now()}-${idx}`,
       name: `Card ${idx}`,
-      amount: 0,
-      amountStr: '0.00',
+      amount: remaining,
+      amountStr: remaining.toFixed(2),
       status: 'pending',
     });
     this.activeCardIndex = this.cardSplits.length - 1;
@@ -883,6 +884,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           return;
         }
       }
+      if (!this.splitPayments.every(p => p.status === 'approved')) {
+        this.toasty.warning('All payment steps must be completed before finishing the order.');
+        return;
+      }
       this.showSplitStepperOverlay = false;
       this.splitStepperStage = 'processing';
       cardTxResult = this.splitPayments.find(l => l.geideaResult)?.geideaResult || null;
@@ -1360,12 +1365,28 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.isCompletingOrder = false;
   }
 
+  async completeRemainingFromSummary(): Promise<void> {
+    this.showGeideaRecoveryModal = false;
+    const orderId = this.cart?.orderId;
+    if (!orderId) return;
+    const posTransactionId = (localStorage.getItem('pos_transaction_id') || '').trim();
+    await this.runSplitPaymentStepper(orderId, posTransactionId);
+  }
+
   async retrySplitStepperFromFailed(): Promise<void> {
     this.retryFailedCardStep();
   }
 
+  get allSplitStepsApproved(): boolean {
+    return this.splitPayments.length > 0 && this.splitPayments.every(p => p.status === 'approved');
+  }
+
   async confirmSplitSummaryAndComplete(): Promise<void> {
     if (this.isCompletingOrder) return;
+    if (!this.allSplitStepsApproved) {
+      this.toasty.warning('All payment steps must be completed before finishing the order.');
+      return;
+    }
     this.isCompletingOrder = true;
     try {
       await this.completeOrderAfterSessionValidation();
@@ -1487,10 +1508,15 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     }
 
     this.splitStepperStage = 'summary';
-    this.splitStepperMessage = 'Payment Complete';
-    this.splitStepperSubMessage = this.changeDue > 0.005
-      ? `Change Due to Customer: ${this.currencyService.currency()} ${this.changeDue.toFixed(2)}`
-      : 'All payments have been processed.';
+    if (this.allSplitStepsApproved) {
+      this.splitStepperMessage = 'Payment Complete';
+      this.splitStepperSubMessage = this.changeDue > 0.005
+        ? `Change Due to Customer: ${this.currencyService.currency()} ${this.changeDue.toFixed(2)}`
+        : 'All payments have been processed.';
+    } else {
+      this.splitStepperMessage = 'Incomplete Payments';
+      this.splitStepperSubMessage = 'Some payment steps failed or are pending. Complete all steps before finishing the order.';
+    }
     return false; // Pause on summary view until user clicks "Done"
   }
 
