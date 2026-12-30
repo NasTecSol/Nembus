@@ -69,6 +69,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public activeCardIndex: number = 0;
   public cardCapWarning: string = '';
   public cashEditedByUser: boolean = false;
+  public paidCashSplits: Array<{ id: string; name: string; amount: number; status: 'approved' }> = [];
 
   // Sequential Payment Stepper state (Cards first, Cash always final when > 0)
   public splitPayments: Array<{
@@ -86,6 +87,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public splitAmountInput: string = '';
   public editingSplitPaymentIndex: number | null = null;
   private replaceSplitAmountOnNextDigit = false;
+  private stepperJumpTargetIndex: number | null = null;
 
   // Suspend Order Modal State
   public showSuspendModal: boolean = false;
@@ -102,8 +104,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public splitStepperStage: 'processing' | 'transitioning' | 'cash_confirm' | 'summary' | 'failed' = 'processing';
   public splitStepperMessage: string = '';
   public splitStepperSubMessage: string = '';
-  private splitStepperActionResolver: ((action: 'confirm' | 'switch_to_card' | 'cancel') => void) | null = null;
-  private splitFailedActionResolver: ((action: 'retry' | 'switch_to_cash' | 'next' | 'cancel') => void) | null = null;
+  private splitStepperActionResolver: ((action: 'confirm' | 'switch_to_card' | 'jump' | 'cancel') => void) | null = null;
+  private splitFailedActionResolver: ((action: 'retry' | 'switch_to_cash' | 'next' | 'jump' | 'cancel') => void) | null = null;
   public geideaCountdown: number = 90;
   public geideaCountdownTimer: any = null;
   public geideaStatusMessage: string = '';
@@ -355,8 +357,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.calculateChange();
   }
 
-  getTotalCashPaid(): number {
+  getTotalPendingCash(): number {
     return parseFloat(this.amountTendered) || 0;
+  }
+
+  getTotalPaidCash(): number {
+    return this.paidCashSplits.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+  }
+
+  getTotalCashPaid(): number {
+    return Number((this.getTotalPendingCash() + this.getTotalPaidCash()).toFixed(2));
   }
 
   getTotalCardPaid(): number {
@@ -385,12 +395,21 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     return Math.max(0, Number((due - cash - otherCards).toFixed(2)));
   }
 
+  private getNextCardName(): string {
+    let num = 1;
+    const existing = new Set(this.cardSplits.map(c => c.name.trim().toLowerCase()));
+    while (existing.has(`card ${num}`)) {
+      num++;
+    }
+    return `Card ${num}`;
+  }
+
   addCardSplit(): void {
     const idx = this.cardSplits.length + 1;
     const remaining = this.getRemainingUnpaid();
     this.cardSplits.push({
       id: `card-${Date.now()}-${idx}`,
-      name: `Card ${idx}`,
+      name: this.getNextCardName(),
       amount: remaining,
       amountStr: remaining.toFixed(2),
       status: 'pending',
@@ -414,9 +433,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       return;
     }
     this.cardSplits.splice(index, 1);
-    this.cardSplits.forEach((c, i) => {
-      c.name = `Card ${i + 1}`;
-    });
     if (this.activeCardIndex >= this.cardSplits.length) {
       this.activeCardIndex = Math.max(0, this.cardSplits.length - 1);
     }
@@ -855,8 +871,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     let cardTxResult: GeideaTransactionResult | null = null;
 
     if (hasCards) {
-      if (this.splitStepperStage !== 'summary') {
-        // Build sequential steps: all Cards first, Cash always final when > 0
+      const shouldRunStepper = this.splitStepperStage !== 'summary' || !this.allSplitStepsApproved;
+      if (shouldRunStepper) {
+        // Build sequential steps: all Cards first, paid Cash, then pending Cash final
         this.splitPayments = activeCards.map((c, idx) => ({
           methodId: 'card',
           name: c.name || `Card ${idx + 1}`,
@@ -868,11 +885,22 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           geideaResult: c.geideaResult,
           geideaPaymentId: c.geideaPaymentId,
         }));
-        if (cashPaid > 0) {
+        for (const paidCash of this.paidCashSplits) {
+          this.splitPayments.push({
+            methodId: 'cash',
+            name: paidCash.name,
+            amount: Number(paidCash.amount),
+            icon: 'fa-money-bill-wave',
+            status: 'approved',
+            isCard: false,
+          });
+        }
+        const pendingCash = this.getTotalPendingCash();
+        if (pendingCash > 0) {
           this.splitPayments.push({
             methodId: 'cash',
             name: 'Cash',
-            amount: Number(cashPaid.toFixed(2)),
+            amount: Number(pendingCash.toFixed(2)),
             icon: 'fa-money-bill-wave',
             status: 'pending',
             isCard: false,
@@ -884,7 +912,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           return;
         }
       }
-      if (!this.splitPayments.every(p => p.status === 'approved')) {
+      if (!this.allSplitStepsApproved) {
         this.toasty.warning('All payment steps must be completed before finishing the order.');
         return;
       }
@@ -1361,8 +1389,38 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       this.splitFailedActionResolver = null;
       resolve('cancel');
     }
+    this.stepperJumpTargetIndex = null;
     this.showSplitStepperOverlay = false;
+    this.splitStepperStage = 'processing';
     this.isCompletingOrder = false;
+  }
+
+  jumpToStepperStep(index: number): void {
+    const step = this.splitPayments[index];
+    if (!step || step.status === 'approved') return;
+    if (this.splitStepperStage === 'processing' || this.splitStepperStage === 'transitioning') return;
+
+    this.showGeideaRecoveryModal = false;
+    this.stepperJumpTargetIndex = index;
+
+    if (this.splitFailedActionResolver) {
+      const resolve = this.splitFailedActionResolver;
+      this.splitFailedActionResolver = null;
+      resolve('jump');
+      return;
+    }
+    if (this.splitStepperActionResolver) {
+      const resolve = this.splitStepperActionResolver;
+      this.splitStepperActionResolver = null;
+      resolve('jump');
+      return;
+    }
+    if (this.splitStepperStage === 'summary') {
+      const orderId = this.cart?.orderId;
+      if (!orderId) return;
+      const posTransactionId = (localStorage.getItem('pos_transaction_id') || '').trim();
+      void this.runSplitPaymentStepper(orderId, posTransactionId);
+    }
   }
 
   async completeRemainingFromSummary(): Promise<void> {
@@ -1401,7 +1459,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   ): Promise<boolean> {
     this.showSplitStepperOverlay = true;
 
-    let i = 0;
+    let i = this.stepperJumpTargetIndex !== null ? this.stepperJumpTargetIndex : 0;
+    this.stepperJumpTargetIndex = null;
+
     while (i < this.splitPayments.length) {
       const leg = this.splitPayments[i];
       this.splitStepperActiveIndex = i;
@@ -1423,12 +1483,17 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           this.splitStepperMessage = `${leg.name} payment failed or was cancelled.`;
           this.splitStepperSubMessage = this.geideaErrorMessage || 'Choose Retry, switch this amount to Cash, or Move to Next.';
 
-          const decision = await new Promise<'retry' | 'switch_to_cash' | 'next' | 'cancel'>(resolve => {
+          const decision = await new Promise<'retry' | 'switch_to_cash' | 'next' | 'jump' | 'cancel'>(resolve => {
             this.splitFailedActionResolver = resolve;
           });
 
           if (decision === 'cancel') {
             return false;
+          }
+          if (decision === 'jump' && this.stepperJumpTargetIndex !== null) {
+            i = this.stepperJumpTargetIndex;
+            this.stepperJumpTargetIndex = null;
+            continue;
           }
           if (decision === 'retry') {
             continue;
@@ -1436,7 +1501,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           if (decision === 'switch_to_cash') {
             const failedAmt = leg.amount;
             this.splitPayments.splice(i, 1);
-            // Reallocate failed card amount to Cash at the end of the sequence
+            // Reallocate failed card amount to pending Cash at the end of the sequence
             const existingCashIdx = this.splitPayments.findIndex(p => !p.isCard && p.status !== 'approved');
             if (existingCashIdx >= 0) {
               const cashLeg = this.splitPayments.splice(existingCashIdx, 1)[0];
@@ -1452,9 +1517,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
                 isCard: false,
               });
             }
-            // Keep Cash + cardSplits workspace synced
+            // Keep pending Cash + cardSplits workspace synced
             this.cashEditedByUser = true;
-            this.amountTendered = (this.getTotalCashPaid() + failedAmt).toFixed(2);
+            this.amountTendered = (this.getTotalPendingCash() + failedAmt).toFixed(2);
             if (leg.cardIndex !== undefined && this.cardSplits[leg.cardIndex]) {
               this.cardSplits.splice(leg.cardIndex, 1);
             }
@@ -1471,31 +1536,47 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.splitStepperMessage = `Payment ${i + 1} of ${this.splitPayments.length}: Collect ${leg.name}`;
         this.splitStepperSubMessage = `Confirm once ${this.currencyService.currency()} ${leg.amount.toFixed(2)} is received`;
 
-        const action = await new Promise<'confirm' | 'switch_to_card' | 'cancel'>(resolve => {
+        const action = await new Promise<'confirm' | 'switch_to_card' | 'jump' | 'cancel'>(resolve => {
           this.splitStepperActionResolver = resolve;
         });
         if (action === 'cancel') {
           return false;
         }
+        if (action === 'jump' && this.stepperJumpTargetIndex !== null) {
+          i = this.stepperJumpTargetIndex;
+          this.stepperJumpTargetIndex = null;
+          continue;
+        }
         if (action === 'switch_to_card') {
-          const cardCount = this.splitPayments.filter(p => p.isCard).length + 1;
+          const cardName = this.getNextCardName();
           leg.isCard = true;
           leg.methodId = 'card';
-          leg.name = `Card ${cardCount}`;
+          leg.name = cardName;
           leg.icon = 'fa-credit-card';
           leg.status = 'pending';
-          this.amountTendered = '';
+          this.amountTendered = '0.00';
           this.cardSplits.push({
-            id: `card-${Date.now()}-${cardCount}`,
-            name: leg.name,
+            id: `card-${Date.now()}-${this.cardSplits.length + 1}`,
+            name: cardName,
             amount: leg.amount,
             amountStr: leg.amount.toFixed(2),
             status: 'pending',
           });
+          leg.cardIndex = this.cardSplits.length - 1;
           this.calculateChange();
           continue;
         }
         leg.status = 'approved';
+        // Move confirmed Cash into paidCashSplits and reset Cash input to 0.00
+        this.paidCashSplits.push({
+          id: `cash-paid-${Date.now()}-${this.paidCashSplits.length + 1}`,
+          name: 'Cash',
+          amount: Number(leg.amount.toFixed(2)),
+          status: 'approved',
+        });
+        this.cashEditedByUser = true;
+        this.amountTendered = '0.00';
+        this.calculateChange();
       }
 
       if (i < this.splitPayments.length - 1) {
