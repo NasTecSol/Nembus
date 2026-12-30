@@ -384,7 +384,12 @@ SELECT
     cs.closing_balance,
     COALESCE(cs.expected_balance, cs.opening_balance, 0) AS expected_balance,
     cs.variance,
-    COUNT(t.id) AS transaction_count,
+    (
+        SELECT COUNT(*)
+        FROM pos_transactions counted_transactions
+        WHERE counted_transactions.cashier_session_id = cs.id
+          AND counted_transactions.status IN ('completed', 'suspended', 'voided')
+    ) AS transaction_count,
     COALESCE(SUM(t.total_amount), 0) AS total_sales,
     COALESCE((
         SELECT SUM(p.amount)

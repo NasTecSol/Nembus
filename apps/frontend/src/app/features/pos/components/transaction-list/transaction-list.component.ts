@@ -428,11 +428,6 @@ export class TransactionListComponent implements OnInit, OnDestroy {
     return trx.metadata?.return_reason || trx.metadata?.notes || trx.metadata?.refund_reason || '';
   }
 
-  formatStatus(status?: string): string {
-    if (!status) return 'Completed';
-    return status.replace(/_/g, ' ');
-  }
-
   // --- Details Modal ---
 
   async openDetails(trx: PosTransaction): Promise<void> {
@@ -769,6 +764,8 @@ export class TransactionListComponent implements OnInit, OnDestroy {
         return 'bg-orange-50 text-orange-800 border-orange-200';
       case 'pending':
         return 'bg-slate-50 text-slate-700 border-slate-200';
+      case 'suspended':
+        return 'bg-amber-50 text-amber-800 border-amber-200';
       default:
         return 'bg-gray-50 text-gray-700 border-gray-200';
     }

@@ -1735,6 +1735,7 @@
       "STATUS_COMPLETED": "مكتمل",
       "STATUS_VOIDED": "ملغي",
       "STATUS_PENDING": "معلق",
+      "STATUS_SUSPENDED": "معلّق",
       "STATUS_REFUNDED": "مسترجع",
       "STATUS_PARTIALLY_REFUNDED": "مسترجع جزئياً",
       "RETURN_BILL": "إرجاع الفاتورة",

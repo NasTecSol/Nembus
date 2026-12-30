@@ -1869,6 +1869,7 @@
       "STATUS_COMPLETED": "Completed",
       "STATUS_VOIDED": "Voided",
       "STATUS_PENDING": "Pending",
+      "STATUS_SUSPENDED": "Suspended",
       "STATUS_REFUNDED": "Refunded",
       "STATUS_PARTIALLY_REFUNDED": "Partially Refunded",
       "RETURN_BILL": "Return Bill",

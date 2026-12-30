@@ -23,7 +23,8 @@ SELECT
         (SELECT cs.id FROM cashier_sessions cs JOIN pos_terminals pt ON pt.id = cs.pos_terminal_id WHERE cs.status = 'open' AND pt.store_id = o.store_id ORDER BY cs.opening_time DESC LIMIT 1)
     ),
     o.customer_id, o.pos_terminal_id, o.id, o.source_cart_id,
-    'TXN-' || o.order_number, o.total_amount, 'completed',
+    'TXN-' || o.order_number, o.total_amount,
+    CASE WHEN o.payment_status = 'paid' THEN 'completed' ELSE 'suspended' END,
     COALESCE(o.metadata, '{}'::jsonb)
 FROM sales_orders_v2 o
 WHERE o.id = $1
