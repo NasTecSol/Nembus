@@ -140,25 +140,48 @@
           <div class="md:col-span-7 flex flex-col gap-3">
 
             <!-- CASH TAB -->
-            <div *ngIf="activePaymentTab === 'cash'"
-                 [ngClass]="isRefundMode ? 'border-red-500/80 bg-red-50/20' : 'border-emerald-600/80 bg-white'"
-                 class="border-2 rounded-xl p-4 shadow-2xs">
-              <label [ngClass]="isRefundMode ? 'text-red-700' : 'text-emerald-800'"
-                     class="text-[11px] font-extrabold uppercase tracking-wider mb-1.5 block">
-                {{ isRefundMode ? ('POS.CHECKOUT.REFUND_AMOUNT' | translate) : 'AMOUNT PAID (CASH)' }}
-              </label>
-              <div class="flex items-baseline gap-2">
-                <span [ngClass]="isRefundMode ? 'text-red-700' : 'text-slate-700'"
-                      class="text-sm font-bold shrink-0">{{ currencyService.currency() }}</span>
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  [ngModel]="amountTendered"
-                  (ngModelChange)="onCashInputChange($event)"
-                  placeholder="0.00"
-                  class="w-full text-2xl sm:text-3xl font-black text-slate-900 bg-transparent focus:outline-none tabular-nums" />
+            <ng-container *ngIf="activePaymentTab === 'cash'">
+              <div [ngClass]="isRefundMode ? 'border-red-500/80 bg-red-50/20' : 'border-emerald-600/80 bg-white'"
+                   class="border-2 rounded-xl p-4 shadow-2xs">
+                <label [ngClass]="isRefundMode ? 'text-red-700' : 'text-emerald-800'"
+                       class="text-[11px] font-extrabold uppercase tracking-wider mb-1.5 block">
+                  {{ isRefundMode ? ('POS.CHECKOUT.REFUND_AMOUNT' | translate) : 'AMOUNT PAID (CASH)' }}
+                </label>
+                <div class="flex items-baseline gap-2">
+                  <span [ngClass]="isRefundMode ? 'text-red-700' : 'text-slate-700'"
+                        class="text-sm font-bold shrink-0">{{ currencyService.currency() }}</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    [ngModel]="amountTendered"
+                    (ngModelChange)="onCashInputChange($event)"
+                    placeholder="0.00"
+                    class="w-full text-2xl sm:text-3xl font-black text-slate-900 bg-transparent focus:outline-none tabular-nums" />
+                </div>
               </div>
-            </div>
+
+              <!-- Paid Cash List (shown once Cash is collected in split payment) -->
+              <div *ngIf="paidCashSplits.length > 0" class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">CASH</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    {{ paidCashSplits.length }} paid
+                  </span>
+                </div>
+                <div class="divide-y divide-slate-100">
+                  <div *ngFor="let paidCash of paidCashSplits" class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <i class="fas fa-money-bill-wave text-emerald-600 text-xs"></i>
+                      <span class="text-xs font-bold text-slate-800">{{ paidCash.name }}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Paid</span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold tabular-nums">
+                      {{ currencyService.currency() }} {{ paidCash.amount.toFixed(2) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
 
             <!-- CARD TAB -->
             <ng-container *ngIf="activePaymentTab === 'card'">
@@ -414,7 +437,10 @@
       <div *ngIf="showSplitStepperOverlay" class="px-6 pt-5 pb-4 bg-slate-50 border-b border-slate-200">
         <div class="flex flex-wrap items-start justify-center gap-x-2 gap-y-3">
           <ng-container *ngFor="let step of splitPayments; let idx = index">
-            <div class="min-w-[88px] flex flex-col items-center text-center">
+            <div (click)="jumpToStepperStep(idx)"
+                 [class.cursor-pointer]="step.status !== 'approved' && splitStepperStage !== 'processing' && splitStepperStage !== 'transitioning'"
+                 [class.hover:opacity-80]="step.status !== 'approved' && splitStepperStage !== 'processing' && splitStepperStage !== 'transitioning'"
+                 class="min-w-[88px] flex flex-col items-center text-center transition-opacity">
               <div
                 class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs border-2 transition-all"
                 [class.bg-emerald-600]="step.status === 'approved'"
