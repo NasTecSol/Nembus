@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, NgZone } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
-import { forkJoin, of, Observable } from "rxjs";
+import { forkJoin, of } from "rxjs";
 import { catchError } from "rxjs/operators";
 import {
   RestaurantApiService,
@@ -13,7 +13,6 @@ import {
   ApiEntityId,
 } from "../../../../core/services/restaurant-api.service";
 import { toApiPathId } from "../../../../core/utils/api-ids";
-import { ToastyService } from "../../../../core/services/toasty.service";
 
 export interface RestaurantOrderItemUI {
   name: string;
@@ -71,8 +70,7 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
   constructor(
     private restaurantApi: RestaurantApiService,
-    private ngZone: NgZone,
-    private toasty: ToastyService
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -160,17 +158,6 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
     if (this.elapsedIntervalId) clearInterval(this.elapsedIntervalId);
   }
 
-  private loadErrorNotified = new Set<string>();
-
-  private handleLoadError(label: string, err: unknown): Observable<any[]> {
-    console.error(`Kitchen Display: failed to load ${label}`, err);
-    if (!this.loadErrorNotified.has(label)) {
-      this.loadErrorNotified.add(label);
-      this.toasty.error(`Failed to load ${label}. Please retry.`);
-    }
-    return of([]);
-  }
-
   loadOrders(isInitial: boolean = false): void {
     if (!this.storeId || this.ordersRequestActive) {
       this.isLoading = false;
@@ -179,22 +166,14 @@ export class ActiveOrdersComponent implements OnInit, OnDestroy {
 
     this.ordersRequestActive = true;
     this.isLoading = true;
-    const failedThisTick = new Set<string>();
-    const onErr = (label: string) => (err: unknown) => {
-      failedThisTick.add(label);
-      return this.handleLoadError(label, err);
-    };
     forkJoin({
-      tables: isInitial ? this.restaurantApi.getStoreTables(this.storeId).pipe(catchError(onErr('tables'))) : of(this.tables),
+      tables: isInitial ? this.restaurantApi.getStoreTables(this.storeId).pipe(catchError(() => of([]))) : of(this.tables),
       orders: this.restaurantApi
         .getKdsOrders(this.storeId, 'pending,confirmed,preparing,ready,served', true)
-        .pipe(catchError(onErr('orders'))),
-      menuItems: isInitial ? this.restaurantApi.getStoreMenu(this.storeId).pipe(catchError(onErr('menu items'))) : of(this.menuItems)
+        .pipe(catchError(() => of([]))),
+      menuItems: isInitial ? this.restaurantApi.getStoreMenu(this.storeId).pipe(catchError(() => of([]))) : of(this.menuItems)
     }).subscribe({
       next: ({ tables, orders, menuItems }) => {
-        if (!failedThisTick.has('orders')) this.loadErrorNotified.delete('orders');
-        if (isInitial && !failedThisTick.has('tables')) this.loadErrorNotified.delete('tables');
-        if (isInitial && !failedThisTick.has('menu items')) this.loadErrorNotified.delete('menu items');
         this.ordersRequestActive = false;
         this.isLoading = false;
         this.tables = tables;

@@ -58,8 +58,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   public splitPayments: Array<{ methodId: string | number; name: string; amount: number; icon: string }> = [];
   public selectedSplitMethod: any = null;
   public splitAmountInput: string = '';
-  public editingSplitPaymentIndex: number | null = null;
-  private replaceSplitAmountOnNextDigit = false;
 
   // Suspend Order Modal State
   public showSuspendModal: boolean = false;
@@ -271,8 +269,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       }
       const remaining = this.getRemainingBalance();
       this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
-    } else if (this.editingSplitPaymentIndex !== null) {
-      this.cancelEditSplitPayment();
     }
     this.calculateChange();
   }
@@ -300,66 +296,20 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       }
     }
 
-    if (this.editingSplitPaymentIndex !== null) {
-      const current = this.splitPayments[this.editingSplitPaymentIndex];
-      if (!current) {
-        this.cancelEditSplitPayment();
-        return;
-      }
-      if (amount > this.getRemainingBalance() + current.amount + 0.005) {
-        this.toasty.warning(this.translate.instant('POS.TOAST.AMOUNT_LESS_THAN_TOTAL'));
-        return;
-      }
-      this.splitPayments[this.editingSplitPaymentIndex] = {
-        ...current,
-        methodId: this.selectedSplitMethod.id,
-        name: this.selectedSplitMethod.name,
-        amount,
-        icon: this.getPaymentIcon(this.selectedSplitMethod)
-      };
-      this.editingSplitPaymentIndex = null;
-      this.replaceSplitAmountOnNextDigit = false;
-    } else {
-      this.splitPayments.push({
-        methodId: this.selectedSplitMethod.id,
-        name: this.selectedSplitMethod.name,
-        amount: amount,
-        icon: this.getPaymentIcon(this.selectedSplitMethod)
-      });
-    }
+    this.splitPayments.push({
+      methodId: this.selectedSplitMethod.id,
+      name: this.selectedSplitMethod.name,
+      amount: amount,
+      icon: this.getPaymentIcon(this.selectedSplitMethod)
+    });
 
     const remaining = this.getRemainingBalance();
     this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
     this.calculateChange();
   }
 
-  editSplitPayment(index: number): void {
-    const split = this.splitPayments[index];
-    if (!split || this.isProcessingCard || this.isCompletingOrder) return;
-
-    this.editingSplitPaymentIndex = index;
-    this.selectedSplitMethod = this.getAvailableSplitMethods().find(
-      method => String(method.id) === String(split.methodId)
-    ) || { id: split.methodId, name: split.name };
-    this.splitAmountInput = split.amount.toFixed(2);
-    this.replaceSplitAmountOnNextDigit = true;
-  }
-
-  cancelEditSplitPayment(): void {
-    this.editingSplitPaymentIndex = null;
-    this.replaceSplitAmountOnNextDigit = false;
-    const remaining = this.getRemainingBalance();
-    this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
-  }
-
   removeSplitPayment(index: number): void {
     if (index >= 0 && index < this.splitPayments.length) {
-      if (this.editingSplitPaymentIndex === index) {
-        this.editingSplitPaymentIndex = null;
-        this.replaceSplitAmountOnNextDigit = false;
-      } else if (this.editingSplitPaymentIndex !== null && this.editingSplitPaymentIndex > index) {
-        this.editingSplitPaymentIndex--;
-      }
       this.splitPayments.splice(index, 1);
       const remaining = this.getRemainingBalance();
       this.splitAmountInput = remaining > 0 ? remaining.toFixed(2) : '';
@@ -378,11 +328,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   fillRemainingSplitAmount(): void {
-    const editingAmount = this.editingSplitPaymentIndex === null
-      ? 0
-      : this.splitPayments[this.editingSplitPaymentIndex]?.amount || 0;
-    this.splitAmountInput = (this.getRemainingBalance() + editingAmount).toFixed(2);
-    this.replaceSplitAmountOnNextDigit = false;
+    this.splitAmountInput = this.getRemainingBalance().toFixed(2);
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -423,12 +369,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   addDigit(digit: string): void {
     if (this.isPartialPaymentSelected()) {
-      if (this.replaceSplitAmountOnNextDigit) {
-        this.splitAmountInput = digit === '.' ? '0.' : digit;
-        this.replaceSplitAmountOnNextDigit = false;
-      } else if (digit === '.' && this.splitAmountInput.includes('.')) {
-        return;
-      } else if (this.splitAmountInput === '0' && digit !== '.') {
+      if (digit === '.' && this.splitAmountInput.includes('.')) return;
+      if (this.splitAmountInput === '0' && digit !== '.') {
         this.splitAmountInput = digit;
       } else {
         this.splitAmountInput += digit;
@@ -446,7 +388,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
   clearAmount(): void {
     if (this.isPartialPaymentSelected()) {
-      this.replaceSplitAmountOnNextDigit = false;
       if (this.splitAmountInput.length > 0) {
         this.splitAmountInput = this.splitAmountInput.slice(0, -1);
       }
@@ -461,7 +402,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   setQuickCash(amount: number): void {
     if (this.isPartialPaymentSelected()) {
       this.splitAmountInput = amount.toFixed(2);
-      this.replaceSplitAmountOnNextDigit = false;
     } else {
       this.amountTendered = amount.toFixed(2);
     }
@@ -546,10 +486,6 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   async completeOrder(): Promise<void> {
-    if (this.editingSplitPaymentIndex !== null) {
-      this.toasty.warning(this.translate.instant('POS.CHECKOUT.FINISH_SPLIT_EDIT'));
-      return;
-    }
     if (this.fulfillmentPendingMessage) {
       this.toasty.warning('This order may already be paid. Resolve its fulfillment status before attempting another charge.');
       return;

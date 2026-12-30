@@ -195,7 +195,7 @@
             <div class="bg-emerald-50/40 border-2 border-emerald-500/80 rounded-xl p-3 shadow-sm space-y-2">
               <div class="flex items-center justify-between">
                 <label class="text-[10px] lg:text-xs text-emerald-800 font-bold uppercase tracking-wider block">
-                  {{ (editingSplitPaymentIndex === null ? 'POS.CHECKOUT.ADD_PAYMENT' : 'POS.CHECKOUT.UPDATE_PAYMENT') | translate }} ({{ selectedSplitMethod ? getPaymentName(selectedSplitMethod) : '' }})
+                  {{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }} ({{ selectedSplitMethod ? getPaymentName(selectedSplitMethod) : '' }})
                 </label>
                 <button
                   (click)="fillRemainingSplitAmount()"
@@ -216,21 +216,14 @@
                   [disabled]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
                   [class.opacity-50]="!splitAmountInput || parseAmount(splitAmountInput) <= 0"
                   class="btn-pos-gradient text-white font-bold text-xs px-3.5 py-2.5 rounded-lg transition-all flex items-center gap-1 shadow-sm shrink-0">
-                  <i [class]="editingSplitPaymentIndex === null ? 'fas fa-plus-circle' : 'fas fa-check-circle'"></i>
-                  <span>{{ (editingSplitPaymentIndex === null ? 'POS.CHECKOUT.ADD_PAYMENT' : 'POS.CHECKOUT.UPDATE_PAYMENT') | translate }}</span>
-                </button>
-                <button
-                  *ngIf="editingSplitPaymentIndex !== null"
-                  type="button"
-                  (click)="cancelEditSplitPayment()"
-                  class="px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold">
-                  {{ 'POS.CHECKOUT.CANCEL_EDIT' | translate }}
+                  <i class="fas fa-plus-circle"></i>
+                  <span>{{ 'POS.CHECKOUT.ADD_PAYMENT' | translate }}</span>
                 </button>
               </div>
             </div>
 
             <!-- Split Payments List -->
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
               <label class="text-[10px] text-gray-500 font-bold uppercase tracking-wide block">
                 {{ 'POS.CHECKOUT.SPLIT_PAYMENTS' | translate }} ({{ splitPayments.length }})
               </label>
@@ -239,34 +232,20 @@
                 No partial payments added yet.
               </div>
 
-              <div *ngIf="splitPayments.length > 0" class="relative max-h-36 overflow-y-auto py-2 space-y-2">
-                <div *ngIf="splitPayments.length > 1" aria-hidden="true" class="absolute left-[13px] top-5 bottom-5 w-0.5 bg-emerald-200"></div>
-                <div
-                  *ngFor="let split of splitPayments; let idx = index"
-                  class="relative flex items-center gap-2 text-xs">
-                  <span class="relative z-10 w-7 h-7 shrink-0 rounded-full border-2 border-emerald-200 bg-white text-emerald-800 text-[10px] font-extrabold flex items-center justify-center">{{ idx + 1 }}</span>
-                  <div class="flex flex-1 items-center justify-between gap-2 min-w-0 rounded-lg bg-white border border-gray-200 px-2 py-2 shadow-2xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <div class="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-800 flex items-center justify-center text-xs shrink-0">
-                        <i [class]="'fas ' + split.icon"></i>
-                      </div>
-                      <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <span class="font-bold text-emerald-700">SAR {{ split.amount.toFixed(2) }}</span>
-                      <button
-                        type="button"
-                        (click)="editSplitPayment(idx)"
-                        [disabled]="isProcessingCard || isCompletingOrder"
-                        [attr.aria-label]="'Edit payment ' + (idx + 1)"
-                        class="text-gray-500 hover:text-sky-700 disabled:opacity-50 p-1">
-                        <i class="fas fa-pen text-xs"></i>
-                      </button>
-                      <button type="button" (click)="removeSplitPayment(idx)" [attr.aria-label]="'Remove payment ' + (idx + 1)" class="text-red-500 hover:text-red-700 p-1">
-                        <i class="fas fa-trash-alt text-xs"></i>
-                      </button>
-                    </div>
+              <div
+                *ngFor="let split of splitPayments; let idx = index"
+                class="flex items-center justify-between p-2 rounded-lg bg-white border border-gray-200 text-xs shadow-2xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="w-6 h-6 rounded-full bg-emerald-100/80 text-emerald-800 flex items-center justify-center text-xs shrink-0">
+                    <i [class]="'fas ' + split.icon"></i>
                   </div>
+                  <span class="font-semibold text-gray-800 truncate">{{ split.name }}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-bold text-emerald-700">SAR {{ split.amount.toFixed(2) }}</span>
+                  <button (click)="removeSplitPayment(idx)" class="text-red-500 hover:text-red-700 p-1">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                  </button>
                 </div>
               </div>
             </div>
@@ -352,9 +331,9 @@
           <!-- Complete Order / Refund Button -->
           <button 
             (click)="completeOrder()"
-            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || editingSplitPaymentIndex !== null || (isPartialPaymentSelected() && splitPayments.length === 0)"
-            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || editingSplitPaymentIndex !== null || (isPartialPaymentSelected() && splitPayments.length === 0)"
-            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || editingSplitPaymentIndex !== null || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [disabled]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.opacity-50]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
+            [class.cursor-not-allowed]="!selectedPaymentMethod || changeDue < 0 || isCompletingOrder || (isPartialPaymentSelected() && splitPayments.length === 0)"
             [ngClass]="isRefundMode ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 shadow-red-200' : 'btn-pos-gradient'"
             class="flex-[2] h-12 lg:h-14 text-white font-bold rounded-xl transition-all shadow-md text-xs sm:text-sm lg:text-base flex items-center justify-center gap-2">
             <ng-container *ngIf="!isCompletingOrder">

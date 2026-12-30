@@ -109,7 +109,7 @@
       <!-- Dates & Vendor Details -->
       <div class="grid grid-cols-2 gap-x-6 gap-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs h-fit self-center">
         <div>
-          <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider mb-0.5">Timeline</span>
+          <span class="block text-[var(--color-gray-light)] font-bold uppercase tracking-wider mb-0.5">Deadline</span>
           <span class="font-bold text-[var(--color-red)] text-sm flex items-center gap-1">
             <span class="material-icons text-sm">alarm</span>
             {{ rfq.deadline }}
@@ -147,7 +147,7 @@
                   <!-- Name & SKU -->
                   <td class="py-4 px-6">
                     <div class="font-bold text-[var(--color-primary)]">{{ item.productName }}</div>
-                    <div class="text-xs text-[var(--color-gray-light)] font-mono mt-0.5">UOM / Line: {{ item.sku }}</div>
+                    <div class="text-xs text-[var(--color-gray-light)] font-mono mt-0.5">SKU / Code: {{ item.sku }}</div>
                   </td>
                   
                   <!-- Quantity -->
@@ -159,7 +159,7 @@
                   <td class="py-4 px-4">
                     <div class="relative w-28 ml-auto">
                       <span class="absolute left-2.5 top-2.5 text-xs text-[var(--color-gray-light)] font-bold">$</span>
-                      <input type="number" min="0" step="0.000001" placeholder="0.00"
+                      <input type="number" min="0.01" step="0.01" placeholder="0.00"
                         [(ngModel)]="item.unitPrice" (ngModelChange)="updateItemTotal(item)"
                         [disabled]="isClosed"
                         class="w-full border border-slate-200 rounded-lg py-1.5 pl-6 pr-2 text-sm text-right focus:outline-none focus:border-[var(--color-selectedobj)] disabled:bg-slate-100 disabled:text-slate-500 font-semibold" />
@@ -250,7 +250,7 @@
               <span class="font-bold text-[var(--color-primary)] font-mono">${{ subtotal | number:'1.2-2' }}</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-[var(--color-gray)] font-medium">Estimated Taxes (15%):</span>
+              <span class="text-[var(--color-gray)] font-medium">Estimated Taxes (8%):</span>
               <span class="font-bold text-[var(--color-primary)] font-mono">${{ taxTotal | number:'1.2-2' }}</span>
             </div>
             <div class="flex justify-between border-t border-slate-100 pt-3 font-bold text-base">

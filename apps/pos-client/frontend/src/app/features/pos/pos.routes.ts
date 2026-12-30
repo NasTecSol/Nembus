@@ -17,17 +17,18 @@ export const POS_ROUTES: Routes = [
           ),
       },
       {
-        // F1-M2 decision (A): the register owns the sale flow; no duplicate backoffice sale UX.
-        // `/dashboard` is the register POS home (POS_DASHBOARD_ROUTES path "").
         path: "new",
-        redirectTo: "/dashboard",
-        pathMatch: "full",
+        loadComponent: () =>
+          import("./components/process-sale/process-sale.component").then(
+            (m) => m.ProcessSaleComponent
+          ),
       },
       {
-        // F1-M2 decision (B, read-only entry): void receipts are inspected from the real list.
         path: "void",
-        redirectTo: "list",
-        pathMatch: "full",
+        loadComponent: () =>
+          import("./components/void-transaction/void-transaction.component").then(
+            (m) => m.VoidTransactionComponent
+          ),
       },
     ],
   },

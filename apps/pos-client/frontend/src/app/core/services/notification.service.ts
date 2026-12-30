@@ -64,7 +64,6 @@ export class NotificationService implements OnDestroy {
 
   private socket?: WebSocket;
   private reconnectTimer?: any;
-  private reconnectAttempts = 0;
   private pollTimer?: any;
   private isDestroyed = false;
 
@@ -195,9 +194,8 @@ export class NotificationService implements OnDestroy {
     if (this.isDestroyed) return;
 
     const token = this.authService.getToken();
-    if (!token || this.isTokenExpired(token)) {
-      // Do not hammer the server with a stale JWT; wait (with backoff) for a refresh/login.
-      this.scheduleReconnect(10000);
+    if (!token) {
+      this.scheduleReconnect(5000);
       return;
     }
 
@@ -215,7 +213,7 @@ export class NotificationService implements OnDestroy {
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
-        this.reconnectAttempts = 0;
+        // Connected successfully
       };
 
       this.socket.onmessage = (event) => {
@@ -259,24 +257,11 @@ export class NotificationService implements OnDestroy {
     }
   }
 
-  private isTokenExpired(token: string): boolean {
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now() + 5000;
-    } catch {
-      return false;
-    }
-  }
-
-  // Exponential backoff (base, 2x, 4x ... capped at 5 min) with jitter. Reset on a successful open.
-  private scheduleReconnect(baseDelayMs: number): void {
+  private scheduleReconnect(delayMs: number): void {
     if (this.isDestroyed) return;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-    const delay =
-      Math.min(baseDelayMs * Math.pow(2, this.reconnectAttempts), 300000) + Math.floor(Math.random() * 1000);
-    this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 10);
     this.reconnectTimer = setTimeout(() => {
       this.initWebSocket();
-    }, delay);
+    }, delayMs);
   }
 }

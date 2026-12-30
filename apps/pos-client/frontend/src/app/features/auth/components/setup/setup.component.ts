@@ -358,7 +358,6 @@ export class SetupComponent implements OnInit, OnDestroy {
             if (this.cloneSimInterval) clearInterval(this.cloneSimInterval);
             this.clonePercent = 100;
             this.cloneMessage = 'Setup verified! Transitioning to device configuration...';
-            this.deviceConfig.clearSessionAndTransientState({ clearBinding: false });
             localStorage.setItem('last_cloned_tenant', tenantId);
 
             setTimeout(async () => {
@@ -784,11 +783,7 @@ export class SetupComponent implements OnInit, OnDestroy {
         localStorage.setItem("terminal_name", this.selectedTerminal.terminal_name ?? this.selectedTerminal.name ?? '');
 
         // Persist to device_config.json via Wails
-        const saveRes = await this.deviceConfig.save();
-        if (saveRes && !saveRes.ok) {
-            this.statusMessage = saveRes.error || 'Failed to save device configuration.';
-            return;
-        }
+        await this.deviceConfig.save();
 
         this.step = 4; // Complete!
     }

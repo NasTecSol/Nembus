@@ -63,7 +63,7 @@ export class ZatcaDashboardComponent implements OnInit, OnDestroy {
   private storeSub?: Subscription;
   @ViewChild('invoiceDialog') invoiceDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('worklist') worklist?: ElementRef<HTMLElement>;
-  readonly development = isDevMode() && environment.localdev;
+  readonly development = isDevMode();
   readonly stores = signal<StoreItem[]>([]);
   readonly isLoadingStores = signal<boolean>(false);
   readonly selectedStoreId = signal<number | null>(null);
