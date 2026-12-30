@@ -40,6 +40,12 @@ type LineItem struct {
 	Price float64 `json:"price"`
 }
 
+type CardPaymentMethod struct {
+	Method       string  `json:"method"`
+	PaymentCount int     `json:"payment_count"`
+	Received     float64 `json:"received"`
+}
+
 // ReceiptData is the per-transaction payload sent by the frontend.
 type ReceiptData struct {
 	Type          string     `json:"type"` // e.g. "Z-REPORT" or standard sales transaction
@@ -56,18 +62,21 @@ type ReceiptData struct {
 	Currency      string     `json:"currency"` // e.g. "PKR"; defaults to "PKR"
 
 	// Session Summary / Z-Report fields
-	OpeningBalance    float64 `json:"opening_balance"`
-	TotalSales        float64 `json:"total_sales"`
-	ExpectedBalance   float64 `json:"expected_balance"`
-	ClosingBalance    float64 `json:"closing_balance"`
-	Variance          float64 `json:"variance"`
-	TotalTransactions int     `json:"total_transactions"`
-	CashSales         float64 `json:"cash_sales"`
-	CardSales         float64 `json:"card_sales"`
-	OtherSales        float64 `json:"other_sales"`
-	OpenedAt          string  `json:"opened_at"`
-	ClosedAt          string  `json:"closed_at"`
-	ClosingNote       string  `json:"closing_note"`
+	OpeningBalance     float64             `json:"opening_balance"`
+	TotalSales         float64             `json:"total_sales"`
+	ExpectedBalance    float64             `json:"expected_balance"`
+	ClosingBalance     float64             `json:"closing_balance"`
+	Variance           float64             `json:"variance"`
+	TotalTransactions  int                 `json:"total_transactions"`
+	CashSales          float64             `json:"cash_sales"`
+	CardSales          float64             `json:"card_sales"`
+	OtherSales         float64             `json:"other_sales"`
+	CardPaymentCount   int                 `json:"card_payment_count"`
+	CardReceived       float64             `json:"card_received"`
+	CardPaymentMethods []CardPaymentMethod `json:"card_payment_methods"`
+	OpenedAt           string              `json:"opened_at"`
+	ClosedAt           string              `json:"closed_at"`
+	ClosingNote        string              `json:"closing_note"`
 }
 
 // ─── Receipt builder ──────────────────────────────────────────────────────────
@@ -296,6 +305,16 @@ func BuildSummaryReceipt(tmpl ReceiptTemplate, data ReceiptData) []byte {
 	w(Col2("Total Transactions:", fmt.Sprintf("%d", data.TotalTransactions), COLS))
 	w(Col2("Cash Sales:", fmt.Sprintf("%s %.2f", currency, data.CashSales), COLS))
 	w(Col2("Card Sales:", fmt.Sprintf("%s %.2f", currency, data.CardSales), COLS))
+	if len(data.CardPaymentMethods) > 0 {
+		w(CmdBold(true))
+		w(Col2("Card Received:", fmt.Sprintf("%s %.2f", currency, data.CardReceived), COLS))
+		w(CmdBold(false))
+		w(Col2("Card Payments:", fmt.Sprintf("%d", data.CardPaymentCount), COLS))
+		for _, method := range data.CardPaymentMethods {
+			label := fmt.Sprintf("%s (%d):", method.Method, method.PaymentCount)
+			w(Col2(label, fmt.Sprintf("%s %.2f", currency, method.Received), COLS))
+		}
+	}
 	w(Col2("Other Sales:", fmt.Sprintf("%s %.2f", currency, data.OtherSales), COLS))
 	w(Divider())
 
@@ -572,4 +591,3 @@ func writeItemRow(buf *bytes.Buffer, name, qty, price, total string) {
 	}
 	buf.WriteString(PadRight(name, 24) + PadLeft(qty, 6) + PadLeft(price, 9) + PadLeft(total, 9) + "\n")
 }
-

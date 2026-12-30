@@ -27,7 +27,7 @@ SELECT
     o.customer_id, o.pos_terminal_id, o.id, o.source_cart_id,
     'TXN-' || o.order_number, 'sale',
     COALESCE(o.subtotal, 0), COALESCE(o.discount_amount, 0), COALESCE(o.tax_amount, 0), o.total_amount, COALESCE(NULLIF(o.paid_amount, 0), o.total_amount, 0),
-    'completed',
+    CASE WHEN o.payment_status = 'paid' THEN 'completed' ELSE 'suspended' END,
     COALESCE(o.metadata, '{}'::jsonb)
 FROM sales_orders_v2 o
 WHERE o.id = $1

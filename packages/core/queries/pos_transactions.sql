@@ -11,6 +11,7 @@ LIMIT 1;
 UPDATE pos_transactions
 SET amount_paid = $2,
     change_given = $3,
+    status = 'completed',
     metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1;

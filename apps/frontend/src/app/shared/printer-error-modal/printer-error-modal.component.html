@@ -265,6 +265,16 @@
               <span>{{ 'PRINTER_MODAL.CARD_OTHER_SALES' | translate }}</span>
               <span>{{ receiptData.currency || currencyService.currency() }} {{ ((receiptData.card_sales || 0) + (receiptData.other_sales || 0)).toFixed(2) }}</span>
             </div>
+            <ng-container *ngIf="receiptData.card_payment_methods?.length">
+              <div class="flex justify-between font-semibold pt-1 border-t border-dashed border-amber-300">
+                <span>{{ 'POS.CLOSE_SESSION.TOTAL_CARD_RECEIVED' | translate }} ({{ receiptData.card_payment_count || 0 }})</span>
+                <span>{{ receiptData.currency || currencyService.currency() }} {{ (receiptData.card_received || 0).toFixed(2) }}</span>
+              </div>
+              <div *ngFor="let method of receiptData.card_payment_methods" class="flex justify-between gap-2 text-gray-600">
+                <span class="truncate">{{ method.method }} ({{ method.payment_count }})</span>
+                <span class="shrink-0">{{ receiptData.currency || currencyService.currency() }} {{ (method.received || 0).toFixed(2) }}</span>
+              </div>
+            </ng-container>
             <div class="flex justify-between font-bold text-gray-900 pt-1 border-t border-dashed border-amber-300">
               <span>{{ 'PRINTER_MODAL.TOTAL_SALES' | translate }}</span>
               <span>{{ receiptData.currency || currencyService.currency() }} {{ (receiptData.total_sales || 0).toFixed(2) }}</span>
