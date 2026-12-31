@@ -1,4 +1,4 @@
-import { Component, NgZone, OnDestroy, OnInit, Optional } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit, Optional, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -21,11 +21,15 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { MobileCloneService } from '../../../../core/services/mobile-clone.service';
 import { MobileEngineService } from '../../../../core/services/mobile-engine.service';
 import { BiometricFingerprintPanelComponent } from '../../../settings/components/fingerprint-settings/biometric-fingerprint-panel.component';
+import {
+    PosPrinterSetupPanelComponent,
+    PrinterSetupSummary
+} from '../../../../shared/pos-printer-config-modal/pos-printer-setup-panel.component';
 
 @Component({
     selector: 'app-setup',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule, BiometricFingerprintPanelComponent],
+    imports: [CommonModule, FormsModule, TranslateModule, BiometricFingerprintPanelComponent, PosPrinterSetupPanelComponent],
     templateUrl: './setup.component.html',
 })
 export class SetupComponent implements OnInit, OnDestroy {
@@ -99,6 +103,15 @@ export class SetupComponent implements OnInit, OnDestroy {
     availableSerialPorts: GeideaSerialPortInfo[] = [];
     loadingSerialPorts = false;
     autoDetectingGeidea = false;
+
+    // Stage 3: Receipt Printer
+    @ViewChild('printerSetupPanel') printerSetupPanel?: PosPrinterSetupPanelComponent;
+    enablePrinter = true;
+    printerSummary: PrinterSetupSummary = {
+        configured: false,
+        verified: false,
+        label: 'Not configured'
+    };
 
     // Stage 3: DigitalPersona fingerprint scanner
     enableBiometric = true;
@@ -912,6 +925,10 @@ export class SetupComponent implements OnInit, OnDestroy {
         this.biometricReaderReady = ready;
     }
 
+    onPrinterSetupStatus(summary: PrinterSetupSummary) {
+        this.printerSummary = summary;
+    }
+
     // Save Complete Device Setup
     async saveDeviceSetup() {
         if (this.enableZatca && this.zatcaStatus !== 'success') {
@@ -926,6 +943,16 @@ export class SetupComponent implements OnInit, OnDestroy {
         if (!this.selectedStore || !this.selectedTerminal || this.loadingZatcaPolicy || this.checkingZatcaDevice || this.zatcaStatus === 'onboarding') return;
 
         this.statusMessage = 'Registering device configurations...';
+
+        // 0. Save Receipt Printer Settings if enabled
+        if (this.enablePrinter && this.printerSetupPanel) {
+            const printerSaved = await this.printerSetupPanel.save(false);
+            if (!printerSaved) {
+                this.statusMessage = 'Fix the receipt printer configuration (or turn it off) before completing setup.';
+                return;
+            }
+            this.printerSummary = this.printerSetupPanel.getSummary();
+        }
 
         // 1. Save Geidea Settings
         if (this.enableGeidea) {
