@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AppCapabilitiesService } from '../../core/config/app-capabilities';
@@ -108,10 +108,12 @@ export class PosPrinterConfigModalComponent {
   constructor() {
     effect(() => {
       if (this.isOpen()) {
-        this.loadSavedConfig();
-        if (!this.isMobile) {
-          void this.scanDesktopPrinters(true);
-        }
+        untracked(() => {
+          this.loadSavedConfig();
+          if (!this.isMobile) {
+            void this.scanDesktopPrinters(true);
+          }
+        });
       }
     });
   }
