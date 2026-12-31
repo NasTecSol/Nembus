@@ -247,6 +247,19 @@ export class AddProductService {
     return this.http.put(`${this.apiUrl}/api/inventory-stock/${id}`, payload);
   }
 
+  adjustInventoryStock(
+    id: number,
+    payload: {
+      quantity_on_hand_delta: string;
+      quantity_available_delta: string;
+    },
+  ) {
+    return this.http.post(
+      `${this.apiUrl}/api/inventory-stock/${id}/adjust`,
+      payload,
+    );
+  }
+
   updateUomConversion(id: number, payload: any) {
     return this.http.put(`${this.apiUrl}/api/uom-conversions/${id}`, payload);
   }

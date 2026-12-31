@@ -204,6 +204,39 @@ describe('Approval policy API integration', () => {
     expect(component.saving).toBeFalse();
   });
 
+  it('displays API domain, action, and every returned rule value', () => {
+    component.loadPolicies();
+    http.expectOne(`${environment.baseUrl}/api/approvals/policies`).flush({
+      data: [
+        {
+          id: 8,
+          domain: 'goods_receipt_notes',
+          action: 'submit_receipt',
+          is_enabled: true,
+          requires_approval: false,
+          required_permission: '',
+          rules: {
+            cost_increase_threshold_pct: 0,
+            below_cost_requires_approval: false,
+            price_drop_requires_approval: true,
+            custom_rule: { minimum: 10 },
+          },
+        },
+      ],
+    });
+
+    expect(component.domainFor(component.policies[0].domain).name).toBe(
+      'Goods Receipts',
+    );
+    expect(component.policies[0].action).toBe('submit_receipt');
+    expect(component.ruleChips(component.policies[0])).toEqual([
+      'cost_increase_threshold_pct: 0%',
+      'below_cost_requires_approval: false',
+      'price_drop_requires_approval: true',
+      'custom_rule: {"minimum":10}',
+    ]);
+  });
+
   it('replaces a permission selection and updates the same policy when edited', () => {
     component.togglePermission(2);
     expect(component.draft!.permissionIds).toEqual([2]);
