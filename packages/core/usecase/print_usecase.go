@@ -153,3 +153,21 @@ func (uc *PrintUseCase) PrintReceipt(tx context.Context, input PrintReceiptInput
 		"qr_status":      qrStatus,
 	})
 }
+
+// DiscoverPrinters enumerates locally installed OS printers, active COM ports, and host IPs.
+func (uc *PrintUseCase) DiscoverPrinters() *repository.Response {
+	result, err := printing.DiscoverPrinters()
+	if err != nil {
+		return utils.NewResponse(http.StatusInternalServerError, "printer discovery failed: "+err.Error(), nil)
+	}
+	return utils.NewResponse(utils.CodeOK, "printers discovered", result)
+}
+
+// CheckPrinterConnection tests printer reachability and Windows spooler health without printing paper.
+func (uc *PrintUseCase) CheckPrinterConnection(cfg printing.PrinterConfig) *repository.Response {
+	result := printing.CheckConnection(cfg)
+	if !result.OK {
+		return utils.NewResponse(http.StatusServiceUnavailable, result.Message, result)
+	}
+	return utils.NewResponse(utils.CodeOK, result.Message, result)
+}

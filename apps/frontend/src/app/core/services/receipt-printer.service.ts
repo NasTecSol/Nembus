@@ -11,6 +11,7 @@ export interface PrintPayload {
     mode: string;
     printer_name?: string;
     serial_port?: string;
+    baud_rate?: number;
     network_ip?: string;
     network_port?: string;
   };
@@ -260,6 +261,7 @@ export class ReceiptPrinterService {
         network_ip: String(saved['network_ip'] ?? saved['ip'] ?? payload.printer?.network_ip ?? ''),
         network_port: String(saved['network_port'] ?? saved['tcp_port'] ?? payload.printer?.network_port ?? '9100'),
         serial_port: String(saved['serial_port'] ?? saved['port'] ?? payload.printer?.serial_port ?? 'COM1'),
+        baud_rate: Number(saved['baud_rate'] ?? payload.printer?.baud_rate ?? 9600) || 9600,
       },
     };
   }

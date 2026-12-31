@@ -6,6 +6,7 @@ import (
 
 	"github.com/NasTecSol/nembus-client/utils"
 	"github.com/NasTecSol/nembus-core/middleware"
+	"github.com/NasTecSol/nembus-core/printing"
 	"github.com/NasTecSol/nembus-core/repository"
 	"github.com/NasTecSol/nembus-core/usecase"
 
@@ -74,5 +75,29 @@ func (h *PrintHandler) PrintReceipt(c *gin.Context) {
 		}
 		_ = c.Error(errors.New(msg))
 	}
+	c.JSON(resp.StatusCode, resp)
+}
+
+// DiscoverPrinters handles GET /api/print/discover
+func (h *PrintHandler) DiscoverPrinters(c *gin.Context) {
+	resp := h.useCase.DiscoverPrinters()
+	if resp.StatusCode >= http.StatusInternalServerError {
+		msg := resp.Message
+		if msg == "" {
+			msg = "printer discovery failed"
+		}
+		_ = c.Error(errors.New(msg))
+	}
+	c.JSON(resp.StatusCode, resp)
+}
+
+// TestPrinterConnection handles POST /api/print/test-connection
+func (h *PrintHandler) TestPrinterConnection(c *gin.Context) {
+	var cfg printing.PrinterConfig
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "invalid printer config: "+err.Error(), nil))
+		return
+	}
+	resp := h.useCase.CheckPrinterConnection(cfg)
 	c.JSON(resp.StatusCode, resp)
 }
