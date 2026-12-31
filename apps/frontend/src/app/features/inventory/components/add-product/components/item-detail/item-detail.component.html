@@ -1,32 +1,102 @@
 <form class="flex flex-grow flex-col" (ngSubmit)="onNext()">
-  <section>
-    <div class="border-b border-slate-100 pb-4">
-      <h3 class="text-base font-semibold text-slate-900">Product details</h3>
-      <p class="mt-1 text-sm text-slate-500">Enter the product info on the left and verify defaults on the right.</p>
-    </div>
-
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-8">
-      <!-- Left: What's unique to this product -->
-      <div *ngIf="section === 'basics' || section === 'all'" class="flex flex-col gap-4 py-5">
+  <fieldset [disabled]="isEditMode" class="min-w-0 border-0 p-0">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-0 lg:divide-x lg:divide-slate-200">
+      <!-- ══════════════════════════════════════════════════════════════════
+           LEFT COLUMN — 1. PRODUCT IDENTITY
+      ═══════════════════════════════════════════════════════════════════ -->
+      <div *ngIf="section === 'basics' || section === 'all'" class="flex flex-col gap-4 lg:pr-6">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">1. Product identity</h3>
+          <p class="mt-0.5 text-xs text-slate-500">Core catalog name, SKU, and classification details.</p>
+        </div>
 
         <label class="m-0 block">
-          <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
-            <span><span translate>INVENTORY.ITEM_NAME</span> <span class="text-rose-500">*</span></span>
-            <span *ngIf="addProductService.getPayload()?.sku" class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-normal text-slate-500">
-              SKU: {{ addProductService.getPayload()?.sku }}
-            </span>
+          <span class="mb-1.5 flex h-5 items-center gap-1 text-xs font-semibold leading-none text-slate-700">
+            <span translate>INVENTORY.ITEM_NAME</span>
+            <span class="text-rose-500">*</span>
           </span>
-          <input class="input general-input !m-0 h-10 w-full" type="text" name="productName" [(ngModel)]="productName" (ngModelChange)="onNameChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" required />
+          <input class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200" type="text" name="productName"
+            [(ngModel)]="productName" (ngModelChange)="onNameChange($event)"
+            [placeholder]="'INVENTORY.ENTER' | translate" required />
         </label>
 
+        <div class="grid gap-4" [ngClass]="!addProductService.getHasVariants() ? 'sm:grid-cols-2' : 'grid-cols-1'">
+          <label class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center gap-1 text-xs font-semibold leading-none text-slate-700">
+              <span>Primary SKU</span>
+              <span class="text-rose-500">*</span>
+            </span>
+            <input class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 font-mono text-xs" type="text"
+              name="productSku" [ngModel]="skuValue" (ngModelChange)="onSkuChange($event)"
+              placeholder="PRODUCT_SKU" />
+          </label>
+
+          <label *ngIf="!addProductService.getHasVariants()" class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center justify-between text-xs font-semibold leading-none text-slate-700">
+              <span>Barcode ({{ barcodeType }})</span>
+            </span>
+            <div class="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 focus-within:border-selectedobj focus-within:ring-2 focus-within:ring-selectedobj/15">
+              <i class="fa fa-barcode text-xs text-slate-400"></i>
+              <input class="w-full border-0 bg-transparent font-mono text-xs text-slate-900 placeholder-slate-400 outline-none"
+                type="text" name="barcode" [(ngModel)]="barcodeValue" (ngModelChange)="onBarcodeChange($event)"
+                [placeholder]="'INVENTORY.ENTER' | translate" />
+            </div>
+          </label>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+          <label class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-xs font-semibold leading-none text-slate-700">
+              <span translate>INVENTORY.CATEGORY_GROUP</span>
+              <a [routerLink]="['/products/categories/new']" (click)="$event.stopPropagation()"
+                class="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-[10px] text-slate-500 transition hover:border-selectedobj hover:text-selectedobj"
+                title="Create category" aria-label="Create category">
+                <i class="fa fa-plus"></i>
+              </a>
+            </span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="parentCategory"
+              [(ngModel)]="selectedParentId" (ngModelChange)="onParentChange($event)">
+              <option [ngValue]="null">{{ 'INVENTORY.SELECT_CATEGORY_GROUP' | translate }}</option>
+              <option *ngFor="let cat of parentCategories" [ngValue]="cat.id">{{ cat.name }}</option>
+            </select>
+          </label>
+
+          <label class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700" translate>INVENTORY.CHILD_CATEGORY</span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="childCategory"
+              [(ngModel)]="selectedChildCategoryId" (ngModelChange)="onChildCategoryChange($event)">
+              <option [ngValue]="null">{{ 'INVENTORY.SELECT_CATEGORY' | translate }}</option>
+              <option *ngFor="let child of childCategories" [ngValue]="child.category_id">{{ child.category_name }}</option>
+            </select>
+          </label>
+
+          <label class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-xs font-semibold leading-none text-slate-700">
+              <span translate>INVENTORY.BRAND</span>
+              <a [routerLink]="['/products/brands/new']" (click)="$event.stopPropagation()"
+                class="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-[10px] text-slate-500 transition hover:border-selectedobj hover:text-selectedobj"
+                title="Create brand" aria-label="Create brand">
+                <i class="fa fa-plus"></i>
+              </a>
+            </span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="brand"
+              [(ngModel)]="selectedBrandId" (ngModelChange)="onBrandChange($event)">
+              <option [ngValue]="null">{{ 'INVENTORY.SELECT_BRAND' | translate }}</option>
+              <option *ngFor="let brand of brands" [ngValue]="brand.id">{{ brand.name }}</option>
+            </select>
+          </label>
+        </div>
+
         <label class="m-0 block">
-          <span class="mb-1.5 flex h-5 items-center text-sm font-medium leading-none text-slate-700" translate>INVENTORY.DESCRIPTION</span>
-          <input class="input general-input !m-0 h-10 w-full" type="text" name="productDescription" [(ngModel)]="productDescription" (ngModelChange)="onDescriptionChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" />
+          <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700" translate>INVENTORY.DESCRIPTION</span>
+          <textarea class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-selectedobj focus:ring-2 focus:ring-selectedobj/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+            rows="3" name="productDescription" [(ngModel)]="productDescription" (ngModelChange)="onDescriptionChange($event)"
+            [placeholder]="'INVENTORY.ENTER' | translate"></textarea>
         </label>
 
         <div *ngIf="!isEditMode && !addProductService.getHasVariants()" class="grid gap-4 sm:grid-cols-2">
           <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center justify-between text-sm font-medium leading-none text-slate-700">
+            <span class="mb-1.5 flex h-5 items-center justify-between text-xs font-semibold leading-none text-slate-700">
               <span>Selling Price</span>
               <span *ngIf="priceLists.length === 1" class="text-[11px] font-normal text-slate-400">{{ priceLists[0].name }}</span>
             </span>
@@ -36,46 +106,27 @@
             </div>
           </label>
 
-          <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center justify-between text-sm font-medium leading-none text-slate-700">
-              <span translate>INVENTORY.CODE_BAR</span>
-              <span class="text-[11px] font-normal text-slate-400">Primary</span>
-            </span>
-            <div class="input-currency-wrap">
-              <input class="w-full border-0 bg-transparent px-3 py-2 text-sm text-slate-900 outline-none" type="text" name="barcode" [(ngModel)]="barcodeValue" (ngModelChange)="onBarcodeChange($event)" [placeholder]="'INVENTORY.ENTER' | translate" />
-            </div>
-          </label>
-
-          <label *ngIf="priceLists.length > 1" class="m-0 block sm:col-span-2">
-            <span class="mb-1.5 flex h-5 items-center text-xs font-medium leading-none text-slate-600">Price List</span>
-            <select class="input general-input !m-0 h-10 w-full" name="priceListId" [(ngModel)]="selectedPriceListId">
+          <label *ngIf="priceLists.length > 1" class="m-0 block">
+            <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700">Price List</span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="priceListId" [(ngModel)]="selectedPriceListId">
               <option *ngFor="let pl of priceLists" [ngValue]="pl.id">{{ pl.name }}</option>
             </select>
           </label>
         </div>
       </div>
 
-      <!-- Right: Classification & defaults -->
-      <div *ngIf="section === 'catalog' || section === 'all'" class="py-5">
+      <!-- ══════════════════════════════════════════════════════════════════
+           RIGHT COLUMN — 2. UNITS, TAX & STATUS
+      ═══════════════════════════════════════════════════════════════════ -->
+      <div *ngIf="section === 'catalog' || section === 'all'" class="flex flex-col gap-4 pt-5 lg:pl-6 lg:pt-0">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900">2. Units, tax &amp; status</h3>
+          <p class="mt-0.5 text-xs text-slate-500">Set base unit of measure, tax rate, and catalog availability.</p>
+        </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div>
           <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
-              <span translate>INVENTORY.CATEGORY_GROUP</span>
-              <a [routerLink]="['/products/categories/new']" (click)="$event.stopPropagation()"
-                class="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-[10px] text-slate-500 transition hover:border-selectedobj hover:text-selectedobj"
-                title="Create category" aria-label="Create category">
-                <i class="fa fa-plus"></i>
-              </a>
-            </span>
-            <select class="input general-input !m-0 h-10 w-full" name="parentCategory" [(ngModel)]="selectedParentId" (ngModelChange)="onParentChange($event)"><option [ngValue]="null">{{ 'INVENTORY.SELECT_CATEGORY_GROUP' | translate }}</option><option *ngFor="let cat of parentCategories" [ngValue]="cat.id">{{ cat.name }}</option></select>
-          </label>
-          <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center text-sm font-medium leading-none text-slate-700" translate>INVENTORY.CHILD_CATEGORY</span>
-            <select class="input general-input !m-0 h-10 w-full" name="childCategory" [(ngModel)]="selectedChildCategoryId" (ngModelChange)="onChildCategoryChange($event)"><option [ngValue]="null">{{ 'INVENTORY.SELECT_CATEGORY' | translate }}</option><option *ngFor="let child of childCategories" [ngValue]="child.category_id">{{ child.category_name }}</option></select>
-          </label>
-          <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
+            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-xs font-semibold leading-none text-slate-700">
               <span><span translate>INVENTORY.UOM</span> <span class="text-rose-500">*</span></span>
               <a [routerLink]="['/products/uom']" (click)="$event.stopPropagation()"
                 class="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-[10px] text-slate-500 transition hover:border-selectedobj hover:text-selectedobj"
@@ -83,22 +134,29 @@
                 <i class="fa fa-plus"></i>
               </a>
             </span>
-            <select class="input general-input !m-0 h-10 w-full" name="baseUom" [(ngModel)]="selectedUomId" (ngModelChange)="onUomChange($event)"><option [ngValue]="null">{{ 'INVENTORY.SELECT_UOM' | translate }}</option><option *ngFor="let u of uom" [ngValue]="u.id">{{ u.name }}</option></select>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="baseUom"
+              [(ngModel)]="selectedUomId" (ngModelChange)="onUomChange($event)">
+              <option [ngValue]="null">{{ 'INVENTORY.SELECT_UOM' | translate }}</option>
+              <option *ngFor="let u of uom" [ngValue]="u.id">{{ u.code ? u.code + ' — ' + u.name : u.name }}</option>
+            </select>
           </label>
+          <p class="mt-1.5 text-[11px] text-slate-400">Used as the base unit for inventory counts and pack conversions.</p>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
           <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center justify-between gap-2 text-sm font-medium leading-none text-slate-700">
-              <span translate>INVENTORY.BRAND</span>
-              <a [routerLink]="['/products/brands/new']" (click)="$event.stopPropagation()"
-                class="inline-flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-[10px] text-slate-500 transition hover:border-selectedobj hover:text-selectedobj"
-                title="Create brand" aria-label="Create brand">
-                <i class="fa fa-plus"></i>
-              </a>
-            </span>
-            <select class="input general-input !m-0 h-10 w-full" name="brand" [(ngModel)]="selectedBrandId" (ngModelChange)="onBrandChange($event)"><option [ngValue]="null">{{ 'INVENTORY.SELECT_BRAND' | translate }}</option><option *ngFor="let brand of brands" [ngValue]="brand.id">{{ brand.name }}</option></select>
+            <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700" translate>INVENTORY.TAX</span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="taxCategory"
+              [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)">
+              <option [ngValue]="null">{{ 'INVENTORY.SELECT_TAX' | translate }}</option>
+              <option *ngFor="let t of tax" [ngValue]="t.id">{{ t.name }}<ng-container *ngIf="t.tax_rate != null"> ({{ t.tax_rate }}%)</ng-container></option>
+            </select>
           </label>
+
           <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center text-sm font-medium leading-none text-slate-700" translate>INVENTORY.ITEM_TYPE</span>
-            <select class="input general-input !m-0 h-10 w-full" name="itemType" [(ngModel)]="productType" (ngModelChange)="onItemTypeChange($event)">
+            <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700" translate>INVENTORY.ITEM_TYPE</span>
+            <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="itemType"
+              [(ngModel)]="productType" (ngModelChange)="onItemTypeChange($event)">
               <option value>{{ 'INVENTORY.SELECT_ITEM_TYPE' | translate }}</option>
               <option value="RAW_MATERIAL">{{ 'INVENTORY.RAW_MATERIAL' | translate }}</option>
               <option value="FINISHED_GOODS">{{ 'INVENTORY.FINISHED_GOODS' | translate }}</option>
@@ -107,23 +165,31 @@
               <option value="NON_STOCK">{{ 'INVENTORY.NON_STOCK' | translate }}</option>
             </select>
           </label>
-          <label class="m-0 block">
-            <span class="mb-1.5 flex h-5 items-center text-sm font-medium leading-none text-slate-700" translate>INVENTORY.TAX</span>
-            <select class="input general-input !m-0 h-10 w-full" name="taxCategory" [(ngModel)]="selectedTaxId" (ngModelChange)="onTaxChange($event)">
-              <option [ngValue]="null">{{ 'INVENTORY.SELECT_TAX' | translate }}</option>
-              <option *ngFor="let t of tax" [ngValue]="t.id">{{ t.name }}<ng-container *ngIf="t.tax_rate != null"> ({{ t.tax_rate }}%)</ng-container></option>
-            </select>
-          </label>
-          <label *ngIf="stores.length > 1" class="m-0 block sm:col-span-2">
-            <span class="mb-1.5 flex h-5 items-center text-sm font-medium leading-none text-slate-700" translate>INVENTORY.ORGANIZATION</span>
-            <select class="input general-input !m-0 h-10 w-full" name="store" [(ngModel)]="selectedStoreId" (ngModelChange)="onStoreChange($event)"><option [ngValue]="null">{{ 'INVENTORY.SELECT_ORGANIZATION' | translate }}</option><option *ngFor="let store of stores" [ngValue]="store.id">{{ store.name }}</option></select>
-          </label>
         </div>
+
+        <label *ngIf="stores.length > 1" class="m-0 block">
+          <span class="mb-1.5 flex h-5 items-center text-xs font-semibold leading-none text-slate-700" translate>INVENTORY.ORGANIZATION</span>
+          <select class="input general-input !m-0 h-10 w-full rounded-lg border-slate-200 text-xs" name="store"
+            [(ngModel)]="selectedStoreId" (ngModelChange)="onStoreChange($event)">
+            <option [ngValue]="null">{{ 'INVENTORY.SELECT_ORGANIZATION' | translate }}</option>
+            <option *ngFor="let store of stores" [ngValue]="store.id">{{ store.name }}</option>
+          </select>
+        </label>
       </div>
     </div>
-  </section>
+  </fieldset>
 
-  <div *ngIf="showActions" class="mt-6 border-t border-slate-100 pt-4">
-    <button type="submit" class="btn-primary h-11 w-full px-6">{{ (!hasVariantsEnabled && (section === 'catalog' || section === 'all') ? 'INVENTORY.SUBMIT' : 'INVENTORY.NEXT') | translate }}</button>
+  <!-- Footer Actions -->
+  <div *ngIf="showActions" class="mt-6 flex min-h-10 flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+    <button type="button" (click)="cancelStep.emit()"
+      class="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800">
+      <i class="fa fa-times text-xs"></i>
+      <span>Cancel</span>
+    </button>
+
+    <button type="submit" class="wizard-edit-action wizard-edit-action-primary">
+      <span>{{ isEditMode || hasVariantsEnabled ? ('Continue to ' + nextStepLabel) : ('INVENTORY.SUBMIT' | translate) }}</span>
+      <i class="fa fa-arrow-right text-xs" aria-hidden="true"></i>
+    </button>
   </div>
 </form>

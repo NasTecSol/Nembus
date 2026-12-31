@@ -97,6 +97,8 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   // Geidea Local ECR Terminal State
   public isProcessingCard: boolean = false;
   public geideaActiveAmount: number = 0;
+  private cardCancel$ = new Subject<void>();
+  private isCardCancelled: boolean = false;
 
   // Horizontal Split Payment Stepper Overlay State
   public showSplitStepperOverlay: boolean = false;
@@ -467,7 +469,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     if (parsed > maxAllowed + 0.001) {
       card.amount = maxAllowed;
       card.amountStr = maxAllowed.toFixed(2);
-      this.cardCapWarning = `Capped at remaining unpaid balance (${this.currencyService.currency()} ${maxAllowed.toFixed(2)})`;
+      this.cardCapWarning = this.translate.instant('POS.CHECKOUT.CARD_CAP_WARNING', {
+        currency: this.currencyService.currency(),
+        amount: maxAllowed.toFixed(2),
+      });
     } else {
       card.amount = parsed;
       card.amountStr = nextStr;
@@ -792,7 +797,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.isCompletingOrder = true;
     try {
       if (!this.navPermission.canProcessSales()) {
-        this.toasty.error('You do not have permission to process sales. Contact your supervisor.');
+        this.toasty.error(this.translate.instant('POS.CHECKOUT.NO_SALE_PERMISSION'));
         return;
       }
 
@@ -807,10 +812,10 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       if (!validatedSession?.id || !this.sessionService.hasActiveSession()) {
         if (this.navPermission.canOpenSession()) {
-          this.toasty.warning('A valid cashier session is required before completing a transaction.');
+          this.toasty.warning(this.translate.instant('POS.CHECKOUT.SESSION_REQUIRED'));
           this.headerService.requestOpenSessionModal();
         } else {
-          this.toasty.error('No valid cashier session is open, and you do not have permission to open one. Contact your supervisor.');
+          this.toasty.error(this.translate.instant('POS.CHECKOUT.NO_OPEN_SESSION_NO_PERM'));
         }
         return;
       }
@@ -840,7 +845,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const orderId = this.cart?.orderId;
     if (!orderId) {
       console.error('Cannot complete transaction: no persisted order ID is present in cart state.');
-      this.toasty.error('This order has not been saved by the server. No transaction was completed.');
+      this.toasty.error(this.translate.instant('POS.CHECKOUT.ORDER_NOT_SAVED'));
       return;
     }
 
@@ -848,7 +853,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     const hasCards = activeCards.length > 0;
 
     if (hasCards && !this.isRefundMode && !this.geideaService.isWails() && !posTransactionId) {
-      this.toasty.error('No valid POS transaction ID was returned by checkout. Please restart checkout before taking card payment.');
+      this.toasty.error(this.translate.instant('POS.CHECKOUT.NO_POS_TXN_ID'));
       return;
     }
 
@@ -913,7 +918,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         }
       }
       if (!this.allSplitStepsApproved) {
-        this.toasty.warning('All payment steps must be completed before finishing the order.');
+        this.toasty.warning(this.translate.instant('POS.CHECKOUT.MUST_COMPLETE_ALL_STEPS'));
         return;
       }
       this.showSplitStepperOverlay = false;
@@ -1287,21 +1292,28 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   }
 
   async cancelCardPayment(): Promise<void> {
-    try {
-      await this.geideaService.cancel();
-      this.toasty.info('Cancellation requested from terminal / تم طلب إلغاء العملية');
-    } catch (err) {
-      console.warn('Could not send cancel command:', err);
-    } finally {
-      this.stopGeideaCountdown();
-      this.isProcessingCard = false;
-      this.isCompletingOrder = false;
+    this.isCardCancelled = true;
+    this.geideaErrorMessage = this.translate.instant('POS.CHECKOUT.TXN_CANCELLED_USER');
+    this.cardCancel$.next();
+    this.stopGeideaCountdown();
+    this.isProcessingCard = false;
+    this.isCompletingOrder = false;
+
+    if (this.geideaService.isWails()) {
+      try {
+        await this.geideaService.cancel();
+        this.toasty.info(this.translate.instant('POS.CHECKOUT.TXN_CANCEL_REQUESTED'));
+      } catch (err) {
+        console.warn('Could not send cancel command:', err);
+      }
+    } else {
+      this.toasty.info(this.translate.instant('POS.CHECKOUT.TXN_CANCELLED_TOAST'));
     }
   }
 
   async onGeideaResolved(res: any): Promise<void> {
     this.showGeideaRecoveryModal = false;
-    this.toasty.success('Transaction resolved successfully / تم تسوية العملية بنجاح');
+    this.toasty.success(this.translate.instant('POS.CHECKOUT.TXN_RESOLVED_TOAST'));
     if (res?.status === 'approved' || res?.resolution_type === 'manual_slip' || res?.resolution_type === 'query') {
       await this.completeOrder();
     }
@@ -1442,7 +1454,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   async confirmSplitSummaryAndComplete(): Promise<void> {
     if (this.isCompletingOrder) return;
     if (!this.allSplitStepsApproved) {
-      this.toasty.warning('All payment steps must be completed before finishing the order.');
+      this.toasty.warning(this.translate.instant('POS.CHECKOUT.MUST_COMPLETE_ALL_STEPS'));
       return;
     }
     this.isCompletingOrder = true;
@@ -1474,14 +1486,18 @@ export class CheckoutComponent implements OnInit, OnDestroy {
       if (leg.isCard) {
         leg.status = 'pending';
         this.splitStepperStage = 'processing';
-        this.splitStepperMessage = `Payment ${i + 1} of ${this.splitPayments.length}: Processing ${leg.name}`;
-        this.splitStepperSubMessage = 'Please Insert / Swipe / Tap Card on terminal';
+        this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.STEP_PROCESSING_CARD', {
+          current: i + 1,
+          total: this.splitPayments.length,
+          name: leg.name,
+        });
+        this.splitStepperSubMessage = this.translate.instant('POS.CHECKOUT.INSERT_SWIPE_TAP_CARD');
 
         const approved = await this.authorizeSplitCardLeg(i, orderId, posTransactionId, true);
         if (!approved) {
           this.splitStepperStage = 'failed';
-          this.splitStepperMessage = `${leg.name} payment failed or was cancelled.`;
-          this.splitStepperSubMessage = this.geideaErrorMessage || 'Choose Retry, switch this amount to Cash, or Move to Next.';
+          this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.STEP_CARD_FAILED', { name: leg.name });
+          this.splitStepperSubMessage = this.geideaErrorMessage || this.translate.instant('POS.CHECKOUT.STEP_CARD_FAILED_SUB');
 
           const decision = await new Promise<'retry' | 'switch_to_cash' | 'next' | 'jump' | 'cancel'>(resolve => {
             this.splitFailedActionResolver = resolve;
@@ -1533,8 +1549,15 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         }
       } else {
         this.splitStepperStage = 'cash_confirm';
-        this.splitStepperMessage = `Payment ${i + 1} of ${this.splitPayments.length}: Collect ${leg.name}`;
-        this.splitStepperSubMessage = `Confirm once ${this.currencyService.currency()} ${leg.amount.toFixed(2)} is received`;
+        this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.STEP_COLLECT_CASH', {
+          current: i + 1,
+          total: this.splitPayments.length,
+          name: leg.name,
+        });
+        this.splitStepperSubMessage = this.translate.instant('POS.CHECKOUT.CONFIRM_CASH_AMOUNT', {
+          currency: this.currencyService.currency(),
+          amount: leg.amount.toFixed(2),
+        });
 
         const action = await new Promise<'confirm' | 'switch_to_card' | 'jump' | 'cancel'>(resolve => {
           this.splitStepperActionResolver = resolve;
@@ -1581,8 +1604,12 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
       if (i < this.splitPayments.length - 1) {
         this.splitStepperStage = 'transitioning';
-        this.splitStepperMessage = 'Done! Moving to next payment...';
-        this.splitStepperSubMessage = `Next: ${this.splitPayments[i + 1].name} (${this.currencyService.currency()} ${this.splitPayments[i + 1].amount.toFixed(2)})`;
+        this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.MOVING_NEXT');
+        this.splitStepperSubMessage = this.translate.instant('POS.CHECKOUT.NEXT_PAYMENT_LABEL', {
+          name: this.splitPayments[i + 1].name,
+          currency: this.currencyService.currency(),
+          amount: this.splitPayments[i + 1].amount.toFixed(2),
+        });
         await this.delay(900);
       }
       i++;
@@ -1590,13 +1617,16 @@ export class CheckoutComponent implements OnInit, OnDestroy {
 
     this.splitStepperStage = 'summary';
     if (this.allSplitStepsApproved) {
-      this.splitStepperMessage = 'Payment Complete';
+      this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.PAYMENT_COMPLETE');
       this.splitStepperSubMessage = this.changeDue > 0.005
-        ? `Change Due to Customer: ${this.currencyService.currency()} ${this.changeDue.toFixed(2)}`
-        : 'All payments have been processed.';
+        ? this.translate.instant('POS.CHECKOUT.CHANGE_DUE_CUSTOMER', {
+            currency: this.currencyService.currency(),
+            amount: this.changeDue.toFixed(2),
+          })
+        : this.translate.instant('POS.CHECKOUT.ALL_PAYMENTS_PROCESSED');
     } else {
-      this.splitStepperMessage = 'Incomplete Payments';
-      this.splitStepperSubMessage = 'Some payment steps failed or are pending. Complete all steps before finishing the order.';
+      this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.INCOMPLETE_PAYMENTS');
+      this.splitStepperSubMessage = this.translate.instant('POS.CHECKOUT.INCOMPLETE_PAYMENTS_DESC');
     }
     return false; // Pause on summary view until user clicks "Done"
   }
@@ -1642,6 +1672,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   ): Promise<GeideaTransactionResult | null> {
     let cardTxResult: GeideaTransactionResult | null = null;
     const invoiceOrEcrRef = ecrRef || String(posTransactionId || orderId);
+    this.isCardCancelled = false;
     this.geideaErrorMessage = '';
     this.geideaActiveAmount = cardAmount;
     if (!suppressSingleOverlay) {
@@ -1677,15 +1708,21 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           throw new Error('A valid POS terminal ID is required for card payment.');
         }
 
-        const response = await firstValueFrom(this.http.post<any>(
-          `${this.apiUrl}/api/pos/payments/geidea/purchase`,
-          {
-            transaction_id: posTransactionId,
-            terminal_id: terminalId,
-            amount: Number(cardAmount.toFixed(2)),
-            ecr_reference_id: invoiceOrEcrRef
-          }
-        ));
+        const response = await firstValueFrom(
+          this.http.post<any>(
+            `${this.apiUrl}/api/pos/payments/geidea/purchase`,
+            {
+              transaction_id: posTransactionId,
+              terminal_id: terminalId,
+              amount: Number(cardAmount.toFixed(2)),
+              ecr_reference_id: invoiceOrEcrRef
+            }
+          ).pipe(takeUntil(this.cardCancel$)),
+          { defaultValue: null }
+        );
+        if (this.isCardCancelled || !response) {
+          return null;
+        }
         const result = response?.data ?? response;
         const paymentObj = result?.payment ?? result;
         const termResp = result?.terminal_response ?? result;
@@ -1728,6 +1765,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         } as GeideaTransactionResult & { payment_id?: string };
       }
     } catch (err: any) {
+      if (this.isCardCancelled) {
+        return null;
+      }
       console.error('❌ Card payment failed:', err);
       this.geideaErrorMessage = this.getGeideaPaymentError(err);
       this.toasty.error(this.geideaErrorMessage);

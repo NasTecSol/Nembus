@@ -72,13 +72,17 @@ export interface PackagingTemplate {
 })
 export class PriceComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Output() backStep = new EventEmitter<void>();
   @Input() isEditMode = false;
+  @Input() previousStepLabel = "Inventory";
   apiUrl = environment.baseUrl;
   baseUnit: string = "";
   baseUomId: number | null = null;
   currencySymbol = "SAR ";
   hasVariants = false;
   productVariants: { id: number; name: string }[] = [];
+  selectedEditVariantId: number | null = null;
+  private hasChosenEditVariant = false;
 
   priceList: { id: number; name: string }[] = [];
   uomOptions: { value: string; label: string; code?: string }[] = [];
@@ -422,7 +426,26 @@ export class PriceComponent implements OnInit, OnDestroy {
   }
 
   addPricingRow(): void {
-    this.pricingRows.push(this.emptyPricingRow());
+    const row = this.emptyPricingRow();
+    if (this.isEditMode && this.hasVariants) {
+      row.productVariantId = this.selectedEditVariantId;
+    }
+    this.pricingRows.push(row);
+  }
+
+  shouldShowPricingRow(row: PricingRow): boolean {
+    return !this.isEditMode ||
+      !this.hasVariants ||
+      row.productVariantId === this.selectedEditVariantId;
+  }
+
+  onEditVariantChange(variantId: number | null): void {
+    this.selectedEditVariantId = variantId;
+    this.hasChosenEditVariant = true;
+  }
+
+  get hasVisiblePricingRows(): boolean {
+    return this.pricingRows.some(row => this.shouldShowPricingRow(row));
   }
 
   removePricingRow(index: number): void {
@@ -824,21 +847,21 @@ export class PriceComponent implements OnInit, OnDestroy {
         product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
         uom_id: Number(row.uomId || this.baseUomId),
         min_quantity: Number(row.minQty ?? 1),
-        max_quantity: row.maxQty == null ? null : Number(row.maxQty),
+        max_quantity: this.optionalQuantity(row.maxQty),
         price: Number(row.price),
       };
       const request = row.id
         ? this.addProductService.updateProductPrice(row.id, {
             price: String(payload.price),
             min_quantity: String(payload.min_quantity),
-            max_quantity: payload.max_quantity == null ? null : String(payload.max_quantity),
+            max_quantity: payload.max_quantity === null ? null : String(payload.max_quantity),
             is_active: true,
           })
         : this.addProductService.postProductPrice(payload);
       return request.pipe(tap((response: any) => {
         row.originalPrice = row.price;
         row.originalMinQty = row.minQty;
-        row.originalMaxQty = row.maxQty;
+        row.originalMaxQty = this.optionalQuantity(row.maxQty);
         if (!row.id) {
           row.id = Number(response?.data?.id ?? response?.id) || undefined;
         }
@@ -905,7 +928,14 @@ export class PriceComponent implements OnInit, OnDestroy {
     if (!row.priceListId || row.price == null) return false;
     return row.price !== row.originalPrice ||
       row.minQty !== row.originalMinQty ||
-      row.maxQty !== row.originalMaxQty;
+      this.optionalQuantity(row.maxQty) !== this.optionalQuantity(row.originalMaxQty);
+  }
+
+  private optionalQuantity(value: number | string | null | undefined): number | null {
+    if (value == null || (typeof value === "string" && value.trim() === "")) {
+      return null;
+    }
+    return Number(value);
   }
 
   updateUomConversionsOnly(): void {
@@ -1046,6 +1076,7 @@ export class PriceComponent implements OnInit, OnDestroy {
         product_variant_id: this.hasVariants ? Number(row.productVariantId) : null,
         uom_id: Number(row.uomId || this.baseUomId),
         min_quantity: Number(row.minQty ?? 1),
+        max_quantity: this.optionalQuantity(row.maxQty),
         price: Number(row.price),
       }));
 
@@ -1071,6 +1102,7 @@ export class PriceComponent implements OnInit, OnDestroy {
           ? this.addProductService.updateProductPrice(existingId, {
               price: String(payload.price),
               min_quantity: String(payload.min_quantity),
+              max_quantity: payload.max_quantity === null ? null : String(payload.max_quantity),
               is_active: true,
             })
           : this.addProductService.postProductPrice(payload);
@@ -1221,6 +1253,30 @@ export class PriceComponent implements OnInit, OnDestroy {
         name: variant?.variant_name || "",
       }))
       .filter((variant) => variant.id > 0 && !!variant.name);
+    this.ensureSelectedEditVariant();
+  }
+
+  private ensureSelectedEditVariant(): void {
+    if (!this.isEditMode || !this.hasVariants) return;
+
+    const selectedExists = this.productVariants.some(
+      variant => variant.id === this.selectedEditVariantId
+    );
+    if (!selectedExists) {
+      const firstPricedVariant = this.pricingRows.find(
+        row => row.productVariantId !== null &&
+          this.productVariants.some(variant => variant.id === row.productVariantId)
+      )?.productVariantId;
+      this.selectedEditVariantId = firstPricedVariant ??
+        this.productVariants[0]?.id ??
+        null;
+    }
+
+    if (this.selectedEditVariantId !== null) {
+      this.pricingRows
+        .filter(row => !row.id && row.productVariantId === null)
+        .forEach(row => row.productVariantId = this.selectedEditVariantId);
+    }
   }
 
   private loadExistingPrices(): void {
@@ -1252,6 +1308,16 @@ export class PriceComponent implements OnInit, OnDestroy {
         isManualPrice: true,
       };
     });
+    if (!this.hasChosenEditVariant) {
+      const firstPricedVariant = this.pricingRows.find(
+        row => row.productVariantId !== null &&
+          this.productVariants.some(variant => variant.id === row.productVariantId)
+      )?.productVariantId;
+      if (firstPricedVariant !== undefined) {
+        this.selectedEditVariantId = firstPricedVariant;
+      }
+    }
+    this.ensureSelectedEditVariant();
     this.clearPricingErrors();
   }
 
