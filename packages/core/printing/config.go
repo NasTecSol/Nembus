@@ -11,6 +11,9 @@ type PrinterConfig struct {
 	// SerialPort is the COM port for serial connections (e.g. "COM3").
 	SerialPort string `json:"serial_port"`
 
+	// BaudRate is the serial baud rate (defaults to 9600 if zero).
+	BaudRate int `json:"baud_rate,omitempty"`
+
 	// NetworkIP is the printer's IP address for Ethernet/Wi-Fi printers.
 	NetworkIP string `json:"network_ip"`
 
