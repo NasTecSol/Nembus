@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { Store } from '@ngxs/store';
 import { Observable, of, Subscription } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -26,7 +27,7 @@ import { OrderQrService } from '../../../../../core/services/order-qr.service';
 @Component({
   selector: 'app-restaurant-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslateModule],
   templateUrl: './restaurant-checkout.component.html'
 })
 export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
@@ -47,9 +48,9 @@ export class RestaurantCheckoutComponent implements OnInit, OnDestroy {
   private pendingPosTransactionNumber: string | null = null;
 
   public paymentMethods = [
-    { id: 'cash', label: 'Cash', icon: 'fa-money-bill-wave', color: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400' },
-    { id: 'card', label: 'Credit / Debit Card', icon: 'fa-credit-card', color: 'bg-sky-500/20 border-sky-500/50 text-sky-400' },
-    { id: 'wallet', label: 'Mada / Apple Pay', icon: 'fa-mobile-alt', color: 'bg-purple-500/20 border-purple-500/50 text-purple-400' }
+    { id: 'cash', label: 'POS.RESTAURANT_CHECKOUT.CASH_LABEL', icon: 'fa-money-bill-wave', color: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400' },
+    { id: 'card', label: 'POS.RESTAURANT_CHECKOUT.CARD_LABEL', icon: 'fa-credit-card', color: 'bg-sky-500/20 border-sky-500/50 text-sky-400' },
+    { id: 'wallet', label: 'POS.RESTAURANT_CHECKOUT.WALLET_LABEL', icon: 'fa-mobile-alt', color: 'bg-purple-500/20 border-purple-500/50 text-purple-400' }
   ];
 
   constructor(
