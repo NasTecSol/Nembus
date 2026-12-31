@@ -15,6 +15,30 @@ interface VariantStockRow {
   sku: string;
   onHand: string;
   reorderLevel: string;
+  reorderQuantity: string;
+  maxStockLevel: string;
+}
+
+interface StockAdjustmentRow {
+  stockId: number | null;
+  variantId: number | null;
+  variantName: string;
+  sku: string;
+  storeId: number;
+  storageLocationId: number | null;
+  quantityOnHand: string;
+  quantityAvailable: string;
+  quantityAllocated: string;
+  countedOnHand: string | number;
+  reorderLevel: string | number;
+  reorderQuantity: string | number;
+  maxStockLevel: string | number;
+  originalReorderLevel: string;
+  originalReorderQuantity: string;
+  originalMaxStockLevel: string;
+  isAdjusting: boolean;
+  isSavingSettings: boolean;
+  errorMessage: string;
 }
 
 interface ProductVariantOption {
@@ -33,7 +57,9 @@ interface ProductVariantOption {
 })
 export class InventoryDetailComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Output() backStep = new EventEmitter<void>();
   @Input() isEditMode = false;
+  @Input() previousStepLabel = "Variants";
   apiUrl = environment.baseUrl;
   stores: { id: number; name: string }[] = [];
   storageLocations: { id: number; name: string }[] = [];
@@ -44,7 +70,10 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
   defaultVariantImage = "assets/images/products/image-1.png";
   productVariants: ProductVariantOption[] = [];
   variantStockRows: VariantStockRow[] = [];
+  stockAdjustmentRows: StockAdjustmentRow[] = [];
+  selectedEditVariantId: number | null = null;
   selectedVariantCards: ProductVariantOption[] = [];
+  private readonly locationNames = new Map<number, string>();
   private inventoryStockId: number | null = null;
   private originalInventorySignature: string | null = null;
   private originalSharedInventorySignature: string | null = null;
@@ -190,6 +219,11 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     this.errorMessage = "";
     this.successMessage = "";
 
+    if (this.isEditMode && this.stockAdjustmentRows.length > 0) {
+      this.errorMessage = "Use the row actions to save inventory changes.";
+      return;
+    }
+
     if (!this.inventoryPayload.store_id) {
       this.errorMessage = "Please select a store.";
       return;
@@ -233,14 +267,14 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
           storage_location_id: Number(this.inventoryPayload.storage_location_id),
           product_id: Number(this.inventoryPayload.product_id),
           product_variant_id: row.variantId,
-          max_stock_level: String(this.inventoryPayload.max_stock_level || "0"),
+          max_stock_level: String(row.maxStockLevel || this.inventoryPayload.max_stock_level || "0"),
           quantity_allocated: String(this.inventoryPayload.quantity_allocated || "0"),
           quantity_available: String(available),
           quantity_in_transit: String(this.inventoryPayload.quantity_in_transit || "0"),
           quantity_on_hand: String(row.onHand || "0"),
           quantity_on_order: String(this.inventoryPayload.quantity_on_order || "0"),
           reorder_level: String(row.reorderLevel || this.inventoryPayload.reorder_level || "0"),
-          reorder_quantity: String(this.inventoryPayload.reorder_quantity || "0"),
+          reorder_quantity: String(row.reorderQuantity || this.inventoryPayload.reorder_quantity || "0"),
         };
         const request = row.stockId
           ? this.addProductService.updateInventoryStock(row.stockId, payload)
@@ -318,6 +352,279 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     this.stepComplete.emit();
   }
 
+  adjustmentDelta(row: StockAdjustmentRow): string {
+    const current = this.parseStockQuantity(row.quantityOnHand, true);
+    const counted = this.parseStockQuantity(row.countedOnHand);
+    if (current === null || counted === null) return "—";
+    const delta = this.roundStockQuantity(counted - current);
+    return delta > 0
+      ? `+${this.formatStockQuantity(delta)}`
+      : this.formatStockQuantity(delta);
+  }
+
+  availableAfterCount(row: StockAdjustmentRow): string {
+    const counted = this.parseStockQuantity(row.countedOnHand);
+    const allocated = this.parseStockQuantity(row.quantityAllocated);
+    if (counted === null || allocated === null || counted < allocated) return "—";
+    return this.formatStockQuantity(this.roundStockQuantity(counted - allocated));
+  }
+
+  hasStockSettingsChanges(row: StockAdjustmentRow): boolean {
+    return (
+      this.quantityHasChanged(row.reorderLevel, row.originalReorderLevel) ||
+      this.quantityHasChanged(
+        row.reorderQuantity,
+        row.originalReorderQuantity,
+      ) ||
+      this.quantityHasChanged(row.maxStockLevel, row.originalMaxStockLevel)
+    );
+  }
+
+  applyStockAdjustment(row: StockAdjustmentRow): void {
+    row.errorMessage = "";
+    if (row.isAdjusting) return;
+    if (!row.stockId) {
+      row.errorMessage = "This stock row cannot be adjusted because it has no ID.";
+      return;
+    }
+
+    const currentOnHand = this.parseStockQuantity(row.quantityOnHand, true);
+    const currentAvailable = this.parseStockQuantity(
+      row.quantityAvailable,
+      true,
+    );
+    const allocated = this.parseStockQuantity(row.quantityAllocated);
+    const counted = this.parseStockQuantity(row.countedOnHand);
+    if (
+      currentOnHand === null ||
+      currentAvailable === null ||
+      allocated === null ||
+      counted === null
+    ) {
+      row.errorMessage = "Enter valid quantities with no more than 3 decimal places.";
+      return;
+    }
+    if (counted < allocated) {
+      row.errorMessage = "Counted on-hand cannot be less than allocated stock.";
+      return;
+    }
+
+    const newAvailable = this.roundStockQuantity(counted - allocated);
+    const onHandDelta = this.roundStockQuantity(counted - currentOnHand);
+    const availableDelta = this.roundStockQuantity(
+      newAvailable - currentAvailable,
+    );
+    if (onHandDelta === 0) {
+      row.countedOnHand = this.formatStockQuantity(currentOnHand);
+      return;
+    }
+
+    row.isAdjusting = true;
+    this.addProductService
+      .adjustInventoryStock(row.stockId, {
+        quantity_on_hand_delta: this.formatStockQuantity(onHandDelta),
+        quantity_available_delta: this.formatStockQuantity(availableDelta),
+      })
+      .subscribe({
+        next: (response: any) => {
+          const updated = response?.data ?? response;
+          row.quantityOnHand = this.responseQuantity(
+            updated?.quantity_on_hand,
+            counted,
+          );
+          row.quantityAvailable = this.responseQuantity(
+            updated?.quantity_available,
+            newAvailable,
+          );
+          row.quantityAllocated = this.responseQuantity(
+            updated?.quantity_allocated,
+            allocated,
+          );
+          row.countedOnHand = row.quantityOnHand;
+          row.isAdjusting = false;
+          this.toasty.success("Stock adjustment applied.");
+        },
+        error: (error) => {
+          row.isAdjusting = false;
+          row.errorMessage =
+            error?.error?.message || "Failed to adjust stock. Please try again.";
+          this.toasty.error(row.errorMessage);
+        },
+      });
+  }
+
+  saveStockSettings(row: StockAdjustmentRow): void {
+    row.errorMessage = "";
+    if (!row.stockId || row.isSavingSettings) return;
+
+    const reorderLevel = this.parseStockQuantity(row.reorderLevel);
+    const reorderQuantity = this.parseStockQuantity(row.reorderQuantity);
+    const maxStockLevel = this.parseStockQuantity(row.maxStockLevel);
+    if (
+      reorderLevel === null ||
+      reorderQuantity === null ||
+      maxStockLevel === null
+    ) {
+      row.errorMessage = "Enter valid stock settings with no more than 3 decimal places.";
+      return;
+    }
+    if (!this.hasStockSettingsChanges(row)) return;
+
+    row.isSavingSettings = true;
+    this.addProductService
+      .updateInventoryStock(row.stockId, {
+        reorder_level: this.formatStockQuantity(reorderLevel),
+        reorder_quantity: this.formatStockQuantity(reorderQuantity),
+        max_stock_level: this.formatStockQuantity(maxStockLevel),
+      })
+      .subscribe({
+        next: () => {
+          row.originalReorderLevel = row.reorderLevel =
+            this.formatStockQuantity(reorderLevel);
+          row.originalReorderQuantity = row.reorderQuantity =
+            this.formatStockQuantity(reorderQuantity);
+          row.originalMaxStockLevel = row.maxStockLevel =
+            this.formatStockQuantity(maxStockLevel);
+          row.isSavingSettings = false;
+          this.toasty.success("Stock settings saved.");
+        },
+        error: (error) => {
+          row.isSavingSettings = false;
+          row.errorMessage =
+            error?.error?.message || "Failed to save stock settings.";
+          this.toasty.error(row.errorMessage);
+        },
+      });
+  }
+
+  get totalAvailableAfter(): string {
+    if (this.isEditMode && this.stockAdjustmentRows.length > 0) {
+      const total = this.stockAdjustmentRows.reduce(
+        (sum, row) => sum + (Number(this.availableAfterCount(row)) || 0),
+        0
+      );
+      return this.formatStockQuantity(total);
+    }
+    if (this.hasVariants && this.variantStockRows.length > 0) {
+      const total = this.variantStockRows.reduce(
+        (sum, row) => sum + (Number(row.onHand) || 0),
+        0
+      );
+      return this.formatStockQuantity(total);
+    }
+    return String(this.inventoryPayload.quantity_on_hand || "0");
+  }
+
+  get hasAnyEditAdjustmentOrSettings(): boolean {
+    return this.stockAdjustmentRows.some(
+      row =>
+        !!row.stockId &&
+        (this.adjustmentDelta(row) !== "0" || this.hasStockSettingsChanges(row))
+    );
+  }
+
+  get visibleStockAdjustmentRows(): StockAdjustmentRow[] {
+    if (!this.hasVariants) return this.stockAdjustmentRows;
+    if (this.selectedEditVariantId === null) return [];
+    return this.stockAdjustmentRows.filter(
+      row => row.variantId === this.selectedEditVariantId
+    );
+  }
+
+  get isSavingAnyAdjustment(): boolean {
+    return this.stockAdjustmentRows.some(row => row.isAdjusting || row.isSavingSettings);
+  }
+
+  saveAllAdjustments(): void {
+    this.stockAdjustmentRows.forEach(row => {
+      if (!row.stockId) return;
+      if (this.adjustmentDelta(row) !== "0") {
+        this.applyStockAdjustment(row);
+      }
+      if (this.hasStockSettingsChanges(row)) {
+        this.saveStockSettings(row);
+      }
+    });
+  }
+
+  storeName(storeId: number): string {
+    return this.stores.find((store) => store.id === storeId)?.name ??
+      `Store ${storeId}`;
+  }
+
+  locationName(locationId: number | null): string {
+    if (locationId === null) return "No location";
+    return this.locationNames.get(locationId) ?? `Location ${locationId}`;
+  }
+
+  private parseStockQuantity(
+    value: string | number,
+    allowNegative = false,
+  ): number | null {
+    const raw = String(value).trim();
+    const pattern = allowNegative
+      ? /^-?\d+(?:\.\d{1,3})?$/
+      : /^\d+(?:\.\d{1,3})?$/;
+    if (!pattern.test(raw)) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private quantityHasChanged(
+    current: string | number,
+    original: string,
+  ): boolean {
+    const currentQuantity = this.parseStockQuantity(current);
+    const originalQuantity = this.parseStockQuantity(original);
+    return (
+      currentQuantity === null ||
+      originalQuantity === null ||
+      currentQuantity !== originalQuantity
+    );
+  }
+
+  private roundStockQuantity(value: number): number {
+    return Math.round((value + Number.EPSILON) * 1000) / 1000;
+  }
+
+  private formatStockQuantity(value: number): string {
+    const rounded = this.roundStockQuantity(value);
+    return String(Object.is(rounded, -0) ? 0 : rounded);
+  }
+
+  private responseQuantity(value: unknown, fallback: number): string {
+    const parsed = Number(value);
+    return this.formatStockQuantity(
+      Number.isFinite(parsed) ? parsed : fallback,
+    );
+  }
+
+  private loadStockLocationNames(rows: any[]): void {
+    const storeIds = Array.from(
+      new Set(rows.map((row) => Number(row.store_id)).filter((id) => id > 0)),
+    );
+    for (const storeId of storeIds) {
+      this.http
+        .get<any>(`${this.apiUrl}/api/stores/${storeId}/storage-locations`)
+        .subscribe({
+          next: (response) => {
+            for (const location of response?.data ?? []) {
+              const locationId = Number(location.id);
+              if (locationId > 0) {
+                this.locationNames.set(locationId, location.name);
+              }
+            }
+          },
+          error: (error) => {
+            console.error(
+              `Failed to load storage locations for store ${storeId}:`,
+              error,
+            );
+          },
+        });
+    }
+  }
+
   private loadCreatedVariants(): void {
     const variants = this.addProductService.getCreatedProductVariants() || [];
     this.productVariants = variants
@@ -335,6 +642,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
 
     if (!this.hasVariants) {
       this.inventoryPayload.product_variant_id = null;
+      this.selectedEditVariantId = null;
       this.variantStockRows = [];
       return;
     }
@@ -351,6 +659,8 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         sku: variant.variant_sku,
         onHand: existing?.onHand ?? "0",
         reorderLevel: existing?.reorderLevel ?? "0",
+        reorderQuantity: existing?.reorderQuantity ?? "0",
+        maxStockLevel: existing?.maxStockLevel ?? "0",
       };
     });
 
@@ -360,6 +670,7 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       this.inventoryPayload.product_variant_id = null;
     }
 
+    this.ensureSelectedEditVariant();
     this.syncSelectedVariantCards();
 
     if (stillExists) {
@@ -371,6 +682,51 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
     const rows = Array.isArray(inventory) ? inventory : [];
     if (!rows.length) {
       return;
+    }
+
+    this.stockAdjustmentRows = rows.map((row: any) => {
+      const variantId =
+        row.product_variant_id == null ? null : Number(row.product_variant_id);
+      const variant = this.productVariants.find(
+        (item) => item.id === variantId,
+      );
+      const reorderLevel = String(row.reorder_level ?? 0);
+      const reorderQuantity = String(row.reorder_quantity ?? 0);
+      const maxStockLevel = String(row.max_stock_level ?? 0);
+      return {
+        stockId: Number(row.stock_id ?? row.id) || null,
+        variantId,
+        variantName: variant?.variant_name ?? "Product",
+        sku: variant?.variant_sku ?? "",
+        storeId: Number(row.store_id) || 0,
+        storageLocationId:
+          row.storage_location_id == null
+            ? null
+            : Number(row.storage_location_id),
+        quantityOnHand: String(row.quantity_on_hand ?? 0),
+        quantityAvailable: String(row.quantity_available ?? 0),
+        quantityAllocated: String(row.quantity_allocated ?? 0),
+        countedOnHand: String(row.quantity_on_hand ?? 0),
+        reorderLevel,
+        reorderQuantity,
+        maxStockLevel,
+        originalReorderLevel: reorderLevel,
+        originalReorderQuantity: reorderQuantity,
+        originalMaxStockLevel: maxStockLevel,
+        isAdjusting: false,
+        isSavingSettings: false,
+        errorMessage: "",
+      };
+    });
+    const firstStockVariantId = this.stockAdjustmentRows.find(
+      row => row.variantId !== null
+    )?.variantId;
+    if (firstStockVariantId !== undefined) {
+      this.selectedEditVariantId = firstStockVariantId;
+    }
+    this.ensureSelectedEditVariant();
+    if (this.isEditMode) {
+      this.loadStockLocationNames(rows);
     }
 
     const first = rows[0];
@@ -400,6 +756,8 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
         sku: variant.variant_sku,
         onHand: String(row?.quantity_on_hand ?? 0),
         reorderLevel: String(row?.reorder_level ?? 0),
+        reorderQuantity: String(row?.reorder_quantity ?? 0),
+        maxStockLevel: String(row?.max_stock_level ?? 0),
       };
     });
     this.originalInventorySignature = this.getSingleInventorySignature();
@@ -411,9 +769,32 @@ export class InventoryDetailComponent implements OnInit, OnDestroy {
       }
     });
 
-    if (this.inventoryPayload.store_id) {
+    if (
+      (!this.isEditMode || !this.stockAdjustmentRows.length) &&
+      this.inventoryPayload.store_id
+    ) {
       this.loadExistingStorageLocations(this.inventoryPayload.store_id, this.inventoryPayload.storage_location_id);
     }
+  }
+
+  private ensureSelectedEditVariant(): void {
+    if (!this.hasVariants) {
+      this.selectedEditVariantId = null;
+      return;
+    }
+
+    const selectedExists = this.productVariants.some(
+      variant => variant.id === this.selectedEditVariantId
+    );
+    if (selectedExists) return;
+
+    const firstStockVariant = this.stockAdjustmentRows.find(
+      row => row.variantId !== null &&
+        this.productVariants.some(variant => variant.id === row.variantId)
+    )?.variantId;
+    this.selectedEditVariantId = firstStockVariant ??
+      this.productVariants[0]?.id ??
+      null;
   }
 
   private hasSharedInventoryChanges(): boolean {

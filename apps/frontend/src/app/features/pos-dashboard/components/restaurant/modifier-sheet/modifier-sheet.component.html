@@ -8,10 +8,10 @@
         <div class="flex items-center gap-2">
           <h2 class="text-lg font-bold text-gray-900">{{ item.name || item.short_name }}</h2>
           <span *ngIf="item.item_type === 'combo'" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800">
-            Combo Deal
+            {{ 'POS.MODIFIERS.COMBO_DEAL' | translate }}
           </span>
         </div>
-        <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">{{ item.description || 'Customize your item options' }}</p>
+        <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">{{ item.description || ('POS.MODIFIERS.CUSTOMIZE_OPTIONS' | translate) }}</p>
       </div>
       <button 
         (click)="onCancel()"
@@ -67,14 +67,14 @@
                 +{{ currencyService.currency() }} {{ comp.price_adjustment }}
               </span>
               <span *ngIf="!comp.price_adjustment || +comp.price_adjustment === 0" class="text-[10px] text-gray-400 font-medium shrink-0">
-                Included
+                {{ 'POS.MODIFIERS.INCLUDED' | translate }}
               </span>
             </div>
           </div>
 
           <p *ngIf="!group.isSingle" class="text-[10px] text-amber-800/70 font-medium mt-2">
-            {{ group.selectedCount }} of {{ group.max }} selected
-            <span *ngIf="group.min > 0"> (minimum {{ group.min }})</span>
+            {{ 'POS.MODIFIERS.SELECTED_COUNT' | translate:{ count: group.selectedCount, max: group.max } }}
+            <span *ngIf="group.min > 0"> {{ 'POS.MODIFIERS.MIN_COUNT' | translate:{ min: group.min } }}</span>
           </p>
         </div>
       </div>
@@ -89,20 +89,20 @@
               <h3 class="text-xs font-bold text-gray-900 uppercase tracking-wider">{{ group.name }}</h3>
               <span *ngIf="group.selection_type === 'required' || (group.min_selections && group.min_selections > 0)"
                     class="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-rose-50 text-rose-700 border border-rose-200">
-                Required
+                {{ 'POS.MODIFIERS.REQUIRED' | translate }}
               </span>
               <span *ngIf="group.selection_type !== 'required' && (!group.min_selections || group.min_selections === 0)"
                     class="px-2 py-0.5 rounded text-[9px] font-medium bg-gray-100 text-gray-600">
-                Optional
+                {{ 'POS.MODIFIERS.OPTIONAL' | translate }}
               </span>
             </div>
             
             <span class="text-[11px] text-gray-400 font-medium">
               <ng-container *ngIf="group.selection_type === 'required' || group.max_selections === 1">
-                Select 1
+                {{ 'POS.MODIFIERS.SELECT_ONE' | translate }}
               </ng-container>
               <ng-container *ngIf="group.max_selections && group.max_selections > 1">
-                Up to {{ group.max_selections }}
+                {{ 'POS.MODIFIERS.UP_TO' | translate:{ max: group.max_selections } }}
               </ng-container>
             </span>
           </div>
@@ -149,11 +149,11 @@
 
       <!-- SECTION 3: Special Instructions / Kitchen Notes -->
       <div class="pt-2">
-        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Special Instructions / Kitchen Notes</h3>
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{{ 'POS.MODIFIERS.SPECIAL_NOTES' | translate }}</h3>
         <textarea 
           [(ngModel)]="notes"
           rows="2"
-          placeholder="e.g. Extra sauce, no onions, well done, allergy alert..."
+          [placeholder]="'POS.MODIFIERS.NOTES_PLACEHOLDER' | translate"
           class="w-full rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-800 placeholder-gray-400 focus:border-primary focus:bg-white focus:outline-none transition-colors">
         </textarea>
       </div>
@@ -192,7 +192,7 @@
       <button 
         (click)="onCancel()"
         class="w-1/3 rounded-xl border border-gray-200 bg-white py-3 text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors">
-        Cancel
+        {{ 'POS.MODIFIERS.CANCEL' | translate }}
       </button>
       <button 
         (click)="onConfirm()"
@@ -200,7 +200,7 @@
         [class.opacity-50]="!isValid"
         [class.cursor-not-allowed]="!isValid"
         class="w-2/3 rounded-xl bg-primary py-3 text-xs font-bold text-white hover:bg-primary/90 shadow-md transition-all flex items-center justify-center gap-2">
-        <span>Add to Order</span>
+        <span>{{ 'POS.MODIFIERS.ADD_TO_ORDER' | translate }}</span>
         <span class="font-extrabold text-sm">• {{ currencyService.currency() }} {{ grandTotal.toFixed(2) }}</span>
       </button>
     </div>

@@ -39,7 +39,9 @@ export class ItemDetailComponent implements OnInit {
   @Input() section: "basics" | "catalog" | "all" = "all";
   @Input() showActions = true;
   @Input() isEditMode = false;
+  @Input() nextStepLabel = "Variants";
   @Output() stepComplete = new EventEmitter<void>();
+  @Output() cancelStep = new EventEmitter<void>();
   public isTyping: boolean = false;
   public hasVariants: boolean = true;
   apiUrl = environment.baseUrl;
@@ -348,7 +350,34 @@ export class ItemDetailComponent implements OnInit {
     return this.addProductService.getHasVariants();
   }
 
+  get skuValue(): string {
+    return (this.addProductService.getPayload()?.sku || '').toString();
+  }
+
+  onSkuChange(value: string): void {
+    this.addProductService.setField('sku', (value || '').trim().toUpperCase());
+  }
+
+  get isActiveInCatalog(): boolean {
+    return this.addProductService.getPayload()?.is_active !== false;
+  }
+
+  onActiveChange(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.addProductService.setField('is_active', checked);
+  }
+
+  get selectedOrganizationName(): string {
+    const found = this.stores.find(s => Number(s.id) === Number(this.selectedStoreId));
+    return found?.name || 'Default organization';
+  }
+
   onNext(): void {
+    if (this.isEditMode) {
+      this.stepComplete.emit();
+      return;
+    }
+
     const payload = this.addProductService.getPayload();
     if (!payload?.organization_id) {
       this.toasty.error('Please select an organization before submitting.');
