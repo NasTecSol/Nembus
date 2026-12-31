@@ -192,25 +192,18 @@
                     ></span>
                     <div>
                       <strong>{{
-                        policy.name || domainFor(policy.domain).name
-                          | approvalTranslate
+                        domainFor(policy.domain).name | approvalTranslate
                       }}</strong>
-                      <small class="policy-meta"
-                        >{{ policy.domain }} · {{ policy.action }}</small
-                      >
+                      <small class="policy-meta">{{ policy.action }}</small>
                     </div>
                   </div>
                 </td>
                 <td>
                   <span
+                    *ngIf="!policy.requiresApproval"
                     class="mode-badge"
-                    [class.threshold]="!policy.requiresApproval"
-                    >{{
-                      (policy.requiresApproval
-                        ? "Mandatory"
-                        : "APPROVALS.APPROVAL_NOT_REQUIRED"
-                      ) | approvalTranslate
-                    }}</span
+                    [class.threshold]="true"
+                    >{{ "APPROVALS.APPROVAL_NOT_REQUIRED" | approvalTranslate }}</span
                   >
                   <div *ngIf="ruleChips(policy) as chips" class="rule-chips">
                     <span *ngFor="let chip of chips" class="rule-chip">{{

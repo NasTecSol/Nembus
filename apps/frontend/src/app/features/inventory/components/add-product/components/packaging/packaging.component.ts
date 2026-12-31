@@ -30,6 +30,7 @@ interface VariantRow {
 })
 export class PackagingComponent implements OnInit, OnDestroy {
   @Output() stepComplete = new EventEmitter<void>();
+  @Output() backStep = new EventEmitter<void>();
   @Input() isEditMode = false;
   readonly attributePresets = ["Size", "Color", "Flavor", "Weight"];
   newAttributeName = "";
@@ -74,6 +75,19 @@ export class PackagingComponent implements OnInit, OnDestroy {
 
   get productName(): string {
     return (this.addProductService.getPayload()?.name || "Product").trim();
+  }
+
+  getVariantAttributeValues(variant: VariantRow): string[] {
+    const attrs = variant?.attributes || {};
+    if (this.attributes.length > 0) {
+      const ordered = this.attributes
+        .map(attr => attrs[attr.name])
+        .filter((val): val is string => typeof val === "string" && val.trim().length > 0);
+      if (ordered.length > 0) {
+        return ordered;
+      }
+    }
+    return Object.values(attrs).filter((val): val is string => typeof val === "string" && val.trim().length > 0);
   }
 
   get combinationCount(): number {
