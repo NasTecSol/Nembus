@@ -21,6 +21,9 @@ func DomainPermissions() []PermissionTemplate {
 		{Code: "tax:manage", Name: "Manage Tax Categories", Description: "Configure VAT and tax rules"},
 		{Code: "payments:manage", Name: "Manage Payment Terms", Description: "Configure payment terms and methods"},
 		{Code: "users:enroll", Name: "Enroll Biometrics", Description: "Enroll biometric templates for users"},
+		{Code: "manufacturing_specs:view", Name: "View Manufacturing Specs", Description: "View and review spec templates and work orders", MasterOnly: false},
+		{Code: "work_order_management", Name: "Manage Work Orders", Description: "Create, update and transition work orders", MasterOnly: false},
+		{Code: "spec_approval", Name: "Approve Spec Changes", Description: "Approve or reject specification changes", MasterOnly: false},
 	}
 	return append(perms, moduleCRUDPermissions()...)
 }
@@ -60,6 +63,11 @@ func baseUOMs(profile ProfileCode) []UOMTemplate {
 		{Key: "uom.g", Code: "G", Name: "Gram", UOMType: "weight", DecimalPlaces: 2},
 		{Key: "uom.l", Code: "L", Name: "Liter", UOMType: "volume", DecimalPlaces: 3},
 		{Key: "uom.ml", Code: "ML", Name: "Milliliter", UOMType: "volume", DecimalPlaces: 2},
+		{Key: "uom.pcs", Code: "PCS", Name: "Pieces", UOMType: "unit", DecimalPlaces: 0},
+		{Key: "uom.set3", Code: "SET3", Name: "Set of 3", UOMType: "unit", DecimalPlaces: 0},
+		{Key: "uom.mtr", Code: "MTR", Name: "Meter", UOMType: "length", DecimalPlaces: 2},
+		{Key: "uom.yrd", Code: "YRD", Name: "Yard", UOMType: "length", DecimalPlaces: 2},
+		{Key: "uom.roll", Code: "ROLL", Name: "Roll", UOMType: "packaging", DecimalPlaces: 0},
 	}
 	switch {
 	case hasModule(profile, "wholesale"), profile == ProfilePharmacy:
@@ -70,6 +78,10 @@ func baseUOMs(profile ProfileCode) []UOMTemplate {
 		return []UOMTemplate{all[0], all[1], all[3], all[5], all[6], all[7], all[8]}
 	case profile == ProfileClothingGarment:
 		return []UOMTemplate{all[0], all[1], all[3], all[4]}
+	case hasModule(profile, "manufacturing_specs") || profile == ProfileApparelBespokeAtelier:
+		// Apparel/bespoke atelier needs length/UOMs for measurements.
+		// UOMs: EA, BOX, PACK, PCS, SET3, MTR, YRD, ROLL (aligned with requirement)
+		return []UOMTemplate{all[0], all[1], all[3], all[9], all[10], all[11], all[12], all[13]}
 	default:
 		return []UOMTemplate{all[0], all[1], all[3], all[4], all[5]}
 	}
@@ -111,9 +123,12 @@ func basePolicyDefinitions() []PolicyDefinitionTemplate {
 		{Key: "pos.allow_negative_stock", Domain: "inventory", Name: "Allow Negative Stock", Description: "Permit POS sales when on-hand stock is zero", ValueType: "boolean", DefaultValue: true, OverrideLevel: "store"},
 		{Key: "pricing.max_cashier_discount_pct", Domain: "pricing", Name: "Max Cashier Discount %", Description: "Maximum line discount a cashier can apply without approval", ValueType: "number", DefaultValue: 20, OverrideLevel: "store"},
 		{Key: "pos.require_shift_open", Domain: "pos", Name: "Require Open Shift", Description: "Require an open cashier shift before checkout", ValueType: "boolean", DefaultValue: false, OverrideLevel: "store"},
-		{Key: "zatca.reporting_mode", Domain: "zatca", Name: "ZATCA Reporting Mode", Description: "disabled, simulation, or production", ValueType: "string", DefaultValue: "disabled", OverrideLevel: "org"},
-		{Key: "sap.sync_enabled", Domain: "sap", Name: "SAP Sync Enabled", Description: "Enable SAP invoice/document staging", ValueType: "boolean", DefaultValue: false, OverrideLevel: "org"},
 		{Key: "pos.allowed_payment_methods", Domain: "pos", Name: "Allowed Payment Methods", Description: "Payment methods enabled at POS checkout", ValueType: "json", DefaultValue: []string{"cash", "card", "split", "credit"}, OverrideLevel: "store"},
+		{Key: "manufacturing.spec_approval_required", Domain: "manufacturing_specs", Name: "Spec Approval Required", Description: "Require supervisor approval for spec changes", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "hold_mixed_order_until_production_complete", Domain: "manufacturing_specs", Name: "Hold Mixed Order Until Production Complete", Description: "Hold mixed orders until production is complete", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "allow_custom_specs", Domain: "manufacturing_specs", Name: "Allow Custom Specs", Description: "Allow custom specification values beyond template defaults", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "allow_decimal_quantity_on_raw_materials", Domain: "manufacturing_specs", Name: "Allow Decimal Quantity On Raw Materials", Description: "Allow fractional quantities when receiving raw materials", ValueType: "boolean", DefaultValue: true, OverrideLevel: "org"},
+		{Key: "cogs_posting_mode", Domain: "accounting", Name: "COGS Posting Mode", Description: "Periodic or perpetual COGS posting mode", ValueType: "string", DefaultValue: "periodic_stock_count", OverrideLevel: "org"},
 	}
 }
 
@@ -134,6 +149,11 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 			Condition: map[string]any{"allow_negative": true}, Action: "allow",
 			RequiredPermission: "inventory:access", TargetRoleCode: "cashier", IsEnabled: true,
 		},
+		{
+			Key: "rule.spec_approval", Domain: "manufacturing_specs", Resource: "spec_template",
+			Condition: map[string]any{"requires_approval": true}, Action: "require_approval",
+			RequiredPermission: "manufacturing_specs:view", TargetRoleCode: "manager", IsEnabled: true,
+		},
 	}
 	if hasModule(profile, "purchasing") {
 		rules = append(rules, PolicyRuleTemplate{
@@ -142,11 +162,17 @@ func basePolicyRules(profile ProfileCode) []PolicyRuleTemplate {
 			RequiredPermission: "approvals:review", TargetRoleCode: "approver", IsEnabled: true,
 		})
 	}
+	if hasModule(profile, "manufacturing_specs") {
+		rules = append(rules, PolicyRuleTemplate{
+			Key: "rule.decimal_quantity", Domain: "manufacturing_specs", Resource: "raw_material_quantity",
+			Condition: map[string]any{"max_decimal": 2}, Action: "allow",
+			RequiredPermission: "manufacturing_specs:view", TargetRoleCode: "karigar", IsEnabled: true,
+		})
+	}
 	return rules
 }
 
 func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
-	sapEnabled := hasModule(profile, "wholesale")
 	poApproval := hasModule(profile, "purchasing")
 	return []ApprovalPolicyTemplate{
 		{
@@ -171,12 +197,6 @@ func baseApprovalPolicies(profile ProfileCode) []ApprovalPolicyTemplate {
 			RequiredPermission: "approvals:review", ApproverRoleCode: "approver",
 			Rules: map[string]any{"threshold_amount": 5000},
 		},
-		{
-			Key: "approval.sap_invoice", Domain: "sap_invoice", Action: "submit",
-			IsEnabled: sapEnabled, RequiresApproval: sapEnabled,
-			RequiredPermission: "approvals:review", ApproverRoleCode: "accountant",
-			Rules: map[string]any{"gate_posting": sapEnabled},
-		},
 	}
 }
 
@@ -187,8 +207,6 @@ func baseNotificationEventTypes() []NotificationEventTypeTemplate {
 		{Key: "evt.low_stock", ID: "inventory.low_stock", Category: "inventory", Description: "Item stock fell below reorder point"},
 		{Key: "evt.sync_failure", ID: "sync.failure", Category: "system", Description: "POS or edge sync failed"},
 		{Key: "evt.shift_closed", ID: "shift.closed", Category: "pos", Description: "Cashier shift closed"},
-		{Key: "evt.zatca_failure", ID: "zatca.failure", Category: "zatca", Description: "ZATCA invoice reporting or clearance failed"},
-		{Key: "evt.sap_quarantine", ID: "sap.quarantine", Category: "sap", Description: "SAP document moved to quarantine"},
 		{Key: "evt.pos_receipt", ID: "pos.receipt", Category: "pos", Description: "POS sale receipt generated"},
 	}
 }
@@ -209,8 +227,6 @@ func baseNotificationTemplates() []NotificationTemplateDef {
 		{Key: "tpl.low_stock.en", EventTypeID: "inventory.low_stock", ChannelType: "in_app", Locale: "en", SubjectTemplate: "Low stock alert: {{sku}}", BodyTemplate: "Product {{sku}} is below minimum stock level."},
 		{Key: "tpl.sync_fail.en", EventTypeID: "sync.failure", ChannelType: "in_app", Locale: "en", SubjectTemplate: "Sync failure on {{terminal}}", BodyTemplate: "Synchronization failed: {{error}}."},
 		{Key: "tpl.shift_closed.en", EventTypeID: "shift.closed", ChannelType: "in_app", Locale: "en", SubjectTemplate: "Shift closed: {{store}}", BodyTemplate: "Cashier shift closed at {{store}}."},
-		{Key: "tpl.zatca_fail.en", EventTypeID: "zatca.failure", ChannelType: "in_app", Locale: "en", SubjectTemplate: "ZATCA submission failed", BodyTemplate: "Invoice {{invoice}} failed ZATCA validation."},
-		{Key: "tpl.sap_quar.en", EventTypeID: "sap.quarantine", ChannelType: "in_app", Locale: "en", SubjectTemplate: "SAP document quarantined", BodyTemplate: "Document {{doc_id}} requires SAP review."},
 		{Key: "tpl.pos_receipt.en", EventTypeID: "pos.receipt", ChannelType: "in_app", Locale: "en", SubjectTemplate: "POS Receipt {{order_no}}", BodyTemplate: "Sale {{order_no}} completed."},
 	}
 }
@@ -222,46 +238,30 @@ func baseNotificationRules(profile ProfileCode) []NotificationRuleTemplate {
 		{Key: "nrule.shift_closed", EventTypeID: "shift.closed", AudienceType: "role", TargetRoleCode: "manager", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 		{Key: "nrule.pos_receipt", EventTypeID: "pos.receipt", AudienceType: "role", TargetRoleCode: "tenant_admin", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true},
 	}
-	if hasModule(profile, "wholesale") {
-		rules = append(rules, NotificationRuleTemplate{
-			Key: "nrule.sap_quarantine", EventTypeID: "sap.quarantine", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
-		})
-	}
-	if hasModule(profile, "zatca") {
-		rules = append(rules, NotificationRuleTemplate{
-			Key: "nrule.zatca_failure", EventTypeID: "zatca.failure", AudienceType: "role", TargetRoleCode: "accountant", Channels: []string{"in_app"}, Conditions: map[string]any{}, IsActive: true,
-		})
-	}
 	return rules
 }
 
 // baseTaxCategories returns the §2A tax defaults. Every profile ships the
-// Saudi 15% standard VAT rate (ZATCA Phase 2 baseline); ZATCA-enabled profiles
-// additionally get the VAT-inclusive category used by B2C receipts.
+// standard 15%/0%/exempt categories; ZATCA-entitled tenants additionally get
+// the VAT-inclusive category (see DomainBundleForProfileWithIntegrations).
 func baseTaxCategories(profile ProfileCode) []TaxCategoryTemplate {
-	cats := []TaxCategoryTemplate{
+	return []TaxCategoryTemplate{
 		{Key: "tax.vat15", Code: "VAT15", Name: "Standard VAT 15%", TaxRate: 15.00, IsInclusive: false},
 		{Key: "tax.vat0", Code: "VAT0", Name: "Zero-Rated VAT 0%", TaxRate: 0.00, IsInclusive: false},
 		{Key: "tax.exempt", Code: "EXEMPT", Name: "Tax Exempt", TaxRate: 0.00, IsInclusive: false},
 	}
-	if isZatcaReady(profile) {
+}
+
+// baseTaxCategoriesWithIntegrations appends ZATCA-only tax categories when the
+// ZATCA IntegrationPack is explicitly enabled for the tenant.
+func baseTaxCategoriesWithIntegrations(profile ProfileCode, enabled map[string]bool) []TaxCategoryTemplate {
+	cats := baseTaxCategories(profile)
+	if enabled[IntegrationPackZATCA] {
 		cats = append(cats, TaxCategoryTemplate{
 			Key: "tax.vat15_incl", Code: "VAT15-INCL", Name: "Standard VAT 15% (Inclusive)", TaxRate: 15.00, IsInclusive: true,
 		})
 	}
 	return cats
-}
-
-// isZatcaReady reports whether a profile ships ZATCA Phase 2 e-invoicing
-// defaults (integrations.zatca = true), which adds the VAT-inclusive tax
-// category used for B2C receipts alongside the standard 15% rate.
-func isZatcaReady(profile ProfileCode) bool {
-	p, ok := Profiles[profile]
-	if !ok {
-		return false
-	}
-	integrations, ok := p.Metadata["integrations"].(map[string]bool)
-	return ok && integrations["zatca"]
 }
 
 func basePaymentTerms() []PaymentTermTemplate {
@@ -280,12 +280,29 @@ func basePrintTemplates() []PrintTemplateDef {
 	}
 }
 
+// baseRoleTemplates returns the base role templates with every opt-in
+// integration pack disabled (strict opt-in default).
 func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
+	return baseRoleTemplatesWithIntegrations(profile, map[string]bool{})
+}
+
+func baseRoleTemplatesWithIntegrations(profile ProfileCode, enabled map[string]bool) []RoleTemplate {
+	allowed := make(map[string]bool)
+	for c := range ModuleCodeSet(profile) {
+		allowed[c] = true
+	}
+	for _, pack := range IntegrationPackOrder() {
+		if !enabled[pack] {
+			continue
+		}
+		for _, m := range PackModuleCodes(pack) {
+			allowed[m] = true
+		}
+	}
 	modPerms := func(mods ...string) []string {
-		allowed := ModuleCodeSet(profile)
 		out := make([]string, 0, len(mods))
 		for _, m := range mods {
-			if _, ok := allowed[m]; ok {
+			if allowed[m] && integrationModuleEnabledFor(m, enabled) {
 				out = append(out, m+":access")
 			}
 		}
@@ -294,21 +311,37 @@ func baseRoleTemplates(profile ProfileCode) []RoleTemplate {
 
 	adminPerms := make([]string, 0, 32)
 	for _, m := range Profiles[profile].ModuleCodes {
-		adminPerms = append(adminPerms, m+":access")
-	}
-	for _, p := range DomainPermissions() {
-		if !p.MasterOnly {
-			adminPerms = append(adminPerms, p.Code)
+		if integrationModuleEnabledFor(m, enabled) {
+			adminPerms = append(adminPerms, m+":access")
 		}
 	}
+	for _, pack := range IntegrationPackOrder() {
+		if !enabled[pack] {
+			continue
+		}
+		for _, m := range PackModuleCodes(pack) {
+			adminPerms = append(adminPerms, m+":access")
+		}
+	}
+	for _, p := range DomainPermissions() {
+		if p.MasterOnly {
+			continue
+		}
+		if !integrationPermissionEnabledFor(p.Code, enabled) {
+			continue
+		}
+		adminPerms = append(adminPerms, p.Code)
+	}
 
+	karigarPerms := append(modPerms("dashboard", "stores", "products", "inventory", "manufacturing_specs"), "manufacturing_specs:view", "work_order_management", "spec_approval")
 	return []RoleTemplate{
 		{Key: "role.tenant_admin", Code: "tenant_admin", Name: "Tenant Administrator", Description: "Full tenant access", IsSystemRole: true, Permissions: adminPerms},
 		{Key: "role.manager", Code: "manager", Name: "Store Manager", Description: "Store operations, pricing, and approvals", IsSystemRole: true, Permissions: append(modPerms("dashboard", "stores", "pos", "products", "inventory", "customers", "reports"), "approvals:review", "policies:manage", "notifications:manage", "uom:manage")},
 		{Key: "role.cashier", Code: "cashier", Name: "Cashier", Description: "POS checkout and customer lookup", IsSystemRole: true, Permissions: modPerms("dashboard", "pos", "cashiers", "customers")},
-		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and SAP/ZATCA", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", "zatca"), "accounting:write", "tax:manage", "payments:manage", "approvals:review")},
+		{Key: "role.accountant", Code: "accountant", Name: "Accountant", Description: "Tax, payments, accounting COA/GL, reporting, and enabled integrations", IsSystemRole: true, Permissions: append(modPerms("dashboard", "accounting", "reports", "purchasing", "wholesale", IntegrationPackZATCA, IntegrationPackFBR, IntegrationPackSAP), "accounting:write", "tax:manage", "payments:manage", "approvals:review")},
 		{Key: "role.approver", Code: "approver", Name: "Approver", Description: "Review and approve threshold requests", IsSystemRole: true, Permissions: append(modPerms("dashboard", "purchasing", "reports"), "approvals:review")},
 		{Key: "role.warehouse", Code: "warehouse", Name: "Warehouse Operator", Description: "Inventory, UOM, and supplier receiving", IsSystemRole: true, Permissions: append(modPerms("dashboard", "inventory", "products", "suppliers", "purchasing"), "uom:manage")},
+		{Key: "role.karigar", Code: "karigar", Name: "Atelier Karigar", Description: "Work order management and spec approval", IsSystemRole: true, Permissions: karigarPerms},
 	}
 }
 
@@ -320,6 +353,42 @@ func basePriceLists() []SamplePriceListTemplate {
 }
 
 func baseProducts(profile ProfileCode) []SampleProductTemplate {
+	if profile == ProfileSMERetail {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SME-RET-001", Name: "Fresh Milk 1L", Description: "Seed everyday retail item for Nembus Lite Retail SME",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 5.50, RetailPrice: 8.50, WholesalePrice: 7.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SME-RET-002", Name: "Arabica Coffee", Description: "Seed retail shelf item with pack sizes for Nembus Lite Retail SME",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 12, TaxCode: "VAT15",
+				CostPrice: 24.00, RetailPrice: 42.00, WholesalePrice: 35.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SME-RET-002-250G", Name: "250g Pack", Attributes: map[string]any{"weight": "250g"}, Retail: 42.00, Wholesale: 35.00},
+					{SKU: "SME-RET-002-500G", Name: "500g Pack", Attributes: map[string]any{"weight": "500g"}, Retail: 78.00, Wholesale: 65.00},
+				},
+			},
+		}
+	}
+	if profile == ProfileSMECafe {
+		return []SampleProductTemplate{
+			{
+				Key: "prod.plain", SKU: "SME-CAFE-001", Name: "Butter Croissant", Description: "Seed bakery item for Nembus Lite Cafe SME",
+				BaseUOMCode: "EA", AltUOMCode: "BOX", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 4.50, RetailPrice: 11.00, WholesalePrice: 9.00,
+			},
+			{
+				Key: "prod.variant", SKU: "SME-CAFE-002", Name: "Iced Spanish Latte", Description: "Seed signature drink with cup sizes for Nembus Lite Cafe SME",
+				BaseUOMCode: "EA", AltUOMCode: "PACK", AltUOMFactor: 6, TaxCode: "VAT15",
+				CostPrice: 7.00, RetailPrice: 22.00, WholesalePrice: 18.00,
+				Variants: []SampleVariantTemplate{
+					{SKU: "SME-CAFE-002-REG", Name: "Regular (12oz)", Attributes: map[string]any{"size": "Regular"}, Retail: 22.00, Wholesale: 18.00},
+					{SKU: "SME-CAFE-002-LRG", Name: "Large (16oz)", Attributes: map[string]any{"size": "Large"}, Retail: 26.00, Wholesale: 22.00},
+				},
+			},
+		}
+	}
 	if profile == ProfileCoffee {
 		return []SampleProductTemplate{
 			{
@@ -395,6 +464,24 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 			},
 		}
 	}
+	if profile == ProfileApparelBespokeAtelier {
+		// Made-to-measure garments are produced per order via work orders, so the
+		// sellable suit does not track finished-goods stock.
+		madeToOrder := false
+		return []SampleProductTemplate{
+			{
+				Key: "prod.womens_suit", SKU: "ATLIER-WS-001", Name: "Women's Tailored Suit", Description: "Bespoke women's tailored suit with color/size variants and custom stitching",
+				BaseUOMCode: "PCS", AltUOMCode: "SET3", AltUOMFactor: 3, TrackInventory: &madeToOrder, TaxCode: "VAT15",
+				CostPrice: 150.00, RetailPrice: 450.00, WholesalePrice: 380.00,
+				Variants: atelierSuitVariants(),
+			},
+			{
+				Key: "prod.fabric", SKU: "ATLIER-FB-001", Name: "Premium Fabric - Wool blend", Description: "Seed fabric product for atelier production",
+				BaseUOMCode: "MTR", AltUOMCode: "ROLL", AltUOMFactor: 10, TaxCode: "VAT15",
+				CostPrice: 25.00, RetailPrice: 75.00, WholesalePrice: 60.00,
+			},
+		}
+	}
 	return []SampleProductTemplate{
 		{
 			Key: "prod.plain", SKU: "SEED-PLAIN", Name: "Standard Bottled Water 500ml", Description: "Seed plain product with BOX conversion",
@@ -413,6 +500,143 @@ func baseProducts(profile ProfileCode) []SampleProductTemplate {
 	}
 }
 
+// atelierSuitVariants builds the real apparel variant matrix for the bespoke
+// atelier suit product: Color x Size variants plus a Custom Stitched service
+// variant bound to the womens_suit_measurements spec template.
+func atelierSuitVariants() []SampleVariantTemplate {
+	colors := []struct {
+		name string
+		hex  string
+		code string
+	}{
+		{name: "Black", hex: "#111827", code: "BLK"},
+		{name: "Navy", hex: "#1E293B", code: "NVY"},
+		{name: "Ivory", hex: "#F5F0E6", code: "IVR"},
+	}
+	sizes := []string{"S", "M", "L", "XL"}
+	variants := make([]SampleVariantTemplate, 0, len(colors)*len(sizes)+1)
+	for _, c := range colors {
+		for _, size := range sizes {
+			variants = append(variants, SampleVariantTemplate{
+				SKU:  "ATLIER-WS-001-" + c.code + "-" + size,
+				Name: c.name + " / " + size,
+				Attributes: map[string]any{
+					"color":     c.name,
+					"color_hex": c.hex,
+					"size":      size,
+				},
+				Retail:    450.00,
+				Wholesale: 380.00,
+			})
+		}
+	}
+	variants = append(variants, SampleVariantTemplate{
+		SKU:  "ATLIER-WS-001-CUSTOM",
+		Name: "Custom Stitched",
+		Attributes: map[string]any{
+			"color":         "Custom",
+			"size":          "Made-to-Measure",
+			"service":       "custom_stitched",
+			"spec_template": "womens_suit_measurements",
+		},
+		Retail:    520.00,
+		Wholesale: 430.00,
+	})
+	return variants
+}
+
+// baseSpecTemplates returns the generic spec templates seeded for a profile.
+// Apparel terminology lives strictly in tenantcatalog seed data.
+func baseSpecTemplates(profile ProfileCode) []SpecTemplateSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []SpecTemplateSeed{
+		{
+			Key:         "spec.womens_suit_measurements",
+			Code:        "womens_suit_measurements",
+			Name:        "Women's Suit Measurements",
+			Description: "Bespoke women's suit measurement spec (cm) with stitching and fabric preferences",
+			Schema: map[string]any{
+				"type": "object",
+				"required": []any{
+					"bust", "waist", "hip", "length",
+				},
+				"properties": map[string]any{
+					"bust":              map[string]any{"type": "number", "minimum": 60, "maximum": 160, "title": "Bust (cm)"},
+					"waist":             map[string]any{"type": "number", "minimum": 50, "maximum": 150, "title": "Waist (cm)"},
+					"hip":               map[string]any{"type": "number", "minimum": 60, "maximum": 170, "title": "Hip (cm)"},
+					"shoulder":          map[string]any{"type": "number", "minimum": 25, "maximum": 65, "title": "Shoulder (cm)"},
+					"sleeve_length":     map[string]any{"type": "number", "minimum": 40, "maximum": 80, "title": "Sleeve Length (cm)"},
+					"length":            map[string]any{"type": "number", "minimum": 70, "maximum": 190, "title": "Length (cm)"},
+					"fabric_preference": map[string]any{"type": "string", "enum": []any{"wool_blend", "linen", "silk", "cotton"}, "title": "Fabric Preference"},
+					"stitching_style":   map[string]any{"type": "string", "enum": []any{"custom_stitched", "standard"}, "title": "Stitching"},
+					"notes":             map[string]any{"type": "string", "title": "Notes"},
+				},
+			},
+			PricingRules: map[string]any{
+				"base_price":     0,
+				"lead_time_days": 7,
+				"fields": map[string]any{
+					"stitching_style": map[string]any{
+						"price_map":     map[string]any{"custom_stitched": 70, "standard": 0},
+						"lead_time_map": map[string]any{"custom_stitched": 3, "standard": 0},
+					},
+				},
+			},
+			UISchema: map[string]any{
+				"groups": []any{
+					map[string]any{"key": "measurements", "title": "Measurements", "fields": []any{"bust", "waist", "hip", "shoulder", "sleeve_length", "length"}},
+					map[string]any{"key": "preferences", "title": "Preferences", "fields": []any{"fabric_preference", "stitching_style", "notes"}},
+				},
+			},
+		},
+	}
+}
+
+// baseProductSpecLinks links seeded products to seeded spec templates.
+func baseProductSpecLinks(profile ProfileCode) []ProductSpecLinkSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []ProductSpecLinkSeed{
+		{
+			Key:              "psl.womens_suit_measurements",
+			ProductKey:       "prod.womens_suit",
+			SpecTemplateCode: "womens_suit_measurements",
+			IsRequired:       true,
+			SortOrder:        1,
+		},
+	}
+}
+
+// baseBOMTemplates returns default BOM templates for manufactured products.
+func baseBOMTemplates(profile ProfileCode) []BOMTemplateSeed {
+	if profile != ProfileApparelBespokeAtelier {
+		return nil
+	}
+	return []BOMTemplateSeed{
+		{
+			Key:            "bom.womens_suit",
+			ProductKey:     "prod.womens_suit",
+			Code:           "ATLIER-WS-001-BOM",
+			Name:           "Women's Tailored Suit Default BOM",
+			OutputQuantity: 1,
+			OutputUOMCode:  "PCS",
+			IsDefault:      true,
+			Lines: []BOMLineSeed{
+				{
+					ComponentProductKey: "prod.fabric",
+					Quantity:            3.5,
+					UOMCode:             "MTR",
+					ScrapPercentage:     5,
+					SortOrder:           1,
+				},
+			},
+		},
+	}
+}
+
 func baseChartOfAccounts() []ChartOfAccountTemplate {
 	return []ChartOfAccountTemplate{
 		{Key: "coa.1000", Code: "1000", Name: "Assets", Type: "asset"},
@@ -420,12 +644,16 @@ func baseChartOfAccounts() []ChartOfAccountTemplate {
 		{Key: "coa.1020", Code: "1020", Name: "Card & Geidea Clearing", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.1100", Code: "1100", Name: "Accounts Receivable", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.1200", Code: "1200", Name: "Merchandise Inventory", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1310", Code: "1310", Name: "Work In Progress / Raw Materials Inventory", Type: "asset", ParentCode: "1000"},
+		{Key: "coa.1320", Code: "1320", Name: "Finished Goods Inventory", Type: "asset", ParentCode: "1000"},
 		{Key: "coa.2000", Code: "2000", Name: "Liabilities", Type: "liability"},
 		{Key: "coa.2010", Code: "2010", Name: "Accounts Payable", Type: "liability", ParentCode: "2000"},
 		{Key: "coa.2100", Code: "2100", Name: "VAT Output Payable (15%)", Type: "liability", ParentCode: "2000"},
 		{Key: "coa.3000", Code: "3000", Name: "Owner Equity", Type: "equity"},
 		{Key: "coa.4000", Code: "4000", Name: "Sales Revenue", Type: "revenue"},
 		{Key: "coa.5000", Code: "5000", Name: "Cost of Goods Sold", Type: "expense"},
+		{Key: "coa.5110", Code: "5110", Name: "COGS Material Variance / Raw Materials", Type: "expense", ParentCode: "5000"},
+		{Key: "coa.5210", Code: "5210", Name: "Subcontract Labor / Manufacturing Cost", Type: "expense", ParentCode: "5000"},
 		{Key: "coa.6000", Code: "6000", Name: "Operating Expenses", Type: "expense"},
 	}
 }
@@ -440,45 +668,87 @@ func baseGLMappings() []GLMappingTemplate {
 		{Key: "glm.vat_payable", MappingType: "vat_payable", AccountCode: "2100"},
 		{Key: "glm.sales_revenue", MappingType: "sales_revenue", AccountCode: "4000"},
 		{Key: "glm.cogs", MappingType: "cogs", AccountCode: "5000"},
+		{Key: "glm.subcontract_labor_expense", MappingType: "subcontract_labor_expense", AccountCode: "5210"},
+		{Key: "glm.manufacturing_cost", MappingType: "manufacturing_cost", AccountCode: "5210"},
+		{Key: "glm.cogs_material_variance", MappingType: "cogs_material_variance", AccountCode: "5110"},
+		{Key: "glm.raw_materials", MappingType: "raw_materials", AccountCode: "5110"},
+		{Key: "glm.inventory_raw_materials", MappingType: "inventory_raw_materials", AccountCode: "1310"},
+		{Key: "glm.work_in_progress", MappingType: "work_in_progress", AccountCode: "1310"},
+		{Key: "glm.finished_goods", MappingType: "finished_goods", AccountCode: "1320"},
 	}
 }
 
-// DomainBundleForProfile builds the complete §2A domain seed bundle for a profile.
+// DomainBundleForProfile builds the complete §2A domain seed bundle for a
+// profile with all opt-in integration packs disabled (strict opt-in default).
 func DomainBundleForProfile(profile ProfileCode) DomainBundle {
+	return DomainBundleForProfileWithIntegrations(profile, nil)
+}
+
+// DomainBundleForProfileWithIntegrations builds the profile domain bundle and
+// composes in only the explicitly enabled integration packs (zatca, fbr, sap).
+// Disabled integration packs contribute zero policy definitions, approval
+// policies, notification event types/templates/rules, permissions, modules or
+// tax categories.
+func DomainBundleForProfileWithIntegrations(profile ProfileCode, enabledIntegrations []string) DomainBundle {
+	enabled := normalizeIntegrationSet(enabledIntegrations)
+
+	policyDefs := append([]PolicyDefinitionTemplate{}, basePolicyDefinitions()...)
+	policyDefs = append(policyDefs, IntegrationPolicyDefinitions(enabledIntegrations)...)
+
+	approvalPolicies := append([]ApprovalPolicyTemplate{}, baseApprovalPolicies(profile)...)
+	approvalPolicies = append(approvalPolicies, IntegrationApprovalPolicies(enabledIntegrations)...)
+
+	eventTypes := append([]NotificationEventTypeTemplate{}, baseNotificationEventTypes()...)
+	eventTypes = append(eventTypes, IntegrationNotificationEventTypes(enabledIntegrations)...)
+
+	templates := append([]NotificationTemplateDef{}, baseNotificationTemplates()...)
+	templates = append(templates, IntegrationNotificationTemplates(enabledIntegrations)...)
+
+	rules := append([]NotificationRuleTemplate{}, baseNotificationRules(profile)...)
+	rules = append(rules, IntegrationNotificationRules(enabledIntegrations)...)
+
 	return DomainBundle{
 		UOMs:                   baseUOMs(profile),
 		PackagingTemplates:     basePackagingTemplates(profile),
-		PolicyDefinitions:      basePolicyDefinitions(),
+		PolicyDefinitions:      policyDefs,
 		PolicyRules:            basePolicyRules(profile),
-		ApprovalPolicies:       baseApprovalPolicies(profile),
-		NotificationEventTypes: baseNotificationEventTypes(),
+		ApprovalPolicies:       approvalPolicies,
+		NotificationEventTypes: eventTypes,
 		NotificationChannels:   baseNotificationChannels(),
-		NotificationTemplates:  baseNotificationTemplates(),
-		NotificationRules:      baseNotificationRules(profile),
-		TaxCategories:          baseTaxCategories(profile),
+		NotificationTemplates:  templates,
+		NotificationRules:      rules,
+		TaxCategories:          baseTaxCategoriesWithIntegrations(profile, enabled),
 		PaymentTerms:           basePaymentTerms(),
 		PaymentMethods:         []string{"cash", "card", "split", "credit"},
 		PrintTemplates:         basePrintTemplates(),
-		RoleTemplates:          baseRoleTemplates(profile),
+		RoleTemplates:          baseRoleTemplatesWithIntegrations(profile, enabled),
 		PriceLists:             basePriceLists(),
 		Products:               baseProducts(profile),
+		SpecTemplates:          baseSpecTemplates(profile),
+		ProductSpecLinks:       baseProductSpecLinks(profile),
+		BOMTemplates:           baseBOMTemplates(profile),
 		ChartOfAccounts:        baseChartOfAccounts(),
 		GLMappings:             baseGLMappings(),
 	}
 }
 
 // BuildReleaseSnapshot builds the deterministic canonical snapshot published to master DB.
+// Profile domain bundles are composed with all opt-in integration packs disabled;
+// entitled tenants compose packs explicitly via the published IntegrationPacks.
 func BuildReleaseSnapshot() ReleaseSnapshot {
 	domains := make(map[ProfileCode]DomainBundle, len(Profiles))
 	for code := range Profiles {
 		domains[code] = DomainBundleForProfile(code)
 	}
 	return ReleaseSnapshot{
-		SchemaVersion: 1,
-		Modules:       GoldenCatalog(),
-		Permissions:   DomainPermissions(),
-		Profiles:      Profiles,
-		Domains:       domains,
+		SchemaVersion:    2,
+		Modules:          GoldenCatalog(),
+		Permissions:      DomainPermissions(),
+		Profiles:         Profiles,
+		Domains:          domains,
+		LocalePacks:      LocalePacks(),
+		IntegrationPacks: IntegrationPacks(),
+		VerticalProfiles: VerticalProfiles(),
 	}
 }
 

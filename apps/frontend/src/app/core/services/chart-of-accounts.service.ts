@@ -8,9 +8,13 @@ export interface ChartOfAccount {
   organization_id: number;
   account_code: string;
   account_name: string;
+  name_ar?: string | null;
+  system_role_key?: string | null;
   account_type: string;
   parent_account_id?: number | null;
   is_active: boolean;
+  is_system?: boolean;
+  is_customized?: boolean;
   created_at?: string;
 }
 

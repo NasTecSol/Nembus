@@ -135,6 +135,15 @@ export class MobileAppComponent implements OnInit, OnDestroy {
         localStorage.getItem('mobile_setup_completed') === 'true' &&
         Boolean(localStorage.getItem('last_cloned_tenant'));
 
+      if (this.authService.isLoggedIn()) {
+        // Authenticated provisioned users (cloud/mobile-web sign-in) must reach
+        // mobile launch/SME routes without being forced through local clone setup.
+        if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '/auth/setup' || currentPath === '') {
+          await this.router.navigateByUrl('/mobile/launch');
+        }
+        return;
+      }
+
       if (!isSetupComplete) {
         if (!currentPath.startsWith('/auth/setup') && !currentPath.startsWith('/mobile/clone')) {
           await this.router.navigate(['/auth/setup']);
@@ -142,16 +151,10 @@ export class MobileAppComponent implements OnInit, OnDestroy {
         return;
       }
 
-      if (this.authService.isLoggedIn()) {
-        if (currentPath === '/' || currentPath === '/auth/login' || currentPath === '') {
-          await this.router.navigate([this.uiProfile.landingFor('mobile')]);
-        }
-      } else {
-        this.authService.logout();
-        this.cashierSessionService.clearSession();
-        if (!currentPath.startsWith('/auth') && !currentPath.startsWith('/mobile/clone')) {
-          await this.router.navigate(['/auth/login']);
-        }
+      this.authService.logout();
+      this.cashierSessionService.clearSession();
+      if (!currentPath.startsWith('/auth') && !currentPath.startsWith('/mobile/clone')) {
+        await this.router.navigate(['/auth/login']);
       }
     } catch (err) {
       this.mobileAnalytics.trackError(err, { errorType: 'mobile_app_init' });

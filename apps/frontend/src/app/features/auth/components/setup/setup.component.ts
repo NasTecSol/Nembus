@@ -519,7 +519,7 @@ export class SetupComponent implements OnInit, OnDestroy {
             if (!token) throw new Error('Organization access token is unavailable. Select the tenant again.');
             const headers = { Authorization: `Bearer ${token}` };
             const response: any = await firstValueFrom(
-                this.http.get<any>(`https://nembus.nashrms.com/api/organizations`, { headers })
+                this.http.get<any>(`${this.getCloudApiBase()}/api/organizations`, { headers })
             );
             const rows = Array.isArray(response)
                 ? response
@@ -664,7 +664,7 @@ export class SetupComponent implements OnInit, OnDestroy {
             const token = this.m2mTokenService.getToken();
             if (!token) throw new Error('Organization access token is unavailable. Select the organization again.');
             const headers = { Authorization: `Bearer ${token}` };
-            const prodUrl = "https://nembus.nashrms.com";
+            const prodUrl = this.getCloudApiBase();
 
             let response: any;
             try {
@@ -717,7 +717,7 @@ export class SetupComponent implements OnInit, OnDestroy {
             const token = this.m2mTokenService.getToken();
             if (!token) throw new Error('Organization access token is unavailable. Select the organization again.');
             const headers = { Authorization: `Bearer ${token}` };
-            const prodUrl = "https://nembus.nashrms.com";
+            const prodUrl = this.getCloudApiBase();
 
             let response: any;
             try {
@@ -1003,6 +1003,16 @@ export class SetupComponent implements OnInit, OnDestroy {
         return parseFloat((b / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
     }
 
+
+  private getCloudApiBase(): string {
+    if (typeof window !== 'undefined') {
+      const h = window.location.hostname;
+      if ((h === 'localhost' || h === '127.0.0.1') && window.location.port !== '9876') {
+        return window.location.origin;
+      }
+    }
+    return 'https://nembus.nashrms.com';
+  }
     private getApiErrorMessage(err: any, fallback: string): string {
         const body = err?.error;
         if (typeof body === 'string' && body.trim()) return body;

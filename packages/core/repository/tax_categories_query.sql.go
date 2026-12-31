@@ -22,7 +22,7 @@ INSERT INTO tax_categories (
     metadata
 ) VALUES (
     $1, $2, $3, $4, $5, $6
-) RETURNING id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at
+) RETURNING id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at
 `
 
 type CreateTaxCategoryParams struct {
@@ -51,6 +51,15 @@ func (q *Queries) CreateTaxCategory(ctx context.Context, arg CreateTaxCategoryPa
 		&i.TaxRate,
 		&i.IsInclusive,
 		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -69,7 +78,7 @@ func (q *Queries) DeleteTaxCategory(ctx context.Context, id int32) error {
 }
 
 const getTaxCategory = `-- name: GetTaxCategory :one
-SELECT id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at FROM tax_categories
+SELECT id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at FROM tax_categories
 WHERE id = $1
 `
 
@@ -83,6 +92,15 @@ func (q *Queries) GetTaxCategory(ctx context.Context, id int32) (TaxCategory, er
 		&i.TaxRate,
 		&i.IsInclusive,
 		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -91,7 +109,7 @@ func (q *Queries) GetTaxCategory(ctx context.Context, id int32) (TaxCategory, er
 }
 
 const getTaxCategoryByCode = `-- name: GetTaxCategoryByCode :one
-SELECT id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at FROM tax_categories
+SELECT id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at FROM tax_categories
 WHERE code = $1
 `
 
@@ -105,6 +123,15 @@ func (q *Queries) GetTaxCategoryByCode(ctx context.Context, code string) (TaxCat
 		&i.TaxRate,
 		&i.IsInclusive,
 		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -113,7 +140,7 @@ func (q *Queries) GetTaxCategoryByCode(ctx context.Context, code string) (TaxCat
 }
 
 const listActiveTaxCategories = `-- name: ListActiveTaxCategories :many
-SELECT id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at FROM tax_categories
+SELECT id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at FROM tax_categories
 WHERE is_active = true
 ORDER BY name
 `
@@ -134,6 +161,15 @@ func (q *Queries) ListActiveTaxCategories(ctx context.Context) ([]TaxCategory, e
 			&i.TaxRate,
 			&i.IsInclusive,
 			&i.IsActive,
+			&i.GlAccountID,
+			&i.GlRoleKey,
+			&i.ComplianceCode,
+			&i.ExemptionReasonCode,
+			&i.ExemptionReasonText,
+			&i.IsCompound,
+			&i.CatalogOrigin,
+			&i.ContentHash,
+			&i.IsCustomized,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -149,7 +185,7 @@ func (q *Queries) ListActiveTaxCategories(ctx context.Context) ([]TaxCategory, e
 }
 
 const listTaxCategories = `-- name: ListTaxCategories :many
-SELECT id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at FROM tax_categories
+SELECT id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at FROM tax_categories
 ORDER BY name
 `
 
@@ -169,6 +205,15 @@ func (q *Queries) ListTaxCategories(ctx context.Context) ([]TaxCategory, error) 
 			&i.TaxRate,
 			&i.IsInclusive,
 			&i.IsActive,
+			&i.GlAccountID,
+			&i.GlRoleKey,
+			&i.ComplianceCode,
+			&i.ExemptionReasonCode,
+			&i.ExemptionReasonText,
+			&i.IsCompound,
+			&i.CatalogOrigin,
+			&i.ContentHash,
+			&i.IsCustomized,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -187,7 +232,7 @@ const toggleTaxCategoryActive = `-- name: ToggleTaxCategoryActive :one
 UPDATE tax_categories
 SET is_active = $2
 WHERE id = $1
-RETURNING id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at
+RETURNING id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at
 `
 
 type ToggleTaxCategoryActiveParams struct {
@@ -205,6 +250,15 @@ func (q *Queries) ToggleTaxCategoryActive(ctx context.Context, arg ToggleTaxCate
 		&i.TaxRate,
 		&i.IsInclusive,
 		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -221,7 +275,7 @@ SET
     is_active = $5,
     metadata = $6
 WHERE id = $1
-RETURNING id, name, code, tax_rate, is_inclusive, is_active, metadata, created_at, updated_at
+RETURNING id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at
 `
 
 type UpdateTaxCategoryParams struct {
@@ -250,6 +304,181 @@ func (q *Queries) UpdateTaxCategory(ctx context.Context, arg UpdateTaxCategoryPa
 		&i.TaxRate,
 		&i.IsInclusive,
 		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateTaxCategoryGlRole = `-- name: UpdateTaxCategoryGlRole :one
+UPDATE tax_categories
+SET
+    gl_account_id = COALESCE($1, gl_account_id),
+    gl_role_key = COALESCE($2, gl_role_key),
+    compliance_code = COALESCE($3, compliance_code),
+    exemption_reason_code = COALESCE($4, exemption_reason_code),
+    exemption_reason_text = COALESCE($5, exemption_reason_text),
+    is_compound = COALESCE($6, is_compound),
+    catalog_origin = COALESCE($7, catalog_origin),
+    content_hash = COALESCE($8, content_hash),
+    is_customized = COALESCE($9, is_customized),
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $10
+RETURNING id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at
+`
+
+type UpdateTaxCategoryGlRoleParams struct {
+	GlAccountID         pgtype.Int4 `json:"gl_account_id"`
+	GlRoleKey           pgtype.Text `json:"gl_role_key"`
+	ComplianceCode      pgtype.Text `json:"compliance_code"`
+	ExemptionReasonCode pgtype.Text `json:"exemption_reason_code"`
+	ExemptionReasonText pgtype.Text `json:"exemption_reason_text"`
+	IsCompound          pgtype.Bool `json:"is_compound"`
+	CatalogOrigin       pgtype.Text `json:"catalog_origin"`
+	ContentHash         pgtype.Text `json:"content_hash"`
+	IsCustomized        pgtype.Bool `json:"is_customized"`
+	ID                  int32       `json:"id"`
+}
+
+func (q *Queries) UpdateTaxCategoryGlRole(ctx context.Context, arg UpdateTaxCategoryGlRoleParams) (TaxCategory, error) {
+	row := q.db.QueryRow(ctx, updateTaxCategoryGlRole,
+		arg.GlAccountID,
+		arg.GlRoleKey,
+		arg.ComplianceCode,
+		arg.ExemptionReasonCode,
+		arg.ExemptionReasonText,
+		arg.IsCompound,
+		arg.CatalogOrigin,
+		arg.ContentHash,
+		arg.IsCustomized,
+		arg.ID,
+	)
+	var i TaxCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Code,
+		&i.TaxRate,
+		&i.IsInclusive,
+		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertTaxCategoryByCode = `-- name: UpsertTaxCategoryByCode :one
+INSERT INTO tax_categories (
+    name,
+    code,
+    tax_rate,
+    is_inclusive,
+    is_active,
+    gl_account_id,
+    gl_role_key,
+    compliance_code,
+    exemption_reason_code,
+    exemption_reason_text,
+    is_compound,
+    catalog_origin,
+    content_hash,
+    is_customized,
+    metadata
+) VALUES (
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15
+)
+ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    tax_rate = EXCLUDED.tax_rate,
+    is_inclusive = EXCLUDED.is_inclusive,
+    is_active = EXCLUDED.is_active,
+    gl_account_id = EXCLUDED.gl_account_id,
+    gl_role_key = EXCLUDED.gl_role_key,
+    compliance_code = EXCLUDED.compliance_code,
+    exemption_reason_code = EXCLUDED.exemption_reason_code,
+    exemption_reason_text = EXCLUDED.exemption_reason_text,
+    is_compound = EXCLUDED.is_compound,
+    catalog_origin = EXCLUDED.catalog_origin,
+    content_hash = EXCLUDED.content_hash,
+    is_customized = EXCLUDED.is_customized,
+    metadata = EXCLUDED.metadata,
+    updated_at = CURRENT_TIMESTAMP
+RETURNING id, name, code, tax_rate, is_inclusive, is_active, gl_account_id, gl_role_key, compliance_code, exemption_reason_code, exemption_reason_text, is_compound, catalog_origin, content_hash, is_customized, metadata, created_at, updated_at
+`
+
+type UpsertTaxCategoryByCodeParams struct {
+	Name                string          `json:"name"`
+	Code                string          `json:"code"`
+	TaxRate             pgtype.Numeric  `json:"tax_rate"`
+	IsInclusive         pgtype.Bool     `json:"is_inclusive"`
+	IsActive            pgtype.Bool     `json:"is_active"`
+	GlAccountID         pgtype.Int4     `json:"gl_account_id"`
+	GlRoleKey           pgtype.Text     `json:"gl_role_key"`
+	ComplianceCode      pgtype.Text     `json:"compliance_code"`
+	ExemptionReasonCode pgtype.Text     `json:"exemption_reason_code"`
+	ExemptionReasonText pgtype.Text     `json:"exemption_reason_text"`
+	IsCompound          bool            `json:"is_compound"`
+	CatalogOrigin       pgtype.Text     `json:"catalog_origin"`
+	ContentHash         pgtype.Text     `json:"content_hash"`
+	IsCustomized        bool            `json:"is_customized"`
+	Metadata            json.RawMessage `json:"metadata"`
+}
+
+func (q *Queries) UpsertTaxCategoryByCode(ctx context.Context, arg UpsertTaxCategoryByCodeParams) (TaxCategory, error) {
+	row := q.db.QueryRow(ctx, upsertTaxCategoryByCode,
+		arg.Name,
+		arg.Code,
+		arg.TaxRate,
+		arg.IsInclusive,
+		arg.IsActive,
+		arg.GlAccountID,
+		arg.GlRoleKey,
+		arg.ComplianceCode,
+		arg.ExemptionReasonCode,
+		arg.ExemptionReasonText,
+		arg.IsCompound,
+		arg.CatalogOrigin,
+		arg.ContentHash,
+		arg.IsCustomized,
+		arg.Metadata,
+	)
+	var i TaxCategory
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Code,
+		&i.TaxRate,
+		&i.IsInclusive,
+		&i.IsActive,
+		&i.GlAccountID,
+		&i.GlRoleKey,
+		&i.ComplianceCode,
+		&i.ExemptionReasonCode,
+		&i.ExemptionReasonText,
+		&i.IsCompound,
+		&i.CatalogOrigin,
+		&i.ContentHash,
+		&i.IsCustomized,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,

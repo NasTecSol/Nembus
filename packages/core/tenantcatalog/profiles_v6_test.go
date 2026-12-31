@@ -11,6 +11,9 @@ func TestNineOrderedProfiles(t *testing.T) {
 		ProfileCafeRestaurantEnterprise,
 		ProfileHybridRetailWarehouseCafe,
 		ProfileHybridWarehouseRetailClothing,
+		ProfileSMERetail,
+		ProfileSMECafe,
+		ProfileApparelBespokeAtelier,
 	}
 	got := OrderedProfileCodes()
 	if len(got) != len(want) {
@@ -191,5 +194,47 @@ func TestNewVerticalProfilesFilterGolden(t *testing.T) {
 	}
 	if !hasModule(ProfileRetailWholesale, "wholesale") || !hasModule(ProfileRetailWholesale, "pos") {
 		t.Fatal("retail_wholesale must enable both wholesale and POS modules")
+	}
+}
+
+// TestAllProfilesExposeAllSurfacesAndSMEAdminPanel enforces the M2 surface and
+// SME Backoffice Admin Panel contract: every profile exposes back_office, pos,
+// and mobile surfaces, modReports/modNotifications are surface-inclusive, and
+// SME/atelier profiles ship the complete admin module set (users, accounting,
+// reports, notifications, settings).
+func TestAllProfilesExposeAllSurfacesAndSMEAdminPanel(t *testing.T) {
+	surfaceSet := func(list []Surface) map[Surface]bool {
+		out := map[Surface]bool{}
+		for _, s := range list {
+			out[s] = true
+		}
+		return out
+	}
+	for code := range Profiles {
+		ui, ok := UICustomization(code)
+		if !ok {
+			t.Fatalf("profile %q missing ui_customization", code)
+		}
+		surfaces := surfaceSet(ui.EnabledSurfaces)
+		for _, want := range []Surface{SurfaceBackOffice, SurfacePOS, SurfaceMobile} {
+			if !surfaces[want] {
+				t.Errorf("profile %q missing enabled surface %q", code, want)
+			}
+		}
+	}
+	for _, m := range GoldenCatalog() {
+		if m.Code != "reports" && m.Code != "notifications" {
+			continue
+		}
+		if m.Surface != SurfaceBoth {
+			t.Errorf("module %s root Surface = %q, want %q", m.Code, m.Surface, SurfaceBoth)
+		}
+	}
+	for _, code := range []ProfileCode{ProfileSMERetail, ProfileSMECafe, ProfileApparelBespokeAtelier} {
+		for _, mod := range []string{"users", "accounting", "reports", "notifications", "settings", "products", "inventory"} {
+			if !hasModule(code, mod) {
+				t.Errorf("SME/atelier profile %q missing admin module %q", code, mod)
+			}
+		}
 	}
 }

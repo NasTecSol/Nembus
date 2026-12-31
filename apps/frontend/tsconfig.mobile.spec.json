@@ -10,6 +10,10 @@
     "src/app/shells/mobile/components/mobile-reauth-modal/mobile-reauth-modal.component.spec.ts",
     "src/app/shells/mobile/components/local-zatca-qr/local-zatca-qr.component.spec.ts",
     "src/app/shells/mobile/mobile-responsive-rtl.spec.ts",
+    "src/app/shells/mobile/components/mobile-mode-launch/mobile-mode-launch.component.spec.ts",
+    "src/app/shells/mobile/components/mobile-sme-sell/mobile-sme-sell.component.spec.ts",
+    "src/app/shells/mobile/components/mobile-sme-stock/mobile-sme-stock.component.spec.ts",
+    "src/app/shells/mobile/components/mobile-sme-reports/mobile-sme-reports-alerts.component.spec.ts",
     "src/**/*.d.ts"
   ]
 }

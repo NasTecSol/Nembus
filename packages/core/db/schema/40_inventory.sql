@@ -15,6 +15,7 @@ CREATE TABLE inventory_stock (
     quantity_in_transit DECIMAL(15,3) DEFAULT 0,
     reorder_level DECIMAL(15,3),
     reorder_quantity DECIMAL(15,3),
+    min_stock_level DECIMAL(15,3),
     max_stock_level DECIMAL(15,3),
     last_counted_at TIMESTAMP,
     metadata JSONB DEFAULT '{}',

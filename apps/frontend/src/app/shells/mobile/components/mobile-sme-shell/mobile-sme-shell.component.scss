@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.sme-shell {
+  min-height: 100dvh;
+}
+
+.sme-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.sme-bottom-nav {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
+
+.sme-tab.is-active {
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.sme-tab.is-active .sme-tab-icon {
+  background: #d1fae5;
+  color: #047857;
+}

@@ -207,8 +207,13 @@ func (r *workflowMockRow) Scan(dest ...interface{}) error {
 		return nil
 
 	case strings.Contains(s, "GetOrganization") || strings.Contains(s, "FROM organizations"):
+		// Scan into repository.Organization (18 columns):
+		// 0 id, 1 name, 2 code, 3 legal_name, 4 tax_id, 5 currency_code,
+		// 6 default_currency, 7 country_code, 8 timezone, 9 fiscal_year_start_month,
+		// 10 fiscal_year_variant, 11 locale_pack_version, 12 enabled_integrations,
+		// 13 is_active, 14 metadata, 15 created_at, 16 updated_at,
+		// 17 default_tax_category_id.
 		if len(dest) >= 4 {
-			// Scan into repository.Organization
 			if idPtr, ok := dest[0].(*int32); ok {
 				*idPtr = 10
 			}
@@ -222,12 +227,17 @@ func (r *workflowMockRow) Scan(dest ...interface{}) error {
 				*taxIDPtr = pgtype.Text{String: "310123456700003", Valid: true}
 			}
 		}
-		if len(dest) > 8 {
+		if len(dest) > 12 {
+			if enabledPtr, ok := dest[12].(*json.RawMessage); ok {
+				*enabledPtr = json.RawMessage("[]")
+			}
+		}
+		if len(dest) > 14 {
 			metadata := r.mock.organizationMetadata
 			if metadata == nil {
 				metadata = json.RawMessage(testZatcaSellerMetadata)
 			}
-			*dest[8].(*json.RawMessage) = metadata
+			*dest[14].(*json.RawMessage) = metadata
 		}
 		return nil
 

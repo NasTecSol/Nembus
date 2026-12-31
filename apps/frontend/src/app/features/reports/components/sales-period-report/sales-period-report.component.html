@@ -1,0 +1,176 @@
+<section class="min-h-screen bg-slate-50/70 p-4 sm:p-6">
+  <div class="mx-auto max-w-7xl space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-primary">Cloud Sales Report</p>
+        <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ period | titlecase }} Sales Summary</h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Real sales performance for the selected period, including tax, discounts, and payment mix.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          *ngFor="let p of periods"
+          type="button"
+          (click)="onPeriodChange(p.key)"
+          class="rounded-full px-4 py-2 text-sm font-semibold transition"
+          [ngClass]="period === p.key ? 'bg-primary text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
+        >
+          {{ p.label }}
+        </button>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-600">Date from</label>
+          <input type="date" [(ngModel)]="dateFrom" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-600">Date to</label>
+          <input type="date" [(ngModel)]="dateTo" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-600">Store ID (optional)</label>
+          <input type="number" min="1" [(ngModel)]="storeId" placeholder="All stores" class="w-36 rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+        </div>
+        <button
+          type="button"
+          (click)="loadReport()"
+          class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Apply
+        </button>
+        <button
+          type="button"
+          (click)="exportCsv()"
+          class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Export CSV
+        </button>
+        <div *ngIf="report" class="ml-auto text-xs text-slate-500">
+          {{ report.date_from }} → {{ report.date_to }} · {{ report.currency_code }}
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="isLoading" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+      Loading {{ period }} sales report...
+    </div>
+
+    <ng-container *ngIf="!isLoading && report as r">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Net Sales</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900">{{ formatMoney(r.kpis.net_sales) }}</div>
+          <div class="mt-1 text-xs text-slate-500">Gross {{ formatMoney(r.kpis.gross_sales) }}</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Transactions</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900">{{ r.kpis.transaction_count | number }}</div>
+          <div class="mt-1 text-xs text-slate-500">Completed sales count</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Average Basket</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900">{{ formatMoney(r.kpis.average_basket) }}</div>
+          <div class="mt-1 text-xs text-slate-500">Net sales per transaction</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tax Total</div>
+          <div class="mt-2 text-2xl font-bold text-slate-900">{{ formatMoney(r.kpis.tax_total) }}</div>
+          <div class="mt-1 text-xs text-slate-500">Discount {{ formatMoney(r.kpis.discount_total) }}</div>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Prior Period Trend</div>
+          <div class="mt-2 text-2xl font-bold" [ngClass]="trendClass()">{{ trendLabel() }}</div>
+          <div class="mt-1 text-xs text-slate-500">Vs previous {{ period }}</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-2">
+          <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Sales by {{ period === 'daily' ? 'Hour' : (period === 'yearly' ? 'Month' : 'Day') }}</h2>
+              <p class="text-xs text-slate-500">Net sales trend for the selected window</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <thead class="bg-white text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Bucket</th>
+                  <th class="px-4 py-3">Trend</th>
+                  <th class="px-4 py-3 text-right">Net Sales</th>
+                  <th class="px-4 py-3 text-right">Tax</th>
+                  <th class="px-4 py-3 text-right">Txns</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr *ngFor="let row of r.series" class="hover:bg-slate-50">
+                  <td class="px-4 py-2.5 font-medium text-slate-800">{{ row.label }}</td>
+                  <td class="px-4 py-2.5">
+                    <div class="h-2.5 w-full min-w-[120px] rounded-full bg-slate-100">
+                      <div class="h-2.5 rounded-full bg-primary/80" [style.width.%]="bucketWidth(row.net_sales)"></div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right font-mono text-slate-800">{{ formatMoney(row.net_sales) }}</td>
+                  <td class="px-4 py-2.5 text-right font-mono text-slate-600">{{ formatMoney(row.tax_total) }}</td>
+                  <td class="px-4 py-2.5 text-right text-slate-700">{{ row.transaction_count | number }}</td>
+                </tr>
+                <tr *ngIf="(r.series?.length ?? 0) === 0">
+                  <td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">No sales data for this period.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <h2 class="text-sm font-bold text-slate-800">Payment Method Split</h2>
+            </div>
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <tbody>
+                <tr *ngFor="let p of r.payment_method_breakdown" class="hover:bg-slate-50">
+                  <td class="px-4 py-2.5 font-medium text-slate-800">{{ p.method || 'Unknown' }}</td>
+                  <td class="px-4 py-2.5 text-right font-mono text-slate-800">{{ formatMoney(p.amount) }}</td>
+                  <td class="px-4 py-2.5 text-right text-xs text-slate-500">{{ p.count | number }} txns</td>
+                </tr>
+                <tr *ngIf="(r.payment_method_breakdown?.length ?? 0) === 0">
+                  <td colspan="3" class="px-4 py-6 text-center text-xs text-slate-500">No payments recorded.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <h2 class="text-sm font-bold text-slate-800">Tax Components</h2>
+            </div>
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <tbody>
+                <tr *ngFor="let t of r.tax_components" class="hover:bg-slate-50">
+                  <td class="px-4 py-2.5">
+                    <div class="font-medium text-slate-800">{{ t.name || t.code || 'Tax' }}</div>
+                    <div *ngIf="t.code" class="text-xs text-slate-500">{{ t.code }}</div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right font-mono text-slate-800">{{ formatMoney(t.amount) }}</td>
+                </tr>
+                <tr *ngIf="(r.tax_components?.length ?? 0) === 0">
+                  <td colspan="2" class="px-4 py-6 text-center text-xs text-slate-500">No tax components for this period.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <div *ngIf="!isLoading && !report" class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">
+      No sales report data is available yet. Choose a date range and click Apply.
+    </div>
+  </div>
+</section>

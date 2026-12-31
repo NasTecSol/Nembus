@@ -119,13 +119,14 @@ export class DashboardHomeComponent implements OnInit {
   ) {}
 
   async ngOnInit(): Promise<void> {
+    const cashierMode = this.authService.isCashierMode();
     this.canAccessSessionHistory = this.navPermission.canViewSessionHistory() || this.navPermission.canAccessBills();
-    this.canActivateSession = this.navPermission.canOpenSession();
+    this.canActivateSession = this.navPermission.canOpenSession() || cashierMode;
     this.canAccessItems = this.navPermission.canAccessItems();
     this.canAccessBills = this.navPermission.canAccessBills();
     this.canAccessCashRegister = this.navPermission.canAccessCashRegister();
-    this.canCloseSession = this.navPermission.canAccessCloseSession();
-    this.canViewActiveSession = this.navPermission.canViewActiveSession();
+    this.canCloseSession = this.navPermission.canAccessCloseSession() || cashierMode;
+    this.canViewActiveSession = this.navPermission.canViewActiveSession() || cashierMode;
     this.isRestaurantMode = this.storeService.isRestaurantMode();
     this.subscriptions.push(
       this.storeService.isRestaurantMode$.subscribe(isRest => {

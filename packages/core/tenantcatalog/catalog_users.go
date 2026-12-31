@@ -15,6 +15,7 @@ func modUsers() GoldenModule {
 			{Code: "role_list", Name: "Roles", RoutePath: "/admin/roles/list", Icon: "shield", Order: 2, Surface: "both",
 				Submenus: []GoldenSubmenu{
 					{Code: "add_role", Name: "New role", RoutePath: "/admin/roles/new", Icon: "plus", Order: 1, Surface: "both"},
+					{Code: "role_permissions", Name: "Roles & permissions", RoutePath: "/admin/roles/permissions", Icon: "shield", Order: 2, Surface: "both"},
 				},
 			},
 		},

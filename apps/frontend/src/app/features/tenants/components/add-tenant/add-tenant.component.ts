@@ -60,6 +60,17 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     { value: 'relaxed', label: 'Relaxed (Higher cashier flexibility)' },
   ];
 
+  readonly localePacks = [
+    { code: 'SA', label: 'Saudi Arabia (SA) — ZATCA / SAR', currency: 'SAR', timezone: 'Asia/Riyadh' },
+    { code: 'PK', label: 'Pakistan (PK) — FBR / PKR', currency: 'PKR', timezone: 'Asia/Karachi' },
+  ];
+
+  readonly integrationCards: Array<{ code: 'zatca' | 'fbr' | 'sap'; label: string; description: string }> = [
+    { code: 'zatca', label: 'ZATCA (Saudi e-Invoicing)', description: 'Phase-2 e-invoicing, VAT compliance, ZATCA QR/signing. Opt-in only.' },
+    { code: 'fbr', label: 'FBR (Pakistan Fiscal)', description: 'FBR digital invoicing, ST/WHT compliance. Opt-in only.' },
+    { code: 'sap', label: 'SAP B1 Integration', description: 'SAP control plane, sync scopes, agent pairing. Opt-in only.' },
+  ];
+
   constructor(
     private fb: FormBuilder,
     private router: Router,
@@ -68,6 +79,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
   ) {
     this.tenantForm = this.fb.group({
       profile: ['retail', Validators.required],
+      country_code: ['SA', Validators.required],
       tenant_name: ['', [Validators.required, Validators.minLength(3)]],
       slug: ['', [Validators.required, Validators.pattern('^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$')]],
       organization_name: ['', Validators.required],
@@ -78,6 +90,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
       stores: this.fb.array([this.newStoreGroup('MAIN', 'Main Store', 'retail')]),
       enable_sap: [false],
       enable_zatca: [false],
+      enable_fbr: [false],
       zatca_mode: ['disabled'],
       enable_zk: [false],
       policy_preset: ['standard'],
@@ -107,6 +120,10 @@ export class AddTenantComponent implements OnInit, OnDestroy {
         const user = this.tenantForm.get('admin_username')?.value || 'admin';
         this.tenantForm.patchValue({ admin_email: `${user}@${slug}.nembus.local` }, { emitEvent: false });
       }
+    });
+
+    this.tenantForm.get('country_code')?.valueChanges.subscribe((code) => {
+      this.onCountryChange(String(code || 'SA'));
     });
 
     this.tenantForm.valueChanges.subscribe(() => this.persistDraft());
@@ -173,13 +190,69 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     if (this.storesArray.length >= 1) {
       this.storesArray.at(0).patchValue({ store_type: storeType });
     }
-    const sap = prof?.default_integrations?.['sap'] ?? (code === 'wholesale' || code === 'enterprise');
-    const zatca = prof?.default_integrations?.['zatca'] ?? (code === 'enterprise');
+    // Integrations are strict opt-in (default OFF). Profile defaults only
+    // prefill when explicitly true; never auto-enable unrelated packs.
+    const sap = prof?.default_integrations?.['sap'] === true;
+    const zatca = prof?.default_integrations?.['zatca'] === true;
+    const fbr = prof?.default_integrations?.['fbr'] === true;
     this.tenantForm.patchValue({
       enable_sap: sap,
       enable_zatca: zatca,
+      enable_fbr: fbr,
       zatca_mode: zatca ? 'simulation' : 'disabled',
     });
+  }
+
+  onCountryChange(code: string): void {
+    const upper = String(code || 'SA').toUpperCase();
+    const pack = this.localePacks.find((p) => p.code === upper) || this.localePacks[0];
+    // Only auto-fill currency/timezone when user hasn't diverged from a known pack default.
+    const currentCurrency = String(this.tenantForm.get('currency_code')?.value || '').toUpperCase();
+    const currentTz = String(this.tenantForm.get('timezone')?.value || '');
+    const knownCurrencies = this.localePacks.map((p) => p.currency);
+    const knownTz = this.localePacks.map((p) => p.timezone);
+    if (!currentCurrency || knownCurrencies.includes(currentCurrency)) {
+      this.tenantForm.patchValue({ currency_code: pack.currency }, { emitEvent: false });
+    }
+    if (!currentTz || knownTz.includes(currentTz)) {
+      this.tenantForm.patchValue({ timezone: pack.timezone }, { emitEvent: false });
+    }
+    // Country hint: preselect matching fiscal integration only as a convenience, never force.
+    if (upper === 'SA' && !this.tenantForm.get('enable_fbr')?.value) {
+      // leave zatca as-is
+    }
+    if (upper === 'PK' && !this.tenantForm.get('enable_zatca')?.value) {
+      // leave fbr as-is
+    }
+  }
+
+  toggleIntegration(code: 'zatca' | 'fbr' | 'sap', checked: boolean): void {
+    if (code === 'zatca') {
+      this.tenantForm.patchValue({
+        enable_zatca: checked,
+        zatca_mode: checked ? (this.tenantForm.get('zatca_mode')?.value === 'production' ? 'production' : 'simulation') : 'disabled',
+      });
+      if (checked) this.tenantForm.patchValue({ enable_fbr: false });
+    } else if (code === 'fbr') {
+      this.tenantForm.patchValue({ enable_fbr: checked });
+      if (checked) this.tenantForm.patchValue({ enable_zatca: false, zatca_mode: 'disabled' });
+    } else if (code === 'sap') {
+      this.tenantForm.patchValue({ enable_sap: checked });
+    }
+  }
+
+  isIntegrationEnabled(code: 'zatca' | 'fbr' | 'sap'): boolean {
+    if (code === 'zatca') return !!this.tenantForm.get('enable_zatca')?.value;
+    if (code === 'fbr') return !!this.tenantForm.get('enable_fbr')?.value;
+    return !!this.tenantForm.get('enable_sap')?.value;
+  }
+
+  selectedIntegrations(): string[] {
+    const out: string[] = [];
+    if (this.tenantForm.get('enable_zatca')?.value) out.push('zatca');
+    if (this.tenantForm.get('enable_fbr')?.value) out.push('fbr');
+    if (this.tenantForm.get('enable_sap')?.value) out.push('sap');
+    return out;
   }
 
   scheduleSlugCheck(slug: string): void {
@@ -210,6 +283,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
           this.tenantForm.get('tenant_name')?.valid &&
           this.tenantForm.get('slug')?.valid &&
           this.tenantForm.get('organization_name')?.valid &&
+          this.tenantForm.get('country_code')?.valid &&
           this.slugStatus !== 'unavailable'
         );
       case 3: {
@@ -279,6 +353,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
           : undefined,
       }));
 
+      const enabledIntegrations = this.selectedIntegrations();
       const job = await this.onboarding.provisionTenant({
         tenant_name: v.tenant_name,
         slug: String(v.slug).trim().toLowerCase(),
@@ -287,14 +362,16 @@ export class AddTenantComponent implements OnInit, OnDestroy {
         organization_code: orgCode,
         tax_id: v.tax_id || undefined,
         currency_code: v.currency_code || 'SAR',
+        country_code: String(v.country_code || 'SA').toUpperCase(),
         timezone: v.timezone || 'Asia/Riyadh',
         stores,
         admin_username: v.admin_username,
         admin_email: v.admin_email,
-        enable_sap: !!v.enable_sap,
-        enable_zatca: !!v.enable_zatca,
-        zatca_mode: v.enable_zatca ? (v.zatca_mode || 'simulation') : 'disabled',
+        enable_sap: enabledIntegrations.includes('sap'),
+        enable_zatca: enabledIntegrations.includes('zatca'),
+        zatca_mode: enabledIntegrations.includes('zatca') ? (v.zatca_mode || 'simulation') : 'disabled',
         enable_zk: !!v.enable_zk,
+        enabled_integrations: enabledIntegrations,
         policy_preset: v.policy_preset || 'standard',
       });
 

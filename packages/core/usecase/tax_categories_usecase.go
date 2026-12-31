@@ -13,26 +13,79 @@ import (
 
 // TaxCategoryOutput represents a tax category with JSON-friendly metadata.
 type TaxCategoryOutput struct {
-	ID          int32            `json:"id"`
-	Name        string           `json:"name"`
-	Code        string           `json:"code"`
-	TaxRate     pgtype.Numeric   `json:"tax_rate"`
-	IsInclusive pgtype.Bool      `json:"is_inclusive"`
-	IsActive    pgtype.Bool      `json:"is_active"`
-	Metadata    json.RawMessage  `json:"metadata"`
-	CreatedAt   pgtype.Timestamp `json:"created_at"`
+	ID                  int32                    `json:"id"`
+	Name                string                   `json:"name"`
+	Code                string                   `json:"code"`
+	TaxRate             pgtype.Numeric           `json:"tax_rate"`
+	IsInclusive         pgtype.Bool              `json:"is_inclusive"`
+	IsActive            pgtype.Bool              `json:"is_active"`
+	GlAccountID         pgtype.Int4              `json:"gl_account_id,omitempty"`
+	GlRoleKey           *string                  `json:"gl_role_key,omitempty"`
+	ComplianceCode      *string                  `json:"compliance_code,omitempty"`
+	ExemptionReasonCode *string                  `json:"exemption_reason_code,omitempty"`
+	IsCompound          bool                     `json:"is_compound"`
+	IsCustomized        bool                     `json:"is_customized"`
+	Metadata            json.RawMessage          `json:"metadata"`
+	CreatedAt           pgtype.Timestamp         `json:"created_at"`
+	Components          []TaxCategoryComponentOut `json:"components,omitempty"`
+}
+
+type TaxCategoryComponentOut struct {
+	ID             int32          `json:"id"`
+	TaxCategoryID  int32          `json:"tax_category_id"`
+	Code           string         `json:"code"`
+	Name           string         `json:"name"`
+	NameAr         *string        `json:"name_ar,omitempty"`
+	Rate           pgtype.Numeric `json:"rate"`
+	Sequence       int32          `json:"sequence"`
+	IsInclusive    bool           `json:"is_inclusive"`
+	AppliesOn      string         `json:"applies_on"`
+	GlRoleKey      *string        `json:"gl_role_key,omitempty"`
+	ComplianceCode *string        `json:"compliance_code,omitempty"`
+	IsActive       bool           `json:"is_active"`
+}
+
+func pgTextPtr(t pgtype.Text) *string {
+	if !t.Valid {
+		return nil
+	}
+	s := t.String
+	return &s
 }
 
 func taxCategoryToOutput(t repository.TaxCategory) TaxCategoryOutput {
 	return TaxCategoryOutput{
-		ID:          t.ID,
-		Name:        t.Name,
-		Code:        t.Code,
-		TaxRate:     t.TaxRate,
-		IsInclusive: t.IsInclusive,
-		IsActive:    t.IsActive,
-		Metadata:    utils.BytesToJSONRawMessage(t.Metadata),
-		CreatedAt:   t.CreatedAt,
+		ID:                  t.ID,
+		Name:                t.Name,
+		Code:                t.Code,
+		TaxRate:             t.TaxRate,
+		IsInclusive:         t.IsInclusive,
+		IsActive:            t.IsActive,
+		GlAccountID:         t.GlAccountID,
+		GlRoleKey:           pgTextPtr(t.GlRoleKey),
+		ComplianceCode:      pgTextPtr(t.ComplianceCode),
+		ExemptionReasonCode: pgTextPtr(t.ExemptionReasonCode),
+		IsCompound:          t.IsCompound,
+		IsCustomized:        t.IsCustomized,
+		Metadata:            utils.BytesToJSONRawMessage(t.Metadata),
+		CreatedAt:           t.CreatedAt,
+	}
+}
+
+func taxCategoryComponentToOut(c repository.TaxCategoryComponent) TaxCategoryComponentOut {
+	return TaxCategoryComponentOut{
+		ID:             c.ID,
+		TaxCategoryID:  c.TaxCategoryID,
+		Code:           c.Code,
+		Name:           c.Name,
+		NameAr:         pgTextPtr(c.NameAr),
+		Rate:           c.Rate,
+		Sequence:       c.Sequence,
+		IsInclusive:    c.IsInclusive,
+		AppliesOn:      c.AppliesOn,
+		GlRoleKey:      pgTextPtr(c.GlRoleKey),
+		ComplianceCode: pgTextPtr(c.ComplianceCode),
+		IsActive:       c.IsActive,
 	}
 }
 
@@ -159,6 +212,11 @@ func (uc *TaxCategoriesUseCase) ListTaxCategories(ctx context.Context) *reposito
 	out := make([]TaxCategoryOutput, len(rows))
 	for i := range rows {
 		out[i] = taxCategoryToOutput(rows[i])
+		if comps, cerr := uc.repo.ListTaxCategoryComponents(ctx, rows[i].ID); cerr == nil {
+			for _, c := range comps {
+				out[i].Components = append(out[i].Components, taxCategoryComponentToOut(c))
+			}
+		}
 	}
 	return utils.NewResponse(utils.CodeOK, "tax categories listed", out)
 }
@@ -177,6 +235,11 @@ func (uc *TaxCategoriesUseCase) ListActiveTaxCategories(ctx context.Context) *re
 	out := make([]TaxCategoryOutput, len(rows))
 	for i := range rows {
 		out[i] = taxCategoryToOutput(rows[i])
+		if comps, cerr := uc.repo.ListTaxCategoryComponents(ctx, rows[i].ID); cerr == nil {
+			for _, c := range comps {
+				out[i].Components = append(out[i].Components, taxCategoryComponentToOut(c))
+			}
+		}
 	}
 	return utils.NewResponse(utils.CodeOK, "active tax categories listed", out)
 }

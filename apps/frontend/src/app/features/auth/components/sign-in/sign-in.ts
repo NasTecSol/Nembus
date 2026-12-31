@@ -157,7 +157,10 @@ export class SignInComponent implements OnInit {
             this.bofcLayout.applyNavigationTheme(navRes);
             this.toasty.success('Login is successful');
             this.isLoggingIn = false;
-            this.router.navigateByUrl(this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office')));
+            const postLoginRoute = this.capabilities.isMobile
+              ? '/mobile/launch'
+              : this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office'));
+            this.router.navigateByUrl(postLoginRoute);
           },
           error: (navErr) => {
             console.error('Navigation API failed:', navErr);
@@ -216,7 +219,10 @@ export class SignInComponent implements OnInit {
       this.uiTheme.applyFromNavigationStorage();
       this.bofcLayout.applyNavigationTheme(navRes);
       this.toasty.success('Fingerprint sign-in successful');
-      await this.router.navigateByUrl(this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office')));
+      const postLoginRoute = this.capabilities.isMobile
+        ? '/mobile/launch'
+        : this.capabilities.backofficeRoute(this.uiProfile.landingFor('back_office'));
+      await this.router.navigateByUrl(postLoginRoute);
     } catch (err: any) {
       this.errorMsg = err?.error?.message || err?.message || 'Fingerprint sign-in failed.';
       this.toasty.error(this.errorMsg);

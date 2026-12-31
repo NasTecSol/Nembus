@@ -20,6 +20,7 @@ func GoldenCatalog() []GoldenModule {
 		modWholesale(),
 		modRestaurant(),
 		modZatca(),
+		modFBR(),
 		modAccounting(),
 		modReports(),
 		modAdmin(),
@@ -27,5 +28,7 @@ func GoldenCatalog() []GoldenModule {
 		modSales(),
 		modNotifications(),
 		modSettings(),
+		modManufacturingSpecs(),
+		modSAP(),
 	}
 }

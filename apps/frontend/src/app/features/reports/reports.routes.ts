@@ -1,7 +1,4 @@
 import { Routes } from "@angular/router";
-import { StarterComponent } from "./components/starter/starter.component";
-import { DailySalesComponent } from "./components/daily-sales/daily-sales.component";
-import { MonthlySalesComponent } from "./components/monthly-sales/monthly-sales.component";
 import { ProductPerformanceComponent } from "./components/product-performance/product-performance.component";
 import { PurchaseSummaryComponent } from "./components/purchase-summary/purchase-summary.component";
 import { SupplierAnalysisComponent } from "./components/supplier-analysis/supplier-analysis.component";
@@ -10,53 +7,73 @@ import { InventoryTurnoverComponent } from "./components/inventory-turnover/inve
 import { ProfitLossComponent } from "./components/profit-loss/profit-loss.component";
 import { DiscountAnalysisComponent } from "./components/discount-analysis/discount-analysis.component";
 import { ZReportComponent } from "./components/z-report/z-report.component";
+import { SalesPeriodReportComponent } from "./components/sales-period-report/sales-period-report.component";
 
 export const REPORTS_ROUTES: Routes = [
   {
-       path: "",
-       redirectTo: "daily",
-       pathMatch: "full",
-     },
-     {
-       path: "daily",
-       component: DailySalesComponent,
-     },
-      {
-       path: "monthly",
-       component: MonthlySalesComponent,
-     },
-      {
-       path: "products",
-       component: ProductPerformanceComponent,
-     },
-      {
-       path: "summary",
-       component: PurchaseSummaryComponent,
-     },
-       {
-       path: "suppliers",
-       component: SupplierAnalysisComponent,
-     }, 
-       {
-       path: "valuation",
-       component: StockValuationComponent,
-     },
-      {
-       path: "turnover",
-       component: InventoryTurnoverComponent,
-     },
-     {
-       path: "pl",
-       component: ProfitLossComponent,
-     },
-      {
-        path: "discounts",
-        component: DiscountAnalysisComponent,
-      },
-      {
-        path: "z-report",
-        component: ZReportComponent,
-      },
+    path: "",
+    redirectTo: "daily",
+    pathMatch: "full",
+  },
+  {
+    path: "daily",
+    component: SalesPeriodReportComponent,
+    data: { period: "daily" },
+  },
+  {
+    path: "weekly",
+    component: SalesPeriodReportComponent,
+    data: { period: "weekly" },
+  },
+  {
+    path: "monthly",
+    component: SalesPeriodReportComponent,
+    data: { period: "monthly" },
+  },
+  {
+    path: "yearly",
+    component: SalesPeriodReportComponent,
+    data: { period: "yearly" },
+  },
+  {
+    path: "products",
+    component: ProductPerformanceComponent,
+  },
+  {
+    path: "summary",
+    component: PurchaseSummaryComponent,
+  },
+  {
+    path: "suppliers",
+    component: SupplierAnalysisComponent,
+  },
+  {
+    path: "valuation",
+    component: StockValuationComponent,
+  },
+  {
+    path: "turnover",
+    component: InventoryTurnoverComponent,
+  },
+  {
+    path: "pl",
+    component: ProfitLossComponent,
+  },
+  {
+    path: "discounts",
+    component: DiscountAnalysisComponent,
+  },
+  {
+    path: "z-report",
+    component: ZReportComponent,
+  },
+  {
+    path: "compliance",
+    loadComponent: () =>
+      import("./components/compliance-reports/compliance-reports.component").then(
+        (m) => m.ComplianceReportsComponent
+      ),
+  },
   {
     path: "sales",
     redirectTo: "daily",
@@ -68,8 +85,18 @@ export const REPORTS_ROUTES: Routes = [
     pathMatch: "full",
   },
   {
+    path: "sales/weekly",
+    redirectTo: "weekly",
+    pathMatch: "full",
+  },
+  {
     path: "sales/monthly",
     redirectTo: "monthly",
+    pathMatch: "full",
+  },
+  {
+    path: "sales/yearly",
+    redirectTo: "yearly",
     pathMatch: "full",
   },
   {

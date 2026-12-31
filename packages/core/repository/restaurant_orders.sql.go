@@ -493,7 +493,7 @@ WHERE id = (
     ORDER BY ist.storage_location_id NULLS FIRST, ist.id ASC
     LIMIT 1
 )
-RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type DeductStoreInventoryStockForIngredientParams struct {
@@ -530,6 +530,7 @@ func (q *Queries) DeductStoreInventoryStockForIngredient(ctx context.Context, ar
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -1234,7 +1235,7 @@ WHERE id = (
     ORDER BY (ist.storage_location_id IS NOT DISTINCT FROM $5::int) DESC, ist.storage_location_id NULLS FIRST, ist.id ASC
     LIMIT 1
 )
-RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type RestoreStoreInventoryStockForIngredientParams struct {
@@ -1273,6 +1274,7 @@ func (q *Queries) RestoreStoreInventoryStockForIngredient(ctx context.Context, a
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,

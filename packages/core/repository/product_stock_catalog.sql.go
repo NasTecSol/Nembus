@@ -14,7 +14,7 @@ import (
 
 const getMasterProductStockCatalog = `-- name: GetMasterProductStockCatalog :many
 WITH scoped_stock AS (
-    SELECT s.id, s.product_id, s.product_variant_id, s.store_id, s.storage_location_id, s.quantity_on_hand, s.quantity_allocated, s.quantity_available, s.quantity_on_order, s.quantity_in_transit, s.reorder_level, s.reorder_quantity, s.max_stock_level, s.last_counted_at, s.metadata, s.created_at, s.updated_at
+    SELECT s.id, s.product_id, s.product_variant_id, s.store_id, s.storage_location_id, s.quantity_on_hand, s.quantity_allocated, s.quantity_available, s.quantity_on_order, s.quantity_in_transit, s.reorder_level, s.reorder_quantity, s.min_stock_level, s.max_stock_level, s.last_counted_at, s.metadata, s.created_at, s.updated_at
     FROM inventory_stock s
     JOIN stores st ON st.id = s.store_id
     WHERE st.organization_id = $2::int
@@ -219,7 +219,7 @@ func (q *Queries) GetMasterProductStockCatalog(ctx context.Context, arg GetMaste
 
 const getMasterProductStockCatalogCount = `-- name: GetMasterProductStockCatalogCount :one
 WITH scoped_stock AS (
-    SELECT s.id, s.product_id, s.product_variant_id, s.store_id, s.storage_location_id, s.quantity_on_hand, s.quantity_allocated, s.quantity_available, s.quantity_on_order, s.quantity_in_transit, s.reorder_level, s.reorder_quantity, s.max_stock_level, s.last_counted_at, s.metadata, s.created_at, s.updated_at
+    SELECT s.id, s.product_id, s.product_variant_id, s.store_id, s.storage_location_id, s.quantity_on_hand, s.quantity_allocated, s.quantity_available, s.quantity_on_order, s.quantity_in_transit, s.reorder_level, s.reorder_quantity, s.min_stock_level, s.max_stock_level, s.last_counted_at, s.metadata, s.created_at, s.updated_at
     FROM inventory_stock s
     JOIN stores st ON st.id = s.store_id
     WHERE st.organization_id = $1::int

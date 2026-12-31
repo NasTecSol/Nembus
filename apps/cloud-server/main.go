@@ -13,6 +13,8 @@ import (
 
 	"github.com/NasTecSol/nembus-core/biometrics"
 	"github.com/NasTecSol/nembus-core/config"
+	"github.com/NasTecSol/nembus-core/fbr"
+	"github.com/NasTecSol/nembus-core/fiscal"
 	"github.com/NasTecSol/nembus-core/grpc/backuppb"
 	"github.com/NasTecSol/nembus-core/grpc/syncpb"
 	"github.com/NasTecSol/nembus-core/handler"
@@ -192,12 +194,15 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	// SAP Migration Batch Ingestion (agent -> cloud) - Secured with AgentAPIKeyMiddleware
 	sapMigrationUC := usecase.NewSAPMigrationUseCase(masterPool)
 	sapMigrationHandler := handler.NewSAPMigrationHandler(sapMigrationUC, tenantManager, masterPool)
+	sapControlPlaneHandler := handler.NewSAPControlPlaneHandler(masterPool)
 	apiV1 := r.Group("/api/v1")
 	apiV1.Use(middleware.AgentAPIKeyMiddleware())
 	router.RegisterSAPMigrationRoutes(apiV1, sapMigrationHandler)
+	router.RegisterSAPAgentRoutes(apiV1, sapControlPlaneHandler)
 	apiMigration := r.Group("/api")
 	apiMigration.Use(middleware.AgentAPIKeyMiddleware())
 	router.RegisterSAPMigrationRoutes(apiMigration, sapMigrationHandler)
+	router.RegisterSAPAgentRoutes(apiMigration, sapControlPlaneHandler)
 
 	kitchenHandler := handler.NewKitchenHandler(usecase.NewKitchenUseCase())
 	r.POST("/api/kitchen/pair/exchange", kitchenHandler.ExchangePairCode)
@@ -264,12 +269,24 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		}
 		provSvc.StartWorker(context.Background())
 		router.RegisterOnboardingRoutes(api, handler.NewOnboardingHandler(provSvc))
+		router.RegisterPackUpgradeRoutes(api, handler.NewPackUpgradeHandler())
+		router.RegisterComplianceReportRoutes(api, handler.NewComplianceReportsHandler())
+		router.RegisterBusinessReportRoutes(api, handler.NewBusinessReportsHandler())
+	router.RegisterMarginReportRoutes(api, handler.NewMarginReportsHandler())
+		fiscalRouter := fiscal.NewRouter()
+		fiscalRouter.Register(fiscal.RegimeZATCA, fiscal.NewZATCAAdapter(nil, nil, nil))
+		fiscalRouter.Register(fiscal.RegimeFBR, fbr.NewAdapter(nil))
+		fiscalRouter.Register(fiscal.RegimeNoop, fiscal.NewNoopAdapter())
+		router.RegisterFiscalDispatchRoutes(api, handler.NewFiscalDispatchHandler(fiscalRouter))
+		router.RegisterSAPControlPlaneRoutes(api, sapControlPlaneHandler)
 		storeHandler := handler.NewStoreHandler(storesUC)
 		router.RegisterStoreRoutes(api, storeHandler)
 		priceListsHandler := handler.NewPriceListsHandler(priceListsUC)
 		router.RegisterPriceListRoutes(api, priceListsHandler)
 		taxCategoriesHandler := handler.NewTaxCategoriesHandler(taxCategoriesUC)
 		router.RegisterTaxCategoryRoutes(api, taxCategoriesHandler)
+		tenantPaymentMethodsHandler := handler.NewTenantPaymentMethodsHandler(masterPool)
+		router.RegisterTenantPaymentMethodRoutes(api, tenantPaymentMethodsHandler)
 		uomHandler := handler.NewUOMHandler(uomUC)
 		router.RegisterUOMRoutes(api, uomHandler)
 		uomPackagingTemplateHandler := handler.NewUomPackagingTemplateHandler(uomPackagingTemplateUC)
@@ -291,6 +308,11 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		router.RegisterGlAccountMappingRoutes(api, glAccountMappingsHandler)
 		journalEntriesHandler := handler.NewJournalEntriesHandler(journalEntriesUC)
 		router.RegisterJournalEntryRoutes(api, journalEntriesHandler)
+		// C4-M6-TRIAL-BALANCE-NO-ENDPOINT: canonical reports alias (org from tenant context).
+		reportsAlias := api.Group("/v1/reports")
+		reportsAlias.GET("/trial-balance", middleware.RequirePermission("reports:access", "accounting:access", "accounting:read"), journalEntriesHandler.GetTrialBalanceReport)
+		reportsAliasNoV1 := api.Group("/reports")
+		reportsAliasNoV1.GET("/trial-balance", middleware.RequirePermission("reports:access", "accounting:access", "accounting:read"), journalEntriesHandler.GetTrialBalanceReport)
 		costCentersHandler := handler.NewCostCentersHandler(costCentersUC)
 		router.RegisterCostCenterRoutes(api, costCentersHandler)
 		orgPoliciesHandler := handler.NewOrgPoliciesHandler(orgPoliciesUC)
@@ -339,6 +361,14 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		productCatalogHandler := handler.NewProductCatalogHandler(productCatalogUC)
 		router.RegisterProductCatalogRoutes(api, productCatalogHandler)
 		router.RegisterReceiptTemplateRoutes(api, handler.NewReceiptTemplateHandler())
+
+		// [NEW] Manufacturing (Specs, BOM, Work Orders) — /api/v1/* ERP only
+		specTemplateHandler := handler.NewSpecTemplatesHandler(usecase.NewSpecTemplateUseCase(nil))
+		router.RegisterSpecTemplateRoutes(api, specTemplateHandler)
+		bomHandler := handler.NewBOMHandler(usecase.NewBOMUseCase(nil))
+		router.RegisterBOMRoutes(api, bomHandler)
+		workOrdersHandler := handler.NewWorkOrdersHandler(usecase.NewWorkOrderUseCase(nil))
+		router.RegisterWorkOrderRoutes(api, workOrdersHandler)
 
 		productCategoryHandler := handler.NewProductCategoryHandler(productCategoryUC)
 		router.RegisterProductCategoryRoutes(api, productCategoryHandler)
@@ -399,6 +429,10 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 		notifUC := usecase.NewNotificationUseCase(masterRepo)
 		notifHandler := handler.NewNotificationHandler(notifUC)
 		router.RegisterNotificationRoutes(api, notifHandler)
+
+		// Stock alerts + notification inbox (SME/Admin feed)
+		stockAlertsHandler := handler.NewStockAlertsHandler()
+		router.RegisterStockAlertRoutes(api, stockAlertsHandler)
 
 		if wsHub != nil {
 			api.GET("/ws/notifications", func(c *gin.Context) {

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"strings"
 	"net/http"
 	"strconv"
 	"time"
@@ -116,6 +117,48 @@ func (h *JournalEntriesHandler) GetTrialBalance(c *gin.Context) {
 	df := parseDateQuery(dfStr)
 	dt := parseDateQuery(dtStr)
 
+	repo := h.getRepo(c)
+	if repo == nil {
+		return
+	}
+	balance, err := h.useCase.GetTrialBalance(c.Request.Context(), repo, orgID, df, dt)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.NewResponse(utils.CodeError, err.Error(), nil))
+		return
+	}
+	c.JSON(http.StatusOK, utils.NewResponse(utils.CodeOK, "Success", balance))
+}
+
+// GetTrialBalanceReport is the report-namespace alias (C4-M6-TRIAL-BALANCE-NO-ENDPOINT).
+// It resolves organization from tenant context/query (no :id path param) so it can be
+// mounted under /api/v1/reports/trial-balance.
+func (h *JournalEntriesHandler) GetTrialBalanceReport(c *gin.Context) {
+	orgID := int32(0)
+	if v, exists := c.Get(string(middleware.OrgIDKey)); exists {
+		switch n := v.(type) {
+		case int32:
+			orgID = n
+		case int:
+			orgID = int32(n)
+		case int64:
+			orgID = int32(n)
+		case float64:
+			orgID = int32(n)
+		}
+	}
+	if orgID <= 0 {
+		if raw := strings.TrimSpace(c.Query("organization_id")); raw != "" {
+			if parsed, err := strconv.ParseInt(raw, 10, 32); err == nil && parsed > 0 {
+				orgID = int32(parsed)
+			}
+		}
+	}
+	if orgID <= 0 {
+		c.JSON(http.StatusBadRequest, utils.NewResponse(utils.CodeBadReq, "organization context is required", nil))
+		return
+	}
+	df := parseDateQuery(c.Query("date_from"))
+	dt := parseDateQuery(c.Query("date_to"))
 	repo := h.getRepo(c)
 	if repo == nil {
 		return

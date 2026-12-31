@@ -62,6 +62,18 @@
           <span translate>INVENTORY.IMPORT_PRODUCTS</span>
         </button>
 
+        <!-- Stock Alerts & Digest -->
+        <button
+          *ngIf="activeTab === 'items'"
+          (click)="openStockAlerts()"
+          role="button"
+          class="btn-add"
+          title="Stock Alerts & Digest"
+        >
+          <i class="fa fa-bell plus-icon"></i>
+          <span>Stock Alerts</span>
+        </button>
+
         <!-- Main Tab Switcher (Items / Bills) -->
         <div
           role="tablist"

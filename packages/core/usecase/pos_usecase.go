@@ -366,6 +366,7 @@ type PosAddProductInput struct {
 	TrackInventory       *bool
 	Barcode              *string
 	RetailPrice          *string
+	CostPrice            *string
 }
 
 // AddProduct creates a product and optionally barcode + retail price.
@@ -392,8 +393,19 @@ func (uc *PosUseCase) AddProduct(ctx context.Context, in *PosAddProductInput) *r
 			})
 		}
 	}
+	if in.CostPrice != nil && strings.TrimSpace(*in.CostPrice) != "" {
+		cost, err := uc.repo.ParseNumeric(ctx, strings.TrimSpace(*in.CostPrice))
+		if err == nil {
+			if updated, err2 := uc.repo.UpdateProductCostPrice(ctx, repository.UpdateProductCostPriceParams{ID: prod.ID, CostPrice: cost}); err2 == nil {
+				prod = updated
+			}
+		}
+	}
 	if in.RetailPrice != nil && *in.RetailPrice != "" {
-		pl, err := uc.repo.GetPriceListByCode(ctx, "RETAIL_SAR")
+		pl, err := uc.repo.GetPriceListByCode(ctx, "RETAIL")
+		if err != nil {
+			pl, err = uc.repo.GetPriceListByCode(ctx, "RETAIL_SAR")
+		}
 		if err == nil {
 			price, err := uc.repo.ParseNumeric(ctx, strings.TrimSpace(*in.RetailPrice))
 			if err == nil {
@@ -844,6 +856,21 @@ func (uc *PosUseCase) CreateTransaction(ctx context.Context, in *PosCreateTransa
 				Int:   new(big.Int).Neg(absInt),
 				Exp:   negQty.Exp,
 				Valid: true,
+			}
+		}
+
+		// C4-FINDING-NEGATIVE-STOCK-NO-GUARD: reject oversell when tracked stock would go negative.
+		if stockRow, stockErr := activeRepo.GetInventoryStockByProductAndStore(ctx, repository.GetInventoryStockByProductAndStoreParams{
+			ProductID:        line.ProductID,
+			ProductVariantID: variantID,
+			StoreID:          in.StoreID,
+		}); stockErr == nil {
+			availF8, _ := stockRow.QuantityAvailable.Float64Value()
+			reqF8, _ := line.Quantity.Float64Value()
+			avail := availF8.Float64
+			reqQty := reqF8.Float64
+			if availF8.Valid && reqF8.Valid && reqQty > 0 && avail-reqQty < 0 {
+				return utils.NewResponse(utils.CodeBadReq, fmt.Sprintf("insufficient stock for product %d: available %.4f requested %.4f", line.ProductID, avail, reqQty), nil)
 			}
 		}
 
@@ -1479,24 +1506,14 @@ func (uc *PosUseCase) GetTransactionPaymentSummary(ctx context.Context, transact
 
 func parseNumericFromString(s string) (pgtype.Numeric, error) {
 	var n pgtype.Numeric
-	// Use a query to parse decimal string; pgx sends string and pg receives ::numeric.
-	// Alternatively we could use strconv.ParseFloat + manual build. Simple alternative:
-	// run "SELECT $1::numeric" and scan into n. Use repo – but we don't have repo in helper.
-	// Use global DB? No. Use strconv.ParseFloat then set pgtype.Numeric.
-	// pgtype.Numeric has Int (Int8) and Exp. We use crude conversion: * 100 for 2 decimals, etc.
-	_, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-	if err != nil {
-		return n, err
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return n, fmt.Errorf("empty numeric string")
 	}
-	// pgtype.Numeric from float: use Exp scaling. Simplest: Valid=true, Int=scaled int, Exp=-2.
-	// pgtype.Numeric typically uses big.Int internally. Check pgtype source.
-	// We'll use作業率 use db wire format: many impls use "SELECT $1::numeric" withParser.
-	// Skip price set if parse fails; we already return. So we need a working parse.
-	// Use repository abstraction: add PosParseNumeric(s string) (pgtype.Numeric, error) that
-	// runs "SELECT $1::numeric" on repo. But that requires ctx and Queries.
-	// Simpler: keep retail price optional. If we can't parse, skip CreateProductPrice.
-	// Implement minimal parse:支撑 2 decimal places, thousands<｜tool▁calls▁end｜>
-	return n, err
+	if err := n.Scan(s); err != nil {
+		return pgtype.Numeric{}, err
+	}
+	return n, nil
 }
 
 func posAddProductToCreateParams(in *PosAddProductInput) repository.CreateProductParams {

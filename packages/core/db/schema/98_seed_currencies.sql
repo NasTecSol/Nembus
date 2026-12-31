@@ -5,6 +5,7 @@
 INSERT INTO currencies (code, name, symbol, decimal_places, is_active)
 VALUES 
     ('SAR', 'Saudi Riyal', 'ر.س', 2, true),
+    ('PKR', 'Pakistani Rupee', '₨', 2, true),
     ('USD', 'US Dollar', '$', 2, true),
     ('EUR', 'Euro', '€', 2, true),
     ('AED', 'UAE Dirham', 'د.إ', 2, true),

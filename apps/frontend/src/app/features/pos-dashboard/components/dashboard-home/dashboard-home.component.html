@@ -316,6 +316,14 @@
                 <i class="fas fa-exclamation-circle mb-4 text-5xl text-amber-400"></i>
                 <p class="mb-1 font-semibold text-gray-600">{{ isCheckingSession ? 'Verifying cashier session…' : ('POS.DASHBOARD_HOME.NO_ACTIVE_SESSION' | translate) }}</p>
                 <p class="text-sm text-slate-500" *ngIf="!isCheckingSession && canActivateSession">{{ 'POS.DASHBOARD_HOME.NO_ACTIVE_SESSION_DESC' | translate }}</p>
+                <button
+                  *ngIf="!isCheckingSession && canActivateSession"
+                  (click)="openStartSessionModal()"
+                  class="mt-4 inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-200"
+                >
+                  <i class="fas fa-play-circle me-2"></i>
+                  {{ 'POS.SESSION_MODAL.START_SESSION' | translate }}
+                </button>
                 <p class="text-sm text-rose-700" *ngIf="!isCheckingSession && !canActivateSession">You do not have permission to open a cashier session. Contact your supervisor.</p>
               </div>
             </ng-container>

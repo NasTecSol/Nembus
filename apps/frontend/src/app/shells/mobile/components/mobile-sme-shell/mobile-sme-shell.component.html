@@ -1,0 +1,62 @@
+<div class="sme-shell min-h-dvh bg-slate-50 text-slate-900 flex flex-col" [attr.dir]="direction()">
+  <header class="sme-header sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="px-4 pt-3 pb-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700">SME Mode</p>
+        <h1 class="truncate text-base font-bold text-slate-900">{{ tenantName() }}</h1>
+        <div class="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+          <span class="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{{ currency() }}</span>
+          <span *ngIf="showZatca()" class="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">ZATCA</span>
+          <span *ngIf="showFbr()" class="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">FBR</span>
+          <span *ngIf="showSap()" class="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700">SAP</span>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <app-mobile-sync-drawer></app-mobile-sync-drawer>
+        <button
+          type="button"
+          class="min-h-[40px] rounded-full border border-slate-300 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 shadow-sm active:bg-slate-50"
+          (click)="openModePicker()"
+          data-testid="sme-mode-picker"
+        >
+          Switch Mode
+        </button>
+        <button
+          type="button"
+          class="min-h-[40px] rounded-full bg-slate-900 px-3 py-2 text-[11px] font-semibold text-white shadow-sm active:bg-slate-800"
+          (click)="switchToEnterprise()"
+          data-testid="sme-switch-enterprise"
+        >
+          Enterprise POS
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 overflow-y-auto px-4 py-4 pb-24">
+    <router-outlet></router-outlet>
+  </main>
+
+  <nav class="sme-bottom-nav fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/98 backdrop-blur" aria-label="SME navigation">
+    <div class="mx-auto grid max-w-lg gap-1 px-2 pt-2" [ngClass]="showJobs() ? 'grid-cols-5' : 'grid-cols-4'">
+      <a
+        *ngFor="let tab of tabs()"
+        [routerLink]="tab.route"
+        routerLinkActive="is-active"
+        class="sme-tab flex min-h-[56px] flex-col items-center justify-center rounded-xl px-1 py-2 text-[11px] font-medium text-slate-500"
+        [attr.data-testid]="'sme-tab-' + tab.id"
+      >
+        <span class="sme-tab-icon mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+          <ng-container [ngSwitch]="tab.icon">
+            <svg *ngSwitchCase="'sell'" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h2l.4 2M7 13h10l3-8H6.4M7 13 5.4 5M7 13l-2 4h12"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>
+            <svg *ngSwitchCase="'stock'" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+            <svg *ngSwitchCase="'reports'" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <svg *ngSwitchCase="'alerts'" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5"/><path d="M9 17a3 3 0 0 0 6 0"/></svg>
+            <svg *ngSwitchCase="'jobs'" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/><path d="M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/><circle cx="18" cy="14" r="3"/><path d="m20.5 16.5.9.9"/></svg>
+          </ng-container>
+        </span>
+        <span>{{ tab.label }}</span>
+      </a>
+    </div>
+  </nav>
+</div>

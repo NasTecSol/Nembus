@@ -10,9 +10,10 @@ func modInventory() GoldenModule {
 				Submenus: []GoldenSubmenu{
 					{Code: "stock_levels", Name: "Stock levels", RoutePath: "/inventory/overview/levels", Icon: "layers", Order: 1, Surface: "both"},
 					{Code: "low_stock", Name: "Low stock", RoutePath: "/inventory/overview/low-stock", Icon: "alert-triangle", Order: 2, Surface: "both"},
-					{Code: "movement_history", Name: "Movement history", RoutePath: "/inventory/overview/history", Icon: "history", Order: 3, Surface: "both"},
-					{Code: "record_movement", Name: "Record movement", RoutePath: "/inventory/overview/new", Icon: "plus", Order: 4, Surface: "both"},
-					{Code: "stock_movement_list", Name: "Stock movements", RoutePath: "/inventory/overview/stock-movement", Icon: "list", Order: 5, Surface: "both"},
+					{Code: "stock_alerts_digest", Name: "Stock alerts & digest", RoutePath: "/inventory/overview/alerts", Icon: "bell-ring", Order: 3, Surface: "both"},
+					{Code: "movement_history", Name: "Movement history", RoutePath: "/inventory/overview/history", Icon: "history", Order: 4, Surface: "both"},
+					{Code: "record_movement", Name: "Record movement", RoutePath: "/inventory/overview/new", Icon: "plus", Order: 5, Surface: "both"},
+					{Code: "stock_movement_list", Name: "Stock movements", RoutePath: "/inventory/overview/stock-movement", Icon: "list", Order: 6, Surface: "both"},
 				},
 			},
 			{Code: "inventory_counts", Name: "Stock counts", RoutePath: "/inventory/counts/list", Icon: "clipboard", Order: 3, Surface: "both",

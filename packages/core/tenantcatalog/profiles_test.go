@@ -34,18 +34,32 @@ func TestFilterGoldenRetailSubset(t *testing.T) {
 }
 
 func TestProfileEnterpriseIncludesZatcaExcludesMasterOnlyTenants(t *testing.T) {
+	// Strict opt-in: integration modules (zatca/fbr/sap) are excluded unless the
+	// corresponding IntegrationPack is explicitly enabled for the tenant.
 	mods := FilterGolden(ProfileEnterprise)
-	var hasZatca bool
 	for _, m := range mods {
-		if m.Code == "zatca" {
-			hasZatca = true
+		if m.Code == "zatca" || m.Code == "fbr" || m.Code == "sap" {
+			t.Fatalf("enterprise default profile must not include integration module %s", m.Code)
 		}
 		if m.Code == "tenants" {
 			t.Fatal("enterprise tenant profile must not include master-only tenants module")
 		}
 	}
+	enabled := FilterGoldenWithIntegrations(ProfileEnterprise, []string{IntegrationPackZATCA})
+	var hasZatca, hasSAP bool
+	for _, m := range enabled {
+		if m.Code == "zatca" {
+			hasZatca = true
+		}
+		if m.Code == "sap" {
+			hasSAP = true
+		}
+	}
 	if !hasZatca {
-		t.Fatal("enterprise profile should include zatca")
+		t.Fatal("enterprise profile with ZATCA IntegrationPack enabled should include zatca")
+	}
+	if hasSAP {
+		t.Fatal("enabling ZATCA must not leak SAP module")
 	}
 }
 

@@ -265,8 +265,10 @@ export class NotificationService implements OnDestroy {
 
     try {
       const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      let host = window.location.host;
-      if (environment.baseUrl && environment.baseUrl.startsWith('http')) {
+      const browserHost = typeof window !== 'undefined' ? window.location.host : '';
+      const isLocalDevHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(browserHost);
+      let host = browserHost;
+      if (!isLocalDevHost && environment.baseUrl && environment.baseUrl.startsWith('http')) {
         const u = new URL(environment.baseUrl);
         host = u.host;
       }

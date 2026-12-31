@@ -57,11 +57,21 @@ CREATE TABLE IF NOT EXISTS chart_of_accounts (
     organization_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     account_code VARCHAR(50) UNIQUE NOT NULL,
     account_name VARCHAR(255) NOT NULL,
+    name_ar VARCHAR(255),
+    labels JSONB DEFAULT '{}'::jsonb,
     account_type VARCHAR(30) NOT NULL CHECK (account_type IN ('asset','liability','equity','revenue','expense')),
     parent_account_id INTEGER REFERENCES chart_of_accounts(id) ON DELETE SET NULL,
+    system_role_key VARCHAR(100),
+    catalog_origin VARCHAR(50),
+    content_hash VARCHAR(128),
+    is_customized BOOLEAN NOT NULL DEFAULT false,
     is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_chart_of_accounts_org_role ON chart_of_accounts(organization_id, system_role_key);
 
 CREATE TABLE IF NOT EXISTS gl_account_mappings (
     id SERIAL PRIMARY KEY,
@@ -207,6 +217,7 @@ CREATE TABLE purchase_order_lines (
     line_total DECIMAL(15,2) DEFAULT 0,
     received_quantity DECIMAL(15,3) DEFAULT 0,
     line_number INTEGER,
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -319,6 +330,7 @@ CREATE TABLE sales_order_lines (
     line_total DECIMAL(15,2) DEFAULT 0,
     shipped_quantity DECIMAL(15,3) DEFAULT 0,
     line_number INTEGER,
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

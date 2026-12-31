@@ -290,6 +290,7 @@ func (h *PosHandler) AddProduct(c *gin.Context) {
 		TrackInventory:       req.TrackInventory,
 		Barcode:              req.Barcode,
 		RetailPrice:          req.RetailPrice,
+		CostPrice:            req.CostPrice,
 	}
 
 	resp := h.useCase.AddProduct(c.Request.Context(), input)

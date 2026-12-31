@@ -1,0 +1,101 @@
+<div class="launch-screen min-h-dvh bg-slate-950 text-white px-5 py-8 flex flex-col">
+  <div class="mx-auto w-full max-w-md flex-1 flex flex-col">
+    <div class="pt-4 pb-6">
+      <p class="text-xs font-semibold tracking-[0.2em] text-emerald-300 uppercase">Nembus Mobile</p>
+      <h1 class="mt-3 text-3xl font-bold leading-tight">Choose how you want to work</h1>
+      <p class="mt-3 text-sm text-slate-300 leading-6">
+        {{ tenantName() }} can use either experience. Pick the one that fits right now — you can switch anytime.
+      </p>
+    </div>
+
+    <div class="space-y-4 flex-1">
+      <button
+        type="button"
+        class="mode-card w-full rounded-2xl border p-5 text-left transition active:scale-[0.99]"
+        [ngClass]="isSelected('sme') ? 'border-emerald-400 bg-emerald-500/10 ring-2 ring-emerald-400/40' : 'border-slate-700 bg-slate-900'"
+        (click)="select('sme')"
+        [attr.aria-pressed]="isSelected('sme')"
+        data-testid="launch-sme-card"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">SME Mode</p>
+            <h2 class="mt-1 text-xl font-bold text-white">Simple Business Owner App</h2>
+          </div>
+          <span class="mode-check mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full border"
+            [ngClass]="isSelected('sme') ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-600 text-transparent'">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.19-3.19a1 1 0 111.42-1.42l2.48 2.48 6.79-6.79a1 1 0 011.42 0z" clip-rule="evenodd"/></svg>
+          </span>
+        </div>
+        <p class="mt-3 text-sm text-slate-300 leading-6">
+          Scan to sell, scan to stock, see plain-language profit, and get low-stock alerts. Built for quick thumb use.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">Scan to Sell</span>
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">Scan to Stock</span>
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">Weekly / Monthly Profit</span>
+        </div>
+        <p class="mt-4 text-[11px] font-medium" [ngClass]="isSelected('sme') ? 'text-emerald-300' : 'text-slate-400'">
+          {{ recommendedLabel('sme') }}
+        </p>
+      </button>
+
+      <button
+        type="button"
+        class="mode-card w-full rounded-2xl border p-5 text-left transition active:scale-[0.99]"
+        [ngClass]="isSelected('enterprise_pos') ? 'border-sky-400 bg-sky-500/10 ring-2 ring-sky-400/40' : 'border-slate-700 bg-slate-900'"
+        (click)="select('enterprise_pos')"
+        [attr.aria-pressed]="isSelected('enterprise_pos')"
+        data-testid="launch-enterprise-card"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-sky-300">Enterprise POS Mode</p>
+            <h2 class="mt-1 text-xl font-bold text-white">Full Cashier & Register</h2>
+          </div>
+          <span class="mode-check mt-1 inline-flex h-7 w-7 items-center justify-center rounded-full border"
+            [ngClass]="isSelected('enterprise_pos') ? 'border-sky-400 bg-sky-400 text-slate-950' : 'border-slate-600 text-transparent'">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.19-3.19a1 1 0 111.42-1.42l2.48 2.48 6.79-6.79a1 1 0 011.42 0z" clip-rule="evenodd"/></svg>
+          </span>
+        </div>
+        <p class="mt-3 text-sm text-slate-300 leading-6">
+          Full POS terminal with sessions, split payments, restaurant tables, KDS, and the complete register workflow.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">POS Register</span>
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">Tables & KDS</span>
+          <span class="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200">Sessions & Shifts</span>
+        </div>
+        <p class="mt-4 text-[11px] font-medium" [ngClass]="isSelected('enterprise_pos') ? 'text-sky-300' : 'text-slate-400'">
+          {{ recommendedLabel('enterprise_pos') }}
+        </p>
+      </button>
+    </div>
+
+    <div class="mt-6 space-y-4 pb-2">
+      <label class="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          class="h-5 w-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-400"
+          [checked]="rememberChoice()"
+          (change)="toggleRemember()"
+          data-testid="launch-remember-choice"
+        />
+        <span>Remember my choice on this device</span>
+      </label>
+
+      <button
+        type="button"
+        class="w-full min-h-[52px] rounded-xl bg-emerald-500 px-4 py-3 text-base font-semibold text-slate-950 hover:bg-emerald-400 active:bg-emerald-300"
+        (click)="continue()"
+        data-testid="launch-continue"
+      >
+        Continue
+      </button>
+
+      <p class="text-center text-[11px] text-slate-500">
+        Currency: {{ currency() }} · You can switch modes anytime from the top menu.
+      </p>
+    </div>
+  </div>
+</div>

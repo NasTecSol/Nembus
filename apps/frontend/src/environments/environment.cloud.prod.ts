@@ -8,12 +8,19 @@ declare global {
   }
 }
 
+const runtimeHost =
+  typeof window !== 'undefined' ? window.location.hostname : '';
+const isLocalHost = runtimeHost === 'localhost' || runtimeHost === '127.0.0.1';
+const runtimeOrigin =
+  typeof window !== 'undefined' && window.location.origin.startsWith('http')
+    ? window.location.origin
+    : 'https://nembus.nashrms.com';
 const runtimeBaseUrl =
   typeof window !== 'undefined' &&
   window.__NEMBUS_ENV__?.baseUrl &&
   !window.__NEMBUS_ENV__.baseUrl.includes('${')
     ? window.__NEMBUS_ENV__.baseUrl
-    : 'https://nembus.nashrms.com';
+    : (isLocalHost ? runtimeOrigin : 'https://nembus.nashrms.com');
 
 export const environment: AppEnvironment = {
   production: true,

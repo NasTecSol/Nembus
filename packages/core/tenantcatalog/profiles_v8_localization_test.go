@@ -22,18 +22,21 @@ type testPaletteExpectation struct {
 
 func TestNineProfilesUniqueCoolPalettes(t *testing.T) {
 	want := map[ProfileCode]testPaletteExpectation{
-		ProfileEnterprise:           {"midnight-slate", "#0f766e", "#38bdf8", "#0f172a", "#f0fdfa", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileSaudiaFullEnterprise: {"saudia-emerald", "#047857", "#10b981", "#052e22", "#ecfdf5", "ar", "rtl", "ar-SA", "SAR", []string{"ar", "en"}},
-		ProfileRetail:               {"ocean-teal", "#0284c7", "#06b6d4", "#0c2233", "#f0f9ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileWholesale:            {"nordic-indigo", "#4338ca", "#6366f1", "#131736", "#eef2ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileRetailWholesale:      {"cobalt-slate", "#1d4ed8", "#3b82f6", "#111b33", "#eff6ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileCoffee:               {"espresso-sage", "#b45309", "#059669", "#1f1916", "#fffbeb", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfileRestaurant:           {"terracotta-noir", "#c2410c", "#f59e0b", "#1c1917", "#fff7ed", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
-		ProfilePharmacy:             {"clinical-mint", "#0891b2", "#14b8a6", "#082f49", "#ecfeff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileEnterprise:                    {"midnight-slate", "#0f766e", "#38bdf8", "#0f172a", "#f0fdfa", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileSaudiaFullEnterprise:          {"saudia-emerald", "#047857", "#10b981", "#052e22", "#ecfdf5", "ar", "rtl", "ar-SA", "SAR", []string{"ar", "en"}},
+		ProfileRetail:                        {"ocean-teal", "#0284c7", "#06b6d4", "#0c2233", "#f0f9ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileWholesale:                     {"nordic-indigo", "#4338ca", "#6366f1", "#131736", "#eef2ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileRetailWholesale:               {"cobalt-slate", "#1d4ed8", "#3b82f6", "#111b33", "#eff6ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileCoffee:                        {"espresso-sage", "#b45309", "#059669", "#1f1916", "#fffbeb", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfileRestaurant:                    {"terracotta-noir", "#c2410c", "#f59e0b", "#1c1917", "#fff7ed", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
+		ProfilePharmacy:                      {"clinical-mint", "#0891b2", "#14b8a6", "#082f49", "#ecfeff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
 		ProfileClothingGarment:               {"atelier-plum", "#7c3aed", "#a855f7", "#1e1333", "#f5f3ff", "en", "ltr", "en-US", "USD", []string{"en", "ar"}},
 		ProfileCafeRestaurantEnterprise:      {"sage-roast", "#059669", "#f59e0b", "#17211d", "#ecfdf5", "ar", "rtl", "ar-SA", "SAR", []string{"ar", "en"}},
 		ProfileHybridRetailWarehouseCafe:     {"harbor-sky", "#0369a1", "#38bdf8", "#0b1e2d", "#f0f9ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
 		ProfileHybridWarehouseRetailClothing: {"velvet-iris", "#6d28d9", "#ec4899", "#1a1030", "#faf5ff", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
+		ProfileSMERetail:                     {"sme-retail-teal", "#009689", "#10b981", "#0f172b", "#f5f6f8", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
+		ProfileSMECafe:                       {"sme-cafe-amber", "#d97706", "#10b981", "#18181b", "#fafaf9", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
+		ProfileApparelBespokeAtelier:         {"atelier-lavender", "#a78bfa", "#c4b5fd", "#1e293b", "#f8fafc", "en", "ltr", "en-US", "SAR", []string{"en", "ar"}},
 	}
 
 	if len(want) != len(Profiles) {
@@ -139,7 +142,7 @@ func TestSaudiaFullEnterpriseProfile(t *testing.T) {
 	if p.Label != "Saudia Full Enterprise" {
 		t.Errorf("label = %q", p.Label)
 	}
-	if p.Description != "Saudi Arabia full enterprise suite covering retail, wholesale, warehouse, and restaurant operations with SAP ERP and ZATCA Phase 2 e-invoicing enabled." {
+	if p.Description != "Saudi Arabia full enterprise suite covering retail, wholesale, warehouse, and restaurant operations with opt-in SAP ERP and ZATCA Phase 2 e-invoicing." {
 		t.Errorf("unexpected description: %q", p.Description)
 	}
 	for _, st := range []string{"wholesale", "retail", "warehouse", "restaurant"} {
@@ -150,7 +153,7 @@ func TestSaudiaFullEnterpriseProfile(t *testing.T) {
 	fullEnterpriseModules := []string{
 		"dashboard", "organizations", "users", "stores", "pos", "cashiers",
 		"products", "inventory", "customers", "suppliers", "purchasing", "wholesale",
-		"restaurant", "zatca", "promotions", "sales", "accounting", "reports",
+		"restaurant", "promotions", "sales", "accounting", "reports",
 		"admin", "notifications", "settings",
 	}
 	for _, mc := range fullEnterpriseModules {
@@ -165,8 +168,11 @@ func TestSaudiaFullEnterpriseProfile(t *testing.T) {
 	if !ok {
 		t.Fatal("saudia_full_enterprise missing integrations metadata")
 	}
-	if !integrations["sap"] || !integrations["zatca"] {
-		t.Errorf("integrations = %v, want sap=true zatca=true", integrations)
+	if integrations["sap"] || integrations["zatca"] || integrations["fbr"] {
+		t.Errorf("integrations = %v, want all opt-in integrations disabled by default", integrations)
+	}
+	if hasModule(ProfileSaudiaFullEnterprise, "zatca") || hasModule(ProfileSaudiaFullEnterprise, "fbr") || hasModule(ProfileSaudiaFullEnterprise, "sap") {
+		t.Error("saudia_full_enterprise must not include integration modules by default")
 	}
 
 	ui, ok := UICustomization(ProfileSaudiaFullEnterprise)
@@ -195,8 +201,17 @@ func TestSaudiaFullEnterpriseProfile(t *testing.T) {
 	if !vat15 {
 		t.Error("saudia_full_enterprise missing 15% VAT15 tax category")
 	}
+	if vat15Incl {
+		t.Error("saudia_full_enterprise must not include ZATCA VAT15-INCL tax category unless ZATCA IntegrationPack is enabled")
+	}
+	domZatca := DomainBundleForProfileWithIntegrations(ProfileSaudiaFullEnterprise, []string{IntegrationPackZATCA})
+	for _, tc := range domZatca.TaxCategories {
+		if tc.Code == "VAT15-INCL" && tc.TaxRate == 15.00 && tc.IsInclusive {
+			vat15Incl = true
+		}
+	}
 	if !vat15Incl {
-		t.Error("saudia_full_enterprise missing ZATCA VAT15-INCL tax category")
+		t.Error("saudia_full_enterprise with ZATCA IntegrationPack enabled missing VAT15-INCL tax category")
 	}
 	if len(dom.PriceLists) == 0 {
 		t.Fatal("saudia_full_enterprise has no price lists")

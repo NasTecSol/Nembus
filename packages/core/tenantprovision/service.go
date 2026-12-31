@@ -54,6 +54,7 @@ type Request struct {
 	TenantName       string                    `json:"tenant_name"`
 	Slug             string                    `json:"slug"`
 	Profile          tenantcatalog.ProfileCode `json:"profile"`
+	CountryCode      string                    `json:"country_code,omitempty"` // LocalePack code (SA | PK); default SA
 	OrganizationName string                    `json:"organization_name"`
 	OrganizationCode string                    `json:"organization_code"`
 	TaxID            string                    `json:"tax_id,omitempty"`
@@ -64,9 +65,14 @@ type Request struct {
 	AdminEmail       string                    `json:"admin_email"`
 	EnableSAP        bool                      `json:"enable_sap"`
 	EnableZATCA      bool                      `json:"enable_zatca"`
-	ZATCAMode        string                    `json:"zatca_mode,omitempty"` // disabled | simulation | production
-	EnableZK         bool                      `json:"enable_zk"`
-	PolicyPreset     string                    `json:"policy_preset,omitempty"` // strict | standard | relaxed
+	// EnabledIntegrations are the explicit opt-in integration packs for the tenant:
+	// any subset of "zatca", "fbr", "sap". Legacy EnableZATCA/EnableSAP flags are
+	// merged into this set for backwards compatibility. Disabled packs get zero
+	// modules, permissions, policies or notifications.
+	EnabledIntegrations []string `json:"enabled_integrations,omitempty"`
+	ZATCAMode           string   `json:"zatca_mode,omitempty"` // disabled | simulation | production
+	EnableZK            bool     `json:"enable_zk"`
+	PolicyPreset        string   `json:"policy_preset,omitempty"` // strict | standard | relaxed
 }
 
 type Result struct {
@@ -121,6 +127,20 @@ func validateRequest(req Request) error {
 	if strings.TrimSpace(req.AdminUsername) == "" {
 		return fmt.Errorf("%w: admin_username required", ErrValidation)
 	}
+	if cc := strings.TrimSpace(req.CountryCode); cc != "" {
+		if _, ok := tenantcatalog.LocalePackByCode(strings.ToUpper(cc)); !ok {
+			return fmt.Errorf("%w: unsupported country_code %q", ErrValidation, cc)
+		}
+	}
+	for _, code := range req.EnabledIntegrations {
+		norm := strings.ToLower(strings.TrimSpace(code))
+		if norm == "" {
+			continue
+		}
+		if _, ok := tenantcatalog.IntegrationPacks()[norm]; !ok {
+			return fmt.Errorf("%w: unsupported integration pack %q", ErrValidation, code)
+		}
+	}
 	if req.ZATCAMode != "" && req.ZATCAMode != "disabled" && req.ZATCAMode != "simulation" && req.ZATCAMode != "production" {
 		return fmt.Errorf("%w: zatca_mode must be disabled, simulation, or production", ErrValidation)
 	}
@@ -138,6 +158,83 @@ func validateRequest(req Request) error {
 		}
 	}
 	return nil
+}
+
+// resolveLocalePack maps a request country code to its LocalePack (default SA).
+func resolveLocalePack(req Request) tenantcatalog.LocalePack {
+	code := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	if code == "" {
+		code = "SA"
+	}
+	if lp, ok := tenantcatalog.LocalePackByCode(code); ok {
+		return lp
+	}
+	lp, _ := tenantcatalog.LocalePackByCode("SA")
+	return lp
+}
+
+// NormalizeIntegrationCodes returns the deterministic, deduplicated, validated
+// set of enabled integration packs (canonical order: zatca, fbr, sap).
+func NormalizeIntegrationCodes(codes []string) []string {
+	set := map[string]bool{}
+	for _, c := range codes {
+		norm := strings.ToLower(strings.TrimSpace(c))
+		if norm == "" {
+			continue
+		}
+		if _, ok := tenantcatalog.IntegrationPacks()[norm]; ok {
+			set[norm] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for _, c := range tenantcatalog.IntegrationPackOrder() {
+		if set[c] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// resolveEnabledIntegrations merges explicit enabled_integrations with the
+// legacy EnableZATCA / EnableSAP booleans.
+func resolveEnabledIntegrations(req Request) []string {
+	codes := append([]string{}, req.EnabledIntegrations...)
+	if req.EnableZATCA {
+		codes = append(codes, tenantcatalog.IntegrationPackZATCA)
+	}
+	if req.EnableSAP {
+		codes = append(codes, tenantcatalog.IntegrationPackSAP)
+	}
+	return NormalizeIntegrationCodes(codes)
+}
+
+// FilterPermissionsForIntegrations removes integration-pack-owned permissions
+// whose pack is not explicitly enabled for the tenant. Non-integration
+// permissions pass through unchanged.
+func FilterPermissionsForIntegrations(perms []tenantcatalog.PermissionTemplate, enabled []string) []tenantcatalog.PermissionTemplate {
+	set := map[string]bool{}
+	for _, code := range NormalizeIntegrationCodes(enabled) {
+		set[code] = true
+	}
+	out := make([]tenantcatalog.PermissionTemplate, 0, len(perms))
+	for _, p := range perms {
+		if pack, ok := tenantcatalog.IntegrationPackForPermissionCode(p.Code); ok && !set[pack] {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// HasIntegration reports whether an integration pack code is present in a list.
+func HasIntegration(enabled []string, code string) bool {
+	code = strings.ToLower(strings.TrimSpace(code))
+	for _, e := range enabled {
+		if strings.ToLower(strings.TrimSpace(e)) == code {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) databaseName(slug string) string {
@@ -277,6 +374,20 @@ func (s *Service) applyCatalogFromRelease(
 		for _, code := range tenantcatalog.MasterOnlyPermissionCodes() {
 			blockedPerms[code] = struct{}{}
 		}
+		// Strict integration-pack isolation: any integration permission not
+		// explicitly part of the enabled pack set is blocked and purged.
+		allowedPerm := map[string]bool{}
+		for _, dp := range domainPerms {
+			allowedPerm[dp.Code] = true
+		}
+		for _, mod := range modules {
+			allowedPerm[mod.Code+":access"] = true
+		}
+		for _, p := range tenantcatalog.DomainPermissions() {
+			if tenantcatalog.IsIntegrationPermissionCode(p.Code) && !allowedPerm[p.Code] {
+				blockedPerms[p.Code] = struct{}{}
+			}
+		}
 	}
 
 	for _, mod := range modules {
@@ -403,6 +514,22 @@ func (s *Service) applyCatalogFromRelease(
 	// Strict master-only isolation: purge drifted master control-plane rows
 	// from tenant DBs so a re-run of provision/rollout heals earlier leaks.
 	if !includeMasterOnly {
+		// Strict integration-pack isolation: purge integration modules that
+		// were not explicitly enabled for this tenant.
+		allowedMod := map[string]bool{}
+		for _, mod := range modules {
+			if !mod.MasterOnly {
+				allowedMod[mod.Code] = true
+			}
+		}
+		for _, code := range tenantcatalog.IntegrationModuleCodes() {
+			if allowedMod[code] {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM modules WHERE code = $1`, code); err != nil {
+				return fmt.Errorf("purge unentitled integration module %s: %w", code, err)
+			}
+		}
 		if codes := tenantcatalog.MasterOnlyModuleCodes(); len(codes) > 0 {
 			if _, err := tx.Exec(ctx, `DELETE FROM modules WHERE code = ANY($1)`, codes); err != nil {
 				return fmt.Errorf("purge master-only modules: %w", err)
@@ -422,24 +549,32 @@ func (s *Service) applyCatalogFromRelease(
 	return tx.Commit(ctx)
 }
 
-func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, req Request, lt *LoadedTemplate) (int32, error) {
+func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, req Request, lt *LoadedTemplate, locale tenantcatalog.LocalePack) (int32, error) {
+	enabled := resolveEnabledIntegrations(req)
+	zatcaEnabled := HasIntegration(enabled, tenantcatalog.IntegrationPackZATCA)
+	sapEnabled := HasIntegration(enabled, tenantcatalog.IntegrationPackSAP)
 	zatcaMode := req.ZATCAMode
 	if zatcaMode == "" {
-		if req.EnableZATCA {
+		if zatcaEnabled {
 			zatcaMode = "simulation"
 		} else {
 			zatcaMode = "disabled"
 		}
 	}
 	meta := map[string]any{
-		"profile":         req.Profile,
-		"profile_code":    string(lt.TemplateCode),
-		"catalog_version": lt.ReleaseVersion,
-		"catalog_hash":    lt.ReleaseHash,
-		"zatca":           map[string]any{"enabled": req.EnableZATCA, "mode": zatcaMode},
-		"sap":             map[string]any{"enabled": req.EnableSAP},
-		"zk":              map[string]any{"enabled": req.EnableZK},
-		"policy_preset":   req.PolicyPreset,
+		"profile":              req.Profile,
+		"profile_code":         string(lt.TemplateCode),
+		"catalog_version":      lt.ReleaseVersion,
+		"catalog_hash":         lt.ReleaseHash,
+		"locale_pack_code":     locale.Code,
+		"locale_pack_version":  LatestLocalePackVersion,
+		"country_code":         locale.CountryCode,
+		"enabled_integrations": enabled,
+		"zatca":                map[string]any{"enabled": zatcaEnabled, "mode": zatcaMode},
+		"sap":                  map[string]any{"enabled": sapEnabled},
+		"fbr":                  map[string]any{"enabled": HasIntegration(enabled, tenantcatalog.IntegrationPackFBR)},
+		"zk":                   map[string]any{"enabled": req.EnableZK},
+		"policy_preset":        req.PolicyPreset,
 	}
 	// Server-driven UI bootstrap: the navigation API merges this envelope into
 	// ui_config so Cloud BO, POS and Mobile all render the same profile. The
@@ -461,28 +596,51 @@ func (s *Service) createOrganization(ctx context.Context, pool *pgxpool.Pool, re
 	if name == "" {
 		name = req.TenantName
 	}
-	currency := req.CurrencyCode
+	currency := strings.TrimSpace(req.CurrencyCode)
 	if currency == "" {
-		currency = "SAR"
+		currency = locale.Currency
 	}
+	timezone := strings.TrimSpace(req.Timezone)
+	if timezone == "" {
+		timezone = locale.Timezone
+	}
+	enabledJSON, _ := json.Marshal(enabled)
 	var orgID int32
 	err := pool.QueryRow(ctx, `
-		INSERT INTO organizations (name, code, tax_id, currency_code, is_active, metadata)
-		VALUES ($1,$2,$3,$4,true,$5::jsonb)
-		ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, metadata=EXCLUDED.metadata
-		RETURNING id`, name, code, req.TaxID, currency, metaBytes).Scan(&orgID)
+		INSERT INTO organizations (
+			name, code, tax_id, currency_code, default_currency, country_code, timezone,
+			fiscal_year_start_month, locale_pack_version, enabled_integrations, is_active, metadata
+		)
+		VALUES ($1,$2,$3,$4,$4,$5,$6,$7,$8,$9::jsonb,true,$10::jsonb)
+		ON CONFLICT (code) DO UPDATE SET
+			name = EXCLUDED.name,
+			currency_code = EXCLUDED.currency_code,
+			default_currency = EXCLUDED.default_currency,
+			country_code = EXCLUDED.country_code,
+			timezone = COALESCE(NULLIF(EXCLUDED.timezone, ''), organizations.timezone),
+			fiscal_year_start_month = EXCLUDED.fiscal_year_start_month,
+			locale_pack_version = EXCLUDED.locale_pack_version,
+			enabled_integrations = EXCLUDED.enabled_integrations,
+			metadata = EXCLUDED.metadata
+		RETURNING id`,
+		name, code, req.TaxID, currency, locale.CountryCode, timezone,
+		locale.FiscalYearStartMonth, LatestLocalePackVersion, string(enabledJSON), metaBytes).Scan(&orgID)
 	return orgID, err
 }
 
-func (s *Service) createStores(ctx context.Context, pool *pgxpool.Pool, orgID int32, req Request) ([]int32, error) {
+func (s *Service) createStores(ctx context.Context, pool *pgxpool.Pool, orgID int32, req Request, locale tenantcatalog.LocalePack) ([]int32, error) {
 	stores := req.Stores
 	if len(stores) == 0 {
 		stores = []StoreInput{{Name: "Main Store", Code: "MAIN", StoreType: "retail"}}
 	}
-	tz := req.Timezone
+	tz := strings.TrimSpace(req.Timezone)
+	if tz == "" {
+		tz = locale.Timezone
+	}
 	if tz == "" {
 		tz = "Asia/Riyadh"
 	}
+	sapEnabled := HasIntegration(resolveEnabledIntegrations(req), tenantcatalog.IntegrationPackSAP)
 	ids := make([]int32, 0, len(stores))
 	for _, st := range stores {
 		storeMeta := map[string]any{
@@ -492,7 +650,7 @@ func (s *Service) createStores(ctx context.Context, pool *pgxpool.Pool, orgID in
 			"numbering":       map[string]string{"receipt_prefix": st.Code + "-RCP-"},
 			"zk_enabled":      req.EnableZK,
 		}
-		if req.EnableSAP {
+		if sapEnabled {
 			sapCfg := st.SAP
 			if sapCfg == nil {
 				sapCfg = &SAPStoreMapping{Warehouse: "WH-" + st.Code, TaxCode: "VAT15", CustomerCode: "WALK-IN", Series: "POS-" + st.Code}
@@ -556,20 +714,29 @@ func (s *Service) createAdminUser(ctx context.Context, pool *pgxpool.Pool, orgID
 	return userID, err
 }
 
-func (s *Service) upsertMasterTenantRow(ctx context.Context, req Request, connStr string, orgID int32, lt *LoadedTemplate) (string, error) {
+func (s *Service) upsertMasterTenantRow(ctx context.Context, req Request, connStr string, orgID int32, lt *LoadedTemplate, locale tenantcatalog.LocalePack) (string, error) {
+	enabled := resolveEnabledIntegrations(req)
+	zatcaEnabled := HasIntegration(enabled, tenantcatalog.IntegrationPackZATCA)
+	sapEnabled := HasIntegration(enabled, tenantcatalog.IntegrationPackSAP)
 	zatcaMode := req.ZATCAMode
-	if zatcaMode == "" && req.EnableZATCA {
+	if zatcaMode == "" && zatcaEnabled {
 		zatcaMode = "simulation"
 	}
 	settings, _ := json.Marshal(map[string]any{
-		"profile":         req.Profile,
-		"template":        lt.TemplateCode,
-		"catalog_version": lt.ReleaseVersion,
-		"catalog_hash":    lt.ReleaseHash,
-		"plan":            "provisioned",
+		"profile":              req.Profile,
+		"template":             lt.TemplateCode,
+		"catalog_version":      lt.ReleaseVersion,
+		"catalog_hash":         lt.ReleaseHash,
+		"country_code":         locale.CountryCode,
+		"locale_pack_code":     locale.Code,
+		"locale_pack_version":  LatestLocalePackVersion,
+		"currency":             locale.Currency,
+		"plan":                 "provisioned",
+		"enabled_integrations": enabled,
 		"integrations": map[string]any{
-			"sap":        req.EnableSAP,
-			"zatca":      req.EnableZATCA,
+			"sap":        sapEnabled,
+			"zatca":      zatcaEnabled,
+			"fbr":        HasIntegration(enabled, tenantcatalog.IntegrationPackFBR),
 			"zatca_mode": zatcaMode,
 			"zk":         req.EnableZK,
 		},

@@ -158,7 +158,7 @@ INSERT INTO purchase_order_lines (
     metadata
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-) RETURNING id, purchase_order_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, received_quantity, line_number, metadata, created_at
+) RETURNING id, purchase_order_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, received_quantity, line_number, tax_breakdown, metadata, created_at
 `
 
 type CreatePurchaseOrderLineParams struct {
@@ -208,6 +208,7 @@ func (q *Queries) CreatePurchaseOrderLine(ctx context.Context, arg CreatePurchas
 		&i.LineTotal,
 		&i.ReceivedQuantity,
 		&i.LineNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 	)
@@ -314,7 +315,7 @@ func (q *Queries) GetPurchaseOrderByNumber(ctx context.Context, arg GetPurchaseO
 
 const getPurchaseOrderLineByID = `-- name: GetPurchaseOrderLineByID :one
 SELECT 
-    pol.id, pol.purchase_order_id, pol.product_id, pol.product_variant_id, pol.quantity, pol.uom_id, pol.unit_price, pol.discount_amount, pol.tax_amount, pol.subtotal, pol.line_total, pol.received_quantity, pol.line_number, pol.metadata, pol.created_at,
+    pol.id, pol.purchase_order_id, pol.product_id, pol.product_variant_id, pol.quantity, pol.uom_id, pol.unit_price, pol.discount_amount, pol.tax_amount, pol.subtotal, pol.line_total, pol.received_quantity, pol.line_number, pol.tax_breakdown, pol.metadata, pol.created_at,
     p.name AS product_name,
     p.sku AS product_sku,
     pv.variant_name,
@@ -343,6 +344,7 @@ type GetPurchaseOrderLineByIDRow struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	ReceivedQuantity pgtype.Numeric   `json:"received_quantity"`
 	LineNumber       pgtype.Int4      `json:"line_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	ProductName      string           `json:"product_name"`
@@ -370,6 +372,7 @@ func (q *Queries) GetPurchaseOrderLineByID(ctx context.Context, id int32) (GetPu
 		&i.LineTotal,
 		&i.ReceivedQuantity,
 		&i.LineNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.ProductName,
@@ -545,7 +548,7 @@ func (q *Queries) GetPurchaseOrderWithReceivedQty(ctx context.Context, id int32)
 
 const listPurchaseOrderLines = `-- name: ListPurchaseOrderLines :many
 SELECT 
-    pol.id, pol.purchase_order_id, pol.product_id, pol.product_variant_id, pol.quantity, pol.uom_id, pol.unit_price, pol.discount_amount, pol.tax_amount, pol.subtotal, pol.line_total, pol.received_quantity, pol.line_number, pol.metadata, pol.created_at,
+    pol.id, pol.purchase_order_id, pol.product_id, pol.product_variant_id, pol.quantity, pol.uom_id, pol.unit_price, pol.discount_amount, pol.tax_amount, pol.subtotal, pol.line_total, pol.received_quantity, pol.line_number, pol.tax_breakdown, pol.metadata, pol.created_at,
     p.name AS product_name,
     p.sku AS product_sku,
     pv.variant_name,
@@ -575,6 +578,7 @@ type ListPurchaseOrderLinesRow struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	ReceivedQuantity pgtype.Numeric   `json:"received_quantity"`
 	LineNumber       pgtype.Int4      `json:"line_number"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	ProductName      string           `json:"product_name"`
@@ -608,6 +612,7 @@ func (q *Queries) ListPurchaseOrderLines(ctx context.Context, purchaseOrderID in
 			&i.LineTotal,
 			&i.ReceivedQuantity,
 			&i.LineNumber,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.ProductName,
@@ -836,7 +841,7 @@ SET product_id = $2,
     line_number = $11,
     metadata = $12
 WHERE id = $1
-RETURNING id, purchase_order_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, received_quantity, line_number, metadata, created_at
+RETURNING id, purchase_order_id, product_id, product_variant_id, quantity, uom_id, unit_price, discount_amount, tax_amount, subtotal, line_total, received_quantity, line_number, tax_breakdown, metadata, created_at
 `
 
 type UpdatePurchaseOrderLineParams struct {
@@ -884,6 +889,7 @@ func (q *Queries) UpdatePurchaseOrderLine(ctx context.Context, arg UpdatePurchas
 		&i.LineTotal,
 		&i.ReceivedQuantity,
 		&i.LineNumber,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 	)

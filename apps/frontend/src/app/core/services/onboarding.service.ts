@@ -47,6 +47,7 @@ export interface ProvisionTenantRequest {
   organization_code: string;
   tax_id?: string;
   currency_code?: string;
+  country_code?: string;
   timezone?: string;
   stores: ProvisionStoreInput[];
   admin_username: string;
@@ -55,6 +56,7 @@ export interface ProvisionTenantRequest {
   enable_zatca: boolean;
   zatca_mode?: 'disabled' | 'simulation' | 'production';
   enable_zk?: boolean;
+  enabled_integrations?: string[];
   policy_preset?: 'strict' | 'standard' | 'relaxed';
 }
 

@@ -72,7 +72,7 @@ export class MobileCloneProgressComponent implements OnInit {
   }
 
   continueToNext(): void {
-    const target = this.authService.isLoggedIn() ? '/dashboard/pos' : '/auth/login';
-    void this.router.navigate([target]);
+    const target = this.authService.isLoggedIn() ? '/mobile/launch' : '/auth/login';
+    void this.router.navigateByUrl(target);
   }
 }

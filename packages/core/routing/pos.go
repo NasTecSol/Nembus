@@ -2,6 +2,7 @@ package router
 
 import (
 	"github.com/NasTecSol/nembus-core/handler"
+	"github.com/NasTecSol/nembus-core/middleware"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,6 +23,7 @@ func RegisterPosRoutes(r *gin.RouterGroup, h *handler.PosHandler) {
 
 	stores := pos.Group("/stores/:store_id")
 	{
+		sap := middleware.RequireIntegrationEntitlement("sap")
 		products := stores.Group("/products")
 		{
 			products.GET("", h.ListProducts)
@@ -29,11 +31,12 @@ func RegisterPosRoutes(r *gin.RouterGroup, h *handler.PosHandler) {
 			products.GET("/category/:category_id", h.GetProductsByCategory)
 		}
 		stores.GET("/transactions", h.ListTodayTransactions)
-		stores.GET("/transactions/unposted", h.ListUnpostedTransactionsForSAP)
+		stores.GET("/transactions/unposted", sap, h.ListUnpostedTransactionsForSAP)
 	}
 
 	transactions := pos.Group("/transactions")
 	{
+		sap := middleware.RequireIntegrationEntitlement("sap")
 		transactions.POST("", h.CreateTransaction)
 		transactions.GET("/by-cashier-session", h.ListTransactionsByCashierSession)
 		transactions.GET("/customer/:customer_id", h.ListTransactionsByCustomer)
@@ -43,7 +46,7 @@ func RegisterPosRoutes(r *gin.RouterGroup, h *handler.PosHandler) {
 		transactions.GET("/:id/payments", h.GetTransactionPayments)
 		transactions.GET("/:id/payment-summary", h.GetTransactionPaymentSummary)
 		transactions.POST("/:id/void", h.VoidTransaction)
-		transactions.POST("/:id/sap-sync", h.MarkTransactionSAPSynced)
+		transactions.POST("/:id/sap-sync", sap, h.MarkTransactionSAPSynced)
 	}
 
 	pos.GET("/terminals/:id/transactions", h.ListTransactionsByTerminal)

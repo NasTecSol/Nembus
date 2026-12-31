@@ -25,8 +25,14 @@ export class AuthInterceptor implements HttpInterceptor {
       authReq = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
     }
 
-    const isCloudApi = req.url.startsWith('https://nembus.nashrms.com/api/') &&
-      !req.url.startsWith('https://nembus.nashrms.com/api/auth/') && !isM2mTokenRequest;
+    const runtimeOrigin = typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://nembus.nashrms.com';
+    const isLocalHost = typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const cloudBase = isLocalHost ? runtimeOrigin : 'https://nembus.nashrms.com';
+    const isCloudApi = (req.url.startsWith('https://nembus.nashrms.com/api/') || req.url.startsWith(`${cloudBase}/api/`) || (isLocalHost && req.url.startsWith('/api/'))) &&
+      !req.url.startsWith('https://nembus.nashrms.com/api/auth/') && !req.url.startsWith(`${cloudBase}/api/auth/`) && !isM2mTokenRequest;
     const hasCloudTenant = !!tenantId && !!cloudToken &&
       localStorage.getItem('pos_m2m_tenant_id') === tenantId &&
       (!req.headers.has('x-tenant-id') || req.headers.get('x-tenant-id') === tenantId);

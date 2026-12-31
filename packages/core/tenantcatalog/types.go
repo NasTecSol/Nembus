@@ -25,6 +25,18 @@ const (
 	// ProfileHybridWarehouseRetailClothing combines warehouse inventory, retail POS,
 	// size/color variant matrix, and headless online clothing storefront.
 	ProfileHybridWarehouseRetailClothing ProfileCode = "hybrid_warehouse_retail_clothing"
+	// ProfileSMERetail is the specialized SME Golden Catalog profile for small
+	// retail shops (mini-marts, groceries, boutiques) with a full back-office
+	// admin panel and zero restaurant/table clutter.
+	ProfileSMERetail ProfileCode = "sme_retail"
+	// ProfileSMECafe is the specialized SME Golden Catalog profile for small
+	// cafes, coffee shops, and casual restaurants with Orders & Tables, KDS,
+	// Menu & Modifiers, and Spoilage plus a full back-office admin panel.
+	ProfileSMECafe ProfileCode = "sme_cafe"
+	// ProfileApparelBespokeAtelier is the tailored / made-to-measure atelier
+	// profile with manufacturing specs, BOMs, work orders, and a full
+	// back-office admin panel.
+	ProfileApparelBespokeAtelier ProfileCode = "apparel_bespoke_atelier"
 )
 
 // Surface identifies which frontend route tree(s) a catalog node belongs to:
@@ -290,11 +302,57 @@ type SampleProductTemplate struct {
 	BaseUOMCode    string                  `json:"base_uom_code"`
 	AltUOMCode     string                  `json:"alt_uom_code,omitempty"`
 	AltUOMFactor   float64                 `json:"alt_uom_factor,omitempty"`
+	TrackInventory *bool                   `json:"track_inventory,omitempty"`
 	TaxCode        string                  `json:"tax_code"`
 	CostPrice      float64                 `json:"cost_price"`
 	RetailPrice    float64                 `json:"retail_price"`
 	WholesalePrice float64                 `json:"wholesale_price"`
 	Variants       []SampleVariantTemplate `json:"variants,omitempty"`
+}
+
+// SpecTemplateSeed describes a generic JSON-schema spec template (e.g. bespoke
+// measurements) seeded for products that support customization.
+type SpecTemplateSeed struct {
+	Key          string         `json:"key"`
+	Code         string         `json:"code"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description,omitempty"`
+	Schema       map[string]any `json:"schema,omitempty"`
+	PricingRules map[string]any `json:"pricing_rules,omitempty"`
+	UISchema     map[string]any `json:"ui_schema,omitempty"`
+}
+
+// ProductSpecLinkSeed links a seeded product to a seeded spec template.
+type ProductSpecLinkSeed struct {
+	Key              string `json:"key"`
+	ProductKey       string `json:"product_key"`
+	SpecTemplateCode string `json:"spec_template_code"`
+	AddonServiceSKU  string `json:"addon_service_sku,omitempty"`
+	IsRequired       bool   `json:"is_required"`
+	SortOrder        int    `json:"sort_order"`
+}
+
+// BOMLineSeed describes one component line in a seeded BOM template.
+type BOMLineSeed struct {
+	ComponentProductKey string  `json:"component_product_key"`
+	Quantity            float64 `json:"quantity"`
+	UOMCode             string  `json:"uom_code,omitempty"`
+	ScrapPercentage     float64 `json:"scrap_percentage,omitempty"`
+	IsOptional          bool    `json:"is_optional,omitempty"`
+	SortOrder           int     `json:"sort_order"`
+}
+
+// BOMTemplateSeed describes a default bill-of-materials template seeded for a
+// manufactured product.
+type BOMTemplateSeed struct {
+	Key            string        `json:"key"`
+	ProductKey     string        `json:"product_key"`
+	Code           string        `json:"code"`
+	Name           string        `json:"name"`
+	OutputQuantity float64       `json:"output_quantity"`
+	OutputUOMCode  string        `json:"output_uom_code,omitempty"`
+	IsDefault      bool          `json:"is_default"`
+	Lines          []BOMLineSeed `json:"lines,omitempty"`
 }
 
 type ChartOfAccountTemplate struct {
@@ -329,15 +387,21 @@ type DomainBundle struct {
 	RoleTemplates          []RoleTemplate                  `json:"role_templates"`
 	PriceLists             []SamplePriceListTemplate       `json:"price_lists"`
 	Products               []SampleProductTemplate         `json:"products"`
+	SpecTemplates          []SpecTemplateSeed              `json:"spec_templates,omitempty"`
+	ProductSpecLinks       []ProductSpecLinkSeed           `json:"product_spec_links,omitempty"`
+	BOMTemplates           []BOMTemplateSeed               `json:"bom_templates,omitempty"`
 	ChartOfAccounts        []ChartOfAccountTemplate        `json:"chart_of_accounts"`
 	GLMappings             []GLMappingTemplate             `json:"gl_mappings"`
 }
 
 // ReleaseSnapshot is the canonical immutable master catalog release payload.
 type ReleaseSnapshot struct {
-	SchemaVersion int                          `json:"schema_version"`
-	Modules       []GoldenModule               `json:"modules"`
-	Permissions   []PermissionTemplate         `json:"permissions"`
-	Profiles      map[ProfileCode]Profile      `json:"profiles"`
-	Domains       map[ProfileCode]DomainBundle `json:"domains"`
+	SchemaVersion    int                             `json:"schema_version"`
+	Modules          []GoldenModule                  `json:"modules"`
+	Permissions      []PermissionTemplate            `json:"permissions"`
+	Profiles         map[ProfileCode]Profile         `json:"profiles"`
+	Domains          map[ProfileCode]DomainBundle    `json:"domains"`
+	LocalePacks      map[string]LocalePack           `json:"locale_packs,omitempty"`
+	IntegrationPacks map[string]IntegrationPack      `json:"integration_packs,omitempty"`
+	VerticalProfiles map[ProfileCode]VerticalProfile `json:"vertical_profiles,omitempty"`
 }

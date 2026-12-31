@@ -2,16 +2,28 @@ package tenantprovision
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/NasTecSol/nembus-core/tenantcatalog"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func coreGLMappingRoles() map[string]string {
+	return map[string]string{
+		"cash": "cash", "card_clearing": "bank_clearing", "ar": "accounts_receivable", "inventory": "inventory",
+		"ap": "accounts_payable", "vat_payable": "tax_payable", "sales_revenue": "sales_revenue", "cogs": "cogs",
+	}
+}
+
 // seedAllDomains seeds every §2A domain plus sample price lists, products+variants,
 // UOM conversions, store price lists, receipt settings, and default walk-in customer
 // inside a single transaction in strict FK order.
+// Returns a one-time SAP agent API key (empty when SAP is not enabled).
 func (s *Service) seedAllDomains(
 	ctx context.Context,
 	pool *pgxpool.Pool,
@@ -19,25 +31,37 @@ func (s *Service) seedAllDomains(
 	storeIDs []int32,
 	lt *LoadedTemplate,
 	req Request,
-) error {
+	locale tenantcatalog.LocalePack,
+) (string, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback(ctx)
 
-	bundle := lt.DomainDefaults
+	enabled := resolveEnabledIntegrations(req)
+	bundle := tenantcatalog.DomainBundleForProfileWithIntegrations(lt.TemplateCode, enabled)
 	originPrefix := fmt.Sprintf("release:%d:", lt.ReleaseVersion)
+	localeOrigin := fmt.Sprintf("locale:%s:v1:", locale.Code)
 
-	// 1. Ensure standard currencies (SAR at minimum)
+	// 1. Ensure standard currencies (locale currency + common settlement currencies)
 	_, err = tx.Exec(ctx, `
 		INSERT INTO currencies (code, name, symbol, decimal_places, is_active)
 		VALUES ('SAR', 'Saudi Riyal', 'ر.س', 2, true),
 		       ('USD', 'US Dollar', '$', 2, true),
-		       ('AED', 'UAE Dirham', 'د.إ', 2, true)
+		       ('AED', 'UAE Dirham', 'د.إ', 2, true),
+		       ('PKR', 'Pakistani Rupee', '₨', 2, true)
 		ON CONFLICT (code) DO NOTHING`)
 	if err != nil {
-		return fmt.Errorf("seed currencies: %w", err)
+		return "", fmt.Errorf("seed currencies: %w", err)
+	}
+	// Ensure locale currency is present even if not in the static list above.
+	_, err = tx.Exec(ctx, `
+		INSERT INTO currencies (code, name, symbol, decimal_places, is_active)
+		VALUES ($1, $2, $2, 2, true)
+		ON CONFLICT (code) DO NOTHING`, locale.Currency, locale.Currency)
+	if err != nil {
+		return "", fmt.Errorf("seed locale currency %s: %w", locale.Currency, err)
 	}
 
 	// 2. Units of Measure
@@ -56,7 +80,7 @@ func (s *Service) seedAllDomains(
 			u.Code, u.Name, u.UOMType, u.DecimalPlaces, meta,
 		).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("seed uom %s: %w", u.Code, err)
+			return "", fmt.Errorf("seed uom %s: %w", u.Code, err)
 		}
 		uomIDByCode[u.Code] = id
 	}
@@ -73,12 +97,12 @@ func (s *Service) seedAllDomains(
 			orgID, baseUOMID, pt.Name, pt.Code,
 		).Scan(&tplID)
 		if err != nil {
-			return fmt.Errorf("seed packaging template %s: %w", pt.Code, err)
+			return "", fmt.Errorf("seed packaging template %s: %w", pt.Code, err)
 		}
 		for _, lvl := range pt.Levels {
 			lvlUOMID, ok := uomIDByCode[lvl.UOMCode]
 			if !ok {
-				return fmt.Errorf("packaging template %s level %d references unknown UOM %s", pt.Code, lvl.LevelOrder, lvl.UOMCode)
+				return "", fmt.Errorf("packaging template %s level %d references unknown UOM %s", pt.Code, lvl.LevelOrder, lvl.UOMCode)
 			}
 			_, err := tx.Exec(ctx, `
 				INSERT INTO uom_packaging_template_levels (template_id, level_order, uom_id, multiplier)
@@ -87,25 +111,32 @@ func (s *Service) seedAllDomains(
 				tplID, lvl.LevelOrder, lvlUOMID, lvl.Multiplier,
 			)
 			if err != nil {
-				return fmt.Errorf("seed packaging level %s/%d: %w", pt.Code, lvl.LevelOrder, err)
+				return "", fmt.Errorf("seed packaging level %s/%d: %w", pt.Code, lvl.LevelOrder, err)
 			}
 		}
 	}
 
 	// 4. Policy Definitions + Org Policies + Policy Rules + Policy Rule Defaults
-	polDefIDByKey := make(map[string]int32, len(bundle.PolicyDefinitions))
-	for _, pd := range bundle.PolicyDefinitions {
+	policyDefs := append([]tenantcatalog.PolicyDefinitionTemplate{}, bundle.PolicyDefinitions...)
+	polDefIDByKey := make(map[string]int32, len(policyDefs))
+	for _, pd := range policyDefs {
 		defVal := pd.DefaultValue
 		// Apply tenant integration/preset overrides safely
 		switch pd.Key {
 		case "zatca.reporting_mode":
-			if req.ZATCAMode != "" {
-				defVal = req.ZATCAMode
-			} else if req.EnableZATCA {
-				defVal = "simulation"
+			if HasIntegration(enabled, tenantcatalog.IntegrationPackZATCA) {
+				if req.ZATCAMode != "" {
+					defVal = req.ZATCAMode
+				} else {
+					defVal = "simulation"
+				}
+			}
+		case "fbr.reporting_mode":
+			if HasIntegration(enabled, tenantcatalog.IntegrationPackFBR) {
+				defVal = "sandbox"
 			}
 		case "sap.sync_enabled":
-			defVal = req.EnableSAP
+			defVal = HasIntegration(enabled, tenantcatalog.IntegrationPackSAP)
 		case "pricing.max_cashier_discount_pct":
 			if req.PolicyPreset == "strict" {
 				defVal = 10
@@ -124,7 +155,7 @@ func (s *Service) seedAllDomains(
 			pd.Key, pd.Domain, pd.Name, pd.Description, pd.ValueType, defValJSON, pd.OverrideLevel, originPrefix+pd.Key, pHash,
 		).Scan(&pdID)
 		if err != nil {
-			return fmt.Errorf("seed policy_definition %s: %w", pd.Key, err)
+			return "", fmt.Errorf("seed policy_definition %s: %w", pd.Key, err)
 		}
 		polDefIDByKey[pd.Key] = pdID
 
@@ -135,7 +166,7 @@ func (s *Service) seedAllDomains(
 			orgID, pdID, pd.Key, defValJSON, originPrefix+pd.Key, pHash,
 		)
 		if err != nil {
-			return fmt.Errorf("seed org_policy %s: %w", pd.Key, err)
+			return "", fmt.Errorf("seed org_policy %s: %w", pd.Key, err)
 		}
 	}
 
@@ -149,7 +180,7 @@ func (s *Service) seedAllDomains(
 			string(lt.TemplateCode), pr.Key, pr.Domain, pr.Resource, condBytes, pr.Action, pr.RequiredPermission, pr.TargetRoleCode, pr.IsEnabled, originPrefix+pr.Key, rHash,
 		)
 		if err != nil {
-			return fmt.Errorf("seed policy_rule_default %s: %w", pr.Key, err)
+			return "", fmt.Errorf("seed policy_rule_default %s: %w", pr.Key, err)
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO policy_rules (organization_id, store_id, key, domain, resource, condition, action, required_permission, target_role_code, is_enabled, catalog_origin, content_hash)
@@ -158,17 +189,20 @@ func (s *Service) seedAllDomains(
 			orgID, pr.Key, pr.Domain, pr.Resource, condBytes, pr.Action, pr.RequiredPermission, pr.TargetRoleCode, pr.IsEnabled, originPrefix+pr.Key, rHash,
 		)
 		if err != nil {
-			return fmt.Errorf("seed policy_rule %s: %w", pr.Key, err)
+			return "", fmt.Errorf("seed policy_rule %s: %w", pr.Key, err)
 		}
 	}
 
 	// 5. Approval / Review Policies
-	for _, ap := range bundle.ApprovalPolicies {
+	approvalPolicies := append([]tenantcatalog.ApprovalPolicyTemplate{}, bundle.ApprovalPolicies...)
+	for _, ap := range approvalPolicies {
 		isEnabled := ap.IsEnabled
 		reqAppr := ap.RequiresApproval
+		// Defensive: SAP policies only active when explicitly enabled.
 		if ap.Domain == "sap_invoice" {
-			isEnabled = req.EnableSAP
-			reqAppr = req.EnableSAP
+			sapOn := HasIntegration(enabled, tenantcatalog.IntegrationPackSAP)
+			isEnabled = sapOn
+			reqAppr = sapOn
 		}
 		rulesMap := map[string]any{
 			"approver_role_code": ap.ApproverRoleCode,
@@ -190,12 +224,15 @@ func (s *Service) seedAllDomains(
 			orgID, ap.Domain, ap.Action, isEnabled, reqAppr, ap.RequiredPermission, rulesJSON,
 		)
 		if err != nil {
-			return fmt.Errorf("seed approval_policy %s: %w", ap.Domain, err)
+			return "", fmt.Errorf("seed approval_policy %s: %w", ap.Domain, err)
 		}
 	}
 
 	// 6. Notifications: Event Types -> Channels -> Templates -> Rules
-	for _, evt := range bundle.NotificationEventTypes {
+	notificationEventTypes := append([]tenantcatalog.NotificationEventTypeTemplate{}, bundle.NotificationEventTypes...)
+	notificationTemplates := append([]tenantcatalog.NotificationTemplateDef{}, bundle.NotificationTemplates...)
+	notificationRules := append([]tenantcatalog.NotificationRuleTemplate{}, bundle.NotificationRules...)
+	for _, evt := range notificationEventTypes {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO notification_event_types (id, category, description)
 			VALUES ($1,$2,$3)
@@ -203,7 +240,7 @@ func (s *Service) seedAllDomains(
 			evt.ID, evt.Category, evt.Description,
 		)
 		if err != nil {
-			return fmt.Errorf("seed notification_event_type %s: %w", evt.ID, err)
+			return "", fmt.Errorf("seed notification_event_type %s: %w", evt.ID, err)
 		}
 	}
 	for _, ch := range bundle.NotificationChannels {
@@ -217,10 +254,10 @@ func (s *Service) seedAllDomains(
 			orgID, ch.ChannelType, active, cfgJSON,
 		)
 		if err != nil {
-			return fmt.Errorf("seed notification_channel %s: %w", ch.ChannelType, err)
+			return "", fmt.Errorf("seed notification_channel %s: %w", ch.ChannelType, err)
 		}
 	}
-	for _, tpl := range bundle.NotificationTemplates {
+	for _, tpl := range notificationTemplates {
 		_, err = tx.Exec(ctx, `
 			INSERT INTO notification_templates (organization_id, event_type_id, channel_type, locale, subject_template, body_template)
 			VALUES ($1,$2,$3,$4,$5,$6)
@@ -228,15 +265,15 @@ func (s *Service) seedAllDomains(
 			orgID, tpl.EventTypeID, tpl.ChannelType, tpl.Locale, tpl.SubjectTemplate, tpl.BodyTemplate,
 		)
 		if err != nil {
-			return fmt.Errorf("seed notification_template %s: %w", tpl.Key, err)
+			return "", fmt.Errorf("seed notification_template %s: %w", tpl.Key, err)
 		}
 	}
-	for _, nr := range bundle.NotificationRules {
+	for _, nr := range notificationRules {
 		var roleID *int32
 		if nr.TargetRoleCode != "" {
 			var rid int32
 			if err := tx.QueryRow(ctx, `SELECT id FROM roles WHERE code = $1`, nr.TargetRoleCode).Scan(&rid); err != nil {
-				return fmt.Errorf("notification rule %s references missing role %s: %w", nr.Key, nr.TargetRoleCode, err)
+				return "", fmt.Errorf("notification rule %s references missing role %s: %w", nr.Key, nr.TargetRoleCode, err)
 			}
 			roleID = &rid
 		}
@@ -256,27 +293,152 @@ func (s *Service) seedAllDomains(
 				orgID, nr.EventTypeID, nr.AudienceType, roleID, chsJSON, condJSON, nr.IsActive,
 			)
 			if err != nil {
-				return fmt.Errorf("seed notification_rule %s: %w", nr.Key, err)
+				return "", fmt.Errorf("seed notification_rule %s: %w", nr.Key, err)
 			}
 		}
 	}
 
-	// 7. Tax Categories
-	taxIDByCode := make(map[string]int32, len(bundle.TaxCategories))
-	for _, tc := range bundle.TaxCategories {
-		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + tc.Key})
+	// 7. Tax Categories (LocalePack-driven; system_role_key wired, idempotent, preserves customized rows)
+	taxIDByCode := make(map[string]int32, len(locale.TaxCategories))
+	for _, tc := range locale.TaxCategories {
+		meta, _ := json.Marshal(map[string]any{"catalog_origin": localeOrigin + tc.Key, "locale_pack": locale.Code})
+		taxHash := tenantcatalog.ContentHash(tc)
+		exemptCode := strings.TrimSpace(tc.ExemptionReason)
 		var id int32
 		err := tx.QueryRow(ctx, `
-			INSERT INTO tax_categories (name, code, tax_rate, is_inclusive, is_active, metadata)
-			VALUES ($1,$2,$3,$4,true,$5::jsonb)
-			ON CONFLICT (code) DO UPDATE SET tax_rate = EXCLUDED.tax_rate
+			INSERT INTO tax_categories (
+				name, code, tax_rate, is_inclusive, is_active, metadata,
+				gl_role_key, compliance_code, exemption_reason_code, is_compound,
+				catalog_origin, content_hash, is_customized
+			)
+			VALUES ($1,$2,$3,$4,true,$5::jsonb,$6,$7,NULLIF($8,''),$9,$10,$11,false)
+			ON CONFLICT (code) DO UPDATE SET
+				tax_rate = CASE WHEN tax_categories.is_customized THEN tax_categories.tax_rate ELSE EXCLUDED.tax_rate END,
+				is_inclusive = CASE WHEN tax_categories.is_customized THEN tax_categories.is_inclusive ELSE EXCLUDED.is_inclusive END,
+				gl_role_key = CASE WHEN tax_categories.is_customized THEN tax_categories.gl_role_key ELSE EXCLUDED.gl_role_key END,
+				compliance_code = CASE WHEN tax_categories.is_customized THEN tax_categories.compliance_code ELSE EXCLUDED.compliance_code END,
+				exemption_reason_code = CASE WHEN tax_categories.is_customized THEN tax_categories.exemption_reason_code ELSE EXCLUDED.exemption_reason_code END,
+				is_compound = CASE WHEN tax_categories.is_customized THEN tax_categories.is_compound ELSE EXCLUDED.is_compound END,
+				catalog_origin = EXCLUDED.catalog_origin,
+				content_hash = EXCLUDED.content_hash
 			RETURNING id`,
 			tc.Name, tc.Code, tc.TaxRate, tc.IsInclusive, meta,
+			tc.GLRoleKey, tc.ComplianceCode, exemptCode, len(tc.Components) > 0,
+			localeOrigin+tc.Key, taxHash,
 		).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("seed tax_category %s: %w", tc.Code, err)
+			return "", fmt.Errorf("seed tax_category %s: %w", tc.Code, err)
 		}
 		taxIDByCode[tc.Code] = id
+
+		// Stacked components (parallel-only base; order preserved; never overwrite existing rates)
+		for i, comp := range tc.Components {
+			compMeta, _ := json.Marshal(map[string]any{
+				"catalog_origin": localeOrigin + comp.Key,
+				"locale_pack":    locale.Code,
+				"content_hash":   tenantcatalog.ContentHash(comp),
+			})
+			seq := i + 1
+			_, err = tx.Exec(ctx, `
+				INSERT INTO tax_category_components (
+					tax_category_id, code, name, rate, sequence, is_inclusive, applies_on,
+					gl_role_key, compliance_code, exemption_reason_code, metadata, is_active
+				)
+				VALUES ($1,$2,$3,$4,$5,false,'base',$6,$7,NULL,$8::jsonb,true)
+				ON CONFLICT (tax_category_id, code) DO UPDATE SET
+					name = EXCLUDED.name,
+					gl_role_key = CASE WHEN COALESCE(tax_category_components.gl_role_key,'') = '' THEN EXCLUDED.gl_role_key ELSE tax_category_components.gl_role_key END,
+					compliance_code = CASE WHEN COALESCE(tax_category_components.compliance_code,'') = '' THEN EXCLUDED.compliance_code ELSE tax_category_components.compliance_code END,
+					metadata = EXCLUDED.metadata,
+					updated_at = NOW()`,
+				id, comp.Code, comp.Name, comp.Rate, seq,
+				comp.GLRoleKey, comp.ComplianceCode, compMeta,
+			)
+			if err != nil {
+				return "", fmt.Errorf("seed tax_component %s/%s: %w", tc.Code, comp.Code, err)
+			}
+		}
+	}
+	// Compatibility aliases for legacy demo bundle tax codes -> locale default tax.
+	if _, ok := taxIDByCode["VAT15"]; !ok {
+		for _, alias := range []string{"S", "ST18", "VAT15"} {
+			if id, exists := taxIDByCode[alias]; exists {
+				taxIDByCode["VAT15"] = id
+				taxIDByCode["VAT15-INCL"] = taxIDByCode["S_INCL"]
+				if taxIDByCode["VAT15-INCL"] == 0 {
+					taxIDByCode["VAT15-INCL"] = id
+				}
+				break
+			}
+		}
+	}
+	// Ensure locale default is resolvable by generic key.
+	if _, ok := taxIDByCode["STANDARD"]; !ok {
+		for _, c := range []string{"S", "ST18", "VAT15"} {
+			if id, exists := taxIDByCode[c]; exists {
+				taxIDByCode["STANDARD"] = id
+				break
+			}
+		}
+	}
+
+	// 7b. Tenant Fiscal Config (LocalePack regime router)
+	fiscalCfg := make(map[string]any, len(locale.FiscalConfig)+2)
+	for k, v := range locale.FiscalConfig {
+		fiscalCfg[k] = v
+	}
+	fiscalCfg["fiscal_year_start_month"] = locale.FiscalYearStartMonth
+	fiscalCfg["currency_code"] = locale.Currency
+	fiscalCfgJSON, _ := json.Marshal(fiscalCfg)
+	fiscalHash := tenantcatalog.ContentHash(fiscalCfg)
+	_, err = tx.Exec(ctx, `
+		INSERT INTO tenant_fiscal_config (
+			organization_id, country_code, fiscal_regime, regime_config,
+			catalog_origin, content_hash, is_customized, is_active
+		)
+		VALUES ($1,$2,$3,$4::jsonb,$5,$6,false,true)
+		ON CONFLICT (organization_id, fiscal_regime) DO UPDATE SET
+			country_code = CASE WHEN tenant_fiscal_config.is_customized THEN tenant_fiscal_config.country_code ELSE EXCLUDED.country_code END,
+			regime_config = CASE WHEN tenant_fiscal_config.is_customized THEN tenant_fiscal_config.regime_config ELSE EXCLUDED.regime_config END,
+			catalog_origin = EXCLUDED.catalog_origin,
+			content_hash = EXCLUDED.content_hash,
+			updated_at = NOW()`,
+		orgID, locale.CountryCode, locale.FiscalRegime, fiscalCfgJSON,
+		localeOrigin+"fiscal:"+locale.FiscalRegime, fiscalHash,
+	)
+	if err != nil {
+		return "", fmt.Errorf("seed tenant_fiscal_config %s: %w", locale.FiscalRegime, err)
+	}
+
+	// 7c. Tenant Payment Methods (instrument vs gateway; gateways disabled by default)
+	for i, pm := range locale.PaymentMethods {
+		pmMeta, _ := json.Marshal(map[string]any{"catalog_origin": localeOrigin + pm.Key, "locale_pack": locale.Code})
+		pmHash := tenantcatalog.ContentHash(pm)
+		enabled := PaymentMethodDefaultEnabled(pm)
+		_, err = tx.Exec(ctx, `
+			INSERT INTO tenant_payment_methods (
+				organization_id, code, name, method_kind, provider,
+				clearing_role_key, is_gateway, is_enabled, display_order, config,
+				catalog_origin, content_hash, is_customized, metadata
+			)
+			VALUES ($1,$2,$3,$4,NULLIF($5,''),NULLIF($6,''),$7,$8,$9,'{}'::jsonb,$10,$11,false,$12::jsonb)
+			ON CONFLICT (organization_id, code) DO UPDATE SET
+				name = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.name ELSE EXCLUDED.name END,
+				method_kind = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.method_kind ELSE EXCLUDED.method_kind END,
+				provider = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.provider ELSE EXCLUDED.provider END,
+				clearing_role_key = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.clearing_role_key ELSE EXCLUDED.clearing_role_key END,
+				is_gateway = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.is_gateway ELSE EXCLUDED.is_gateway END,
+				is_enabled = CASE WHEN tenant_payment_methods.is_customized THEN tenant_payment_methods.is_enabled ELSE EXCLUDED.is_enabled END,
+				catalog_origin = EXCLUDED.catalog_origin,
+				content_hash = EXCLUDED.content_hash,
+				updated_at = NOW()`,
+			orgID, pm.Code, pm.Name, pm.MethodKind, pm.Provider,
+			pm.ClearingGLRoleKey, pm.MethodKind == "gateway", enabled, i+1,
+			localeOrigin+pm.Key, pmHash, pmMeta,
+		)
+		if err != nil {
+			return "", fmt.Errorf("seed tenant_payment_method %s: %w", pm.Code, err)
+		}
 	}
 
 	// 8. Payment Terms
@@ -288,7 +450,7 @@ func (s *Service) seedAllDomains(
 			orgID, pt.Code, pt.Name, pt.DueDays, pt.DiscountDays, pt.DiscountPercentage,
 		)
 		if err != nil {
-			return fmt.Errorf("seed payment_term %s: %w", pt.Code, err)
+			return "", fmt.Errorf("seed payment_term %s: %w", pt.Code, err)
 		}
 	}
 
@@ -314,7 +476,7 @@ func (s *Service) seedAllDomains(
 				orgID, pt.Name, pt.Type, pt.Language, cfgJSON, pt.IsDefault,
 			).Scan(&id)
 			if err != nil {
-				return fmt.Errorf("seed printing_template %s: %w", pt.Name, err)
+				return "", fmt.Errorf("seed printing_template %s: %w", pt.Name, err)
 			}
 		}
 		if pt.Type == "receipt" && pt.IsDefault {
@@ -330,7 +492,7 @@ func (s *Service) seedAllDomains(
 				stID, orgID, defaultReceiptTemplateID,
 			)
 			if err != nil {
-				return fmt.Errorf("seed store_receipt_settings store=%d: %w", stID, err)
+				return "", fmt.Errorf("seed store_receipt_settings store=%d: %w", stID, err)
 			}
 		}
 	}
@@ -339,17 +501,22 @@ func (s *Service) seedAllDomains(
 	plIDByCode := make(map[string]int32, len(bundle.PriceLists))
 	var retailPLID int32
 	for _, pl := range bundle.PriceLists {
-		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + pl.Key})
+		meta, _ := json.Marshal(map[string]any{"catalog_origin": originPrefix + pl.Key, "locale_pack": locale.Code})
+		plCurrency := strings.TrimSpace(pl.CurrencyCode)
+		if plCurrency == "" || plCurrency == "SAR" {
+			plCurrency = locale.Currency
+		}
+		plName := strings.ReplaceAll(pl.Name, "(SAR)", "("+locale.Currency+")")
 		var id int32
 		err := tx.QueryRow(ctx, `
 			INSERT INTO price_lists (name, code, price_list_type, currency_code, is_default, is_active, metadata)
 			VALUES ($1,$2,$3,$4,$5,true,$6::jsonb)
-			ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, price_list_type = EXCLUDED.price_list_type
+			ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, price_list_type = EXCLUDED.price_list_type, currency_code = EXCLUDED.currency_code
 			RETURNING id`,
-			pl.Name, pl.Code, pl.PriceListType, pl.CurrencyCode, pl.IsDefault, meta,
+			plName, pl.Code, pl.PriceListType, plCurrency, pl.IsDefault, meta,
 		).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("seed price_list %s: %w", pl.Code, err)
+			return "", fmt.Errorf("seed price_list %s: %w", pl.Code, err)
 		}
 		plIDByCode[pl.Code] = id
 		if pl.Code == "RETAIL" || pl.IsDefault {
@@ -366,13 +533,13 @@ func (s *Service) seedAllDomains(
 				stID, plID, isDef,
 			)
 			if err != nil {
-				return fmt.Errorf("seed store_price_lists store=%d pl=%s: %w", stID, code, err)
+				return "", fmt.Errorf("seed store_price_lists store=%d pl=%s: %w", stID, code, err)
 			}
 		}
 		if retailPLID > 0 {
 			_, err = tx.Exec(ctx, `UPDATE stores SET default_price_list_id = $1 WHERE id = $2 AND default_price_list_id IS NULL`, retailPLID, stID)
 			if err != nil {
-				return fmt.Errorf("set store default_price_list_id: %w", err)
+				return "", fmt.Errorf("set store default_price_list_id: %w", err)
 			}
 		}
 	}
@@ -395,7 +562,7 @@ func (s *Service) seedAllDomains(
 			orgID, prod.SKU, prod.Name, prod.Description, baseUOM, prodType, taxID, prod.CostPrice, meta,
 		).Scan(&prodID)
 		if err != nil {
-			return fmt.Errorf("seed product %s: %w", prod.SKU, err)
+			return "", fmt.Errorf("seed product %s: %w", prod.SKU, err)
 		}
 
 		// UOM conversion (e.g. BOX -> EA = 12)
@@ -408,7 +575,7 @@ func (s *Service) seedAllDomains(
 					prodID, altUOM, baseUOM, prod.AltUOMFactor,
 				)
 				if err != nil {
-					return fmt.Errorf("seed uom conversion %s: %w", prod.SKU, err)
+					return "", fmt.Errorf("seed uom conversion %s: %w", prod.SKU, err)
 				}
 			}
 		}
@@ -435,12 +602,12 @@ func (s *Service) seedAllDomains(
 		// Base product prices (RETAIL & WHOLESALE)
 		if rPL, ok := plIDByCode["RETAIL"]; ok {
 			if err := upsertPrice(nil, rPL, prod.RetailPrice); err != nil {
-				return fmt.Errorf("seed retail price %s: %w", prod.SKU, err)
+				return "", fmt.Errorf("seed retail price %s: %w", prod.SKU, err)
 			}
 		}
 		if wPL, ok := plIDByCode["WHOLESALE"]; ok {
 			if err := upsertPrice(nil, wPL, prod.WholesalePrice); err != nil {
-				return fmt.Errorf("seed wholesale price %s: %w", prod.SKU, err)
+				return "", fmt.Errorf("seed wholesale price %s: %w", prod.SKU, err)
 			}
 		}
 
@@ -456,16 +623,16 @@ func (s *Service) seedAllDomains(
 				prodID, v.SKU, v.Name, attrJSON,
 			).Scan(&varID)
 			if err != nil {
-				return fmt.Errorf("seed variant %s: %w", v.SKU, err)
+				return "", fmt.Errorf("seed variant %s: %w", v.SKU, err)
 			}
 			if rPL, ok := plIDByCode["RETAIL"]; ok {
 				if err := upsertPrice(varID, rPL, v.Retail); err != nil {
-					return fmt.Errorf("seed variant retail price %s: %w", v.SKU, err)
+					return "", fmt.Errorf("seed variant retail price %s: %w", v.SKU, err)
 				}
 			}
 			if wPL, ok := plIDByCode["WHOLESALE"]; ok {
 				if err := upsertPrice(varID, wPL, v.Wholesale); err != nil {
-					return fmt.Errorf("seed variant wholesale price %s: %w", v.SKU, err)
+					return "", fmt.Errorf("seed variant wholesale price %s: %w", v.SKU, err)
 				}
 			}
 		}
@@ -483,57 +650,174 @@ func (s *Service) seedAllDomains(
 		orgID, plArg,
 	)
 	if err != nil {
-		return fmt.Errorf("seed default customer: %w", err)
+		return "", fmt.Errorf("seed default customer: %w", err)
 	}
 
-	// 13. Default Chart of Accounts (SAR retail SAP-aligned hierarchy) & GL Account Mappings
-	coaIDByCode := make(map[string]int32, len(bundle.ChartOfAccounts))
-	upsertCOA := func(acc tenantcatalog.ChartOfAccountTemplate, parentArg any) (int32, error) {
+	// 13. Default Chart of Accounts from LocalePack + Vertical overlay (role-key wired, idempotent)
+	coaIDByCode := make(map[string]int32, len(locale.ChartOfAccounts)+16)
+	coaIDByRole := make(map[string]int32, len(locale.ChartOfAccounts)+16)
+	upsertCOA := func(acc tenantcatalog.LocaleChartOfAccount, origin string, parentArg any) (int32, error) {
 		var id int32
 		_ = tx.QueryRow(ctx, `SELECT id FROM chart_of_accounts WHERE organization_id = $1 AND account_code = $2 LIMIT 1`, orgID, acc.Code).Scan(&id)
+		labelsJSON, _ := json.Marshal(acc.Labels)
+		nameAR := strings.TrimSpace(acc.Labels["ar"])
+		if nameAR == "" {
+			nameAR = strings.TrimSpace(acc.Labels["ur"])
+		}
+		accHash := tenantcatalog.ContentHash(acc)
+		metaJSON, _ := json.Marshal(map[string]any{"catalog_origin": origin, "locale_pack": locale.Code})
 		if id > 0 {
-			_, err := tx.Exec(ctx, `UPDATE chart_of_accounts SET account_name = $1, parent_account_id = $2, is_active = true WHERE id = $3`, acc.Name, parentArg, id)
+			_, err := tx.Exec(ctx, `
+				UPDATE chart_of_accounts
+				SET account_name = CASE WHEN chart_of_accounts.is_customized THEN chart_of_accounts.account_name ELSE $1 END,
+				    name_ar = CASE WHEN chart_of_accounts.is_customized THEN chart_of_accounts.name_ar ELSE NULLIF($2,'') END,
+				    labels = CASE WHEN chart_of_accounts.is_customized THEN chart_of_accounts.labels ELSE $3::jsonb END,
+				    parent_account_id = COALESCE($4, chart_of_accounts.parent_account_id),
+				    system_role_key = CASE WHEN chart_of_accounts.is_customized THEN chart_of_accounts.system_role_key ELSE NULLIF($5,'') END,
+				    catalog_origin = $6,
+				    content_hash = $7,
+				    metadata = COALESCE(chart_of_accounts.metadata, '{}'::jsonb) || $8::jsonb,
+				    is_active = true,
+				    updated_at = NOW()
+				WHERE id = $9`,
+				acc.Name, nameAR, labelsJSON, parentArg, acc.SystemRoleKey, origin, accHash, metaJSON, id)
 			return id, err
 		}
 		err := tx.QueryRow(ctx, `
-			INSERT INTO chart_of_accounts (organization_id, account_code, account_name, account_type, parent_account_id, is_active)
-			VALUES ($1,$2,$3,$4,$5,true)
+			INSERT INTO chart_of_accounts (
+				organization_id, account_code, account_name, name_ar, labels, account_type, parent_account_id,
+				system_role_key, catalog_origin, content_hash, is_customized, metadata, is_active
+			)
+			VALUES ($1,$2,$3,NULLIF($4,''),$5::jsonb,$6,$7,NULLIF($8,''),$9,$10,false,$11::jsonb,true)
 			RETURNING id`,
-			orgID, acc.Code, acc.Name, acc.Type, parentArg,
+			orgID, acc.Code, acc.Name, nameAR, labelsJSON, acc.Type, parentArg,
+			acc.SystemRoleKey, origin, accHash, metaJSON,
 		).Scan(&id)
 		return id, err
 	}
-	// Pass 1: top-level accounts (ParentCode == "")
-	for _, acc := range bundle.ChartOfAccounts {
-		if acc.ParentCode != "" {
+	// Pass 1: locale top-level accounts
+	for _, acc := range locale.ChartOfAccounts {
+		if strings.TrimSpace(acc.ParentCode) != "" {
 			continue
 		}
-		id, err := upsertCOA(acc, nil)
+		id, err := upsertCOA(acc, localeOrigin+acc.Key, nil)
 		if err != nil {
-			return fmt.Errorf("seed coa %s: %w", acc.Code, err)
+			return "", fmt.Errorf("seed coa %s: %w", acc.Code, err)
 		}
 		coaIDByCode[acc.Code] = id
+		if acc.SystemRoleKey != "" {
+			coaIDByRole[acc.SystemRoleKey] = id
+		}
 	}
-	// Pass 2: child accounts referencing parent_account_id
-	for _, acc := range bundle.ChartOfAccounts {
-		if acc.ParentCode == "" {
+	// Pass 2: locale child accounts
+	for _, acc := range locale.ChartOfAccounts {
+		if strings.TrimSpace(acc.ParentCode) == "" {
 			continue
 		}
 		var parentArg any = nil
 		if pid, ok := coaIDByCode[acc.ParentCode]; ok {
 			parentArg = pid
 		}
-		id, err := upsertCOA(acc, parentArg)
+		id, err := upsertCOA(acc, localeOrigin+acc.Key, parentArg)
 		if err != nil {
-			return fmt.Errorf("seed coa child %s: %w", acc.Code, err)
+			return "", fmt.Errorf("seed coa child %s: %w", acc.Code, err)
 		}
 		coaIDByCode[acc.Code] = id
+		if acc.SystemRoleKey != "" {
+			coaIDByRole[acc.SystemRoleKey] = id
+		}
 	}
-	// Default org-level GL Account Mappings (idempotent check)
-	for _, m := range bundle.GLMappings {
-		accID, ok := coaIDByCode[m.AccountCode]
+	// Pass 3: vertical additive CoA overlays (attached by parent system_role_key)
+	if vp, ok := tenantcatalog.VerticalProfileByCode(lt.TemplateCode); ok {
+		for _, acc := range vp.CoAOverlay {
+			var parentArg any = nil
+			if acc.ParentSystemRoleKey != "" {
+				if pid, ok := coaIDByRole[acc.ParentSystemRoleKey]; ok {
+					parentArg = pid
+				}
+			}
+			if acc.ParentCode != "" && parentArg == nil {
+				if pid, ok := coaIDByCode[acc.ParentCode]; ok {
+					parentArg = pid
+				}
+			}
+			id, err := upsertCOA(acc, fmt.Sprintf("vertical:%s:%s", vp.Code, acc.Key), parentArg)
+			if err != nil {
+				return "", fmt.Errorf("seed vertical coa %s: %w", acc.Code, err)
+			}
+			coaIDByCode[acc.Code] = id
+			if acc.SystemRoleKey != "" {
+				coaIDByRole[acc.SystemRoleKey] = id
+			}
+		}
+	}
+	// Ensure role map also reflects any pre-existing rows (idempotent reruns / backfill safety)
+	for roleKey, code := range map[string]string{
+		"cash": "1010", "bank_clearing": "1020", "accounts_receivable": "1100", "inventory": "1200",
+		"accounts_payable": "2010", "tax_payable": "2100", "equity": "3000", "sales_revenue": "4000", "cogs": "5000",
+	} {
+		if _, ok := coaIDByRole[roleKey]; ok {
+			continue
+		}
+		if id, ok := coaIDByCode[code]; ok {
+			coaIDByRole[roleKey] = id
+		}
+	}
+
+	// Wire tax categories and payment methods to GL accounts via system_role_key (no hardcoded codes).
+	for _, tc := range locale.TaxCategories {
+		if tc.GLRoleKey == "" {
+			continue
+		}
+		glID, ok := coaIDByRole[tc.GLRoleKey]
 		if !ok {
-			return fmt.Errorf("gl mapping %s references missing account code %s", m.MappingType, m.AccountCode)
+			continue
+		}
+		_, _ = tx.Exec(ctx, `UPDATE tax_categories SET gl_account_id = COALESCE(gl_account_id, $1), gl_role_key = COALESCE(NULLIF(gl_role_key,''), $2) WHERE code = $3 AND (is_customized = false OR gl_account_id IS NULL)`, glID, tc.GLRoleKey, tc.Code)
+		for _, comp := range tc.Components {
+			if comp.GLRoleKey == "" {
+				continue
+			}
+			cglID, ok := coaIDByRole[comp.GLRoleKey]
+			if !ok {
+				continue
+			}
+			_, _ = tx.Exec(ctx, `
+				UPDATE tax_category_components tcc
+				SET gl_account_id = COALESCE(tcc.gl_account_id, $1),
+				    gl_role_key = COALESCE(NULLIF(tcc.gl_role_key,''), $2),
+				    updated_at = NOW()
+				FROM tax_categories tc
+				WHERE tcc.tax_category_id = tc.id AND tc.code = $3 AND tcc.code = $4
+				  AND tcc.gl_account_id IS NULL`,
+				cglID, comp.GLRoleKey, tc.Code, comp.Code)
+		}
+	}
+	for _, pm := range locale.PaymentMethods {
+		glID, ok := coaIDByRole[pm.ClearingGLRoleKey]
+		if !ok {
+			continue
+		}
+		_, _ = tx.Exec(ctx, `UPDATE tenant_payment_methods SET clearing_account_id = COALESCE(clearing_account_id, $1), clearing_role_key = COALESCE(NULLIF(clearing_role_key,''), $2), updated_at = NOW() WHERE organization_id = $3 AND code = $4 AND (is_customized = false OR clearing_account_id IS NULL)`, glID, pm.ClearingGLRoleKey, orgID, pm.Code)
+	}
+
+	// Default org-level GL Account Mappings (idempotent check) — resolved by role key, fallback to bundle code.
+	roleForMapping := coreGLMappingRoles()
+	for _, m := range bundle.GLMappings {
+		accID, ok := int32(0), false
+		if rk := roleForMapping[m.MappingType]; rk != "" {
+			accID, ok = coaIDByRole[rk]
+		}
+		if !ok {
+			accID, ok = coaIDByCode[m.AccountCode]
+		}
+		if !ok {
+			// Core mappings are required for accounting invariants; optional/profile-specific
+			// mappings (e.g. manufacturing overlays not present in the composed CoA) are skipped.
+			if _, core := roleForMapping[m.MappingType]; core {
+				return "", fmt.Errorf("gl mapping %s could not resolve role/account", m.MappingType)
+			}
+			continue
 		}
 		var existing int
 		_ = tx.QueryRow(ctx, `
@@ -548,7 +832,7 @@ func (s *Service) seedAllDomains(
 				orgID, m.MappingType, accID,
 			)
 			if err != nil {
-				return fmt.Errorf("seed gl_mapping %s: %w", m.MappingType, err)
+				return "", fmt.Errorf("seed gl_mapping %s: %w", m.MappingType, err)
 			}
 		}
 	}
@@ -570,16 +854,18 @@ func (s *Service) seedAllDomains(
 	}
 	mainCCID, err := upsertCC("MAIN", "Main Branch", "store")
 	if err != nil {
-		return fmt.Errorf("seed cost_center MAIN: %w", err)
+		return "", fmt.Errorf("seed cost_center MAIN: %w", err)
 	}
 	hqCCID, err := upsertCC("HQ", "Headquarters", "department")
 	if err != nil {
-		return fmt.Errorf("seed cost_center HQ: %w", err)
+		return "", fmt.Errorf("seed cost_center HQ: %w", err)
 	}
 
+	cashAccID := coaIDByRole["cash"]
+	equityAccID := coaIDByRole["equity"]
 	var openingJECount int
 	_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM journal_entries WHERE organization_id = $1 AND reference_type = 'opening'`, orgID).Scan(&openingJECount)
-	if openingJECount == 0 && coaIDByCode["1010"] > 0 && coaIDByCode["3000"] > 0 {
+	if openingJECount == 0 && cashAccID > 0 && equityAccID > 0 {
 		var jeID int64
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO journal_entries (organization_id, entry_number, posting_date, reference_type, reference_id, memo)
@@ -587,18 +873,92 @@ func (s *Service) seedAllDomains(
 			RETURNING id`,
 			orgID,
 		).Scan(&jeID); err != nil {
-			return fmt.Errorf("seed opening journal header: %w", err)
+			return "", fmt.Errorf("seed opening journal header: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO journal_lines (journal_id, account_id, cost_center_id, debit, credit, memo)
 			VALUES
-				($1, $2, $3, 10000.00, 0.00, 'Opening cash float (SAR)'),
+				($1, $2, $3, 10000.00, 0.00, 'Opening cash float'),
 				($1, $4, $5, 0.00, 10000.00, 'Owner initial equity')`,
-			jeID, coaIDByCode["1010"], mainCCID, coaIDByCode["3000"], hqCCID,
+			jeID, cashAccID, mainCCID, equityAccID, hqCCID,
 		); err != nil {
-			return fmt.Errorf("seed opening journal lines: %w", err)
+			return "", fmt.Errorf("seed opening journal lines: %w", err)
 		}
 	}
 
-	return tx.Commit(ctx)
+	sapAgentKey := ""
+	if HasIntegration(enabled, tenantcatalog.IntegrationPackSAP) {
+		// Default Sync Scope Control Matrix (M8) - idempotent, preserves customized rows.
+		syncScopes := []struct {
+			Domain, Direction, Mode, Quarantine string
+			Enabled, AutoPost, Approval         bool
+		}{
+			{"items", "sap_to_nembus", "staging", "quarantine_on_error", true, false, false},
+			{"business_partners", "sap_to_nembus", "staging", "quarantine_on_error", true, false, false},
+			{"price_lists", "sap_to_nembus", "staging", "quarantine_on_error", true, false, true},
+			{"warehouses", "sap_to_nembus", "staging", "quarantine_on_error", true, false, false},
+			{"chart_of_accounts", "sap_to_nembus", "staging", "quarantine_on_error", true, false, true},
+			{"sales_orders", "bidirectional", "staging", "quarantine_on_error", true, false, true},
+			{"invoices", "bidirectional", "staging", "quarantine_on_error", true, false, true},
+			{"credit_notes", "bidirectional", "staging", "quarantine_on_error", true, false, true},
+			{"incoming_payments", "bidirectional", "staging", "quarantine_on_error", true, false, true},
+			{"outgoing_payments", "bidirectional", "staging", "quarantine_on_error", true, false, true},
+			{"goods_receipts", "sap_to_nembus", "staging", "quarantine_on_error", true, false, true},
+			{"stock_transfers", "bidirectional", "staging", "quarantine_on_error", true, false, false},
+		}
+		for _, sc := range syncScopes {
+			meta, _ := json.Marshal(map[string]any{"catalog_origin": "sap:default:v1", "domain": sc.Domain})
+			hash := tenantcatalog.ContentHash(sc)
+			_, err := tx.Exec(ctx, `
+				INSERT INTO sap_sync_scope_matrix (
+					organization_id, entity_domain, direction, mode, quarantine_policy,
+					is_enabled, auto_post, approval_required, metadata, catalog_origin, content_hash, is_customized
+				) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,false)
+				ON CONFLICT (organization_id, entity_domain) DO UPDATE SET
+					direction = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.direction ELSE EXCLUDED.direction END,
+					mode = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.mode ELSE EXCLUDED.mode END,
+					quarantine_policy = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.quarantine_policy ELSE EXCLUDED.quarantine_policy END,
+					is_enabled = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.is_enabled ELSE EXCLUDED.is_enabled END,
+					auto_post = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.auto_post ELSE EXCLUDED.auto_post END,
+					approval_required = CASE WHEN sap_sync_scope_matrix.is_customized THEN sap_sync_scope_matrix.approval_required ELSE EXCLUDED.approval_required END,
+					catalog_origin = EXCLUDED.catalog_origin,
+					content_hash = EXCLUDED.content_hash,
+					updated_at = CURRENT_TIMESTAMP`,
+				orgID, sc.Domain, sc.Direction, sc.Mode, sc.Quarantine, sc.Enabled, sc.AutoPost, sc.Approval, meta, "sap:default:v1", hash)
+			if err != nil {
+				return "", fmt.Errorf("seed sap_sync_scope %s: %w", sc.Domain, err)
+			}
+		}
+
+		// Initial agent pairing credential (hash stored; raw key returned once).
+		var existingAgent int
+		_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM sap_agent_pairings WHERE organization_id=$1`, orgID).Scan(&existingAgent)
+		if existingAgent == 0 {
+			buf := make([]byte, 24)
+			if _, err := rand.Read(buf); err != nil {
+				return "", fmt.Errorf("generate sap agent key: %w", err)
+			}
+			sapAgentKey = "sap_" + hex.EncodeToString(buf)
+			sum := sha256.Sum256([]byte(sapAgentKey))
+			hash := hex.EncodeToString(sum[:])
+			hint := sapAgentKey
+			if len(hint) > 8 {
+				hint = hint[len(hint)-8:]
+			}
+			_, err := tx.Exec(ctx, `
+				INSERT INTO sap_agent_pairings (organization_id, agent_id, agent_name, api_key_hash, api_key_hint, status, metadata)
+				VALUES ($1,$2,$3,$4,$5,'active',$6::jsonb)
+				ON CONFLICT (organization_id, agent_id) DO NOTHING`,
+				orgID, "default-agent", "Default SAP Agent", hash, hint,
+				`{"seeded_by":"tenantprovision","version":1}`)
+			if err != nil {
+				return "", fmt.Errorf("seed sap agent pairing: %w", err)
+			}
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return sapAgentKey, nil
 }

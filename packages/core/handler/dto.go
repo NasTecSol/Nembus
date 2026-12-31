@@ -463,6 +463,7 @@ type CreatePosProductRequest struct {
 	TrackInventory       *bool   `json:"track_inventory,omitempty"`
 	Barcode              *string `json:"barcode,omitempty"`
 	RetailPrice          *string `json:"retail_price,omitempty"` // decimal as string, e.g. "12.50"
+	CostPrice            *string `json:"cost_price,omitempty"`   // decimal as string, e.g. "8.25"
 }
 
 type AddProductRequest struct {
@@ -484,6 +485,7 @@ type AddProductRequest struct {
 	TrackInventory       *bool   `json:"track_inventory"`
 	Barcode              *string `json:"barcode"`
 	RetailPrice          *string `json:"retail_price"`
+	CostPrice            *string `json:"cost_price"` // decimal as string, e.g. "8.25"
 }
 
 // CreatePOSTerminalRequest is the request body for creating a POS terminal.

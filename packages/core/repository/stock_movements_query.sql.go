@@ -1438,7 +1438,7 @@ WHERE inventory_stock.product_id = md.product_id
   AND inventory_stock.product_variant_id IS NOT DISTINCT FROM md.product_variant_id
   AND inventory_stock.store_id = md.store_id
   AND inventory_stock.storage_location_id IS NOT DISTINCT FROM md.location_id
-RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
+RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.min_stock_level, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
 `
 
 // =====================================================
@@ -1460,6 +1460,7 @@ func (q *Queries) UpdateInventoryStockFromMovement(ctx context.Context, id uuid.
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -1552,7 +1553,7 @@ updated AS (
       AND inventory_stock.product_variant_id IS NOT DISTINCT FROM md.product_variant_id
       AND inventory_stock.store_id = md.store_id
       AND inventory_stock.storage_location_id IS NOT DISTINCT FROM md.location_id
-    RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
+    RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.min_stock_level, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
 )
 INSERT INTO inventory_stock (
     product_id,
@@ -1571,7 +1572,7 @@ SELECT
     GREATEST(0, md.quantity_delta) AS quantity_available
 FROM movement_data md
 WHERE NOT EXISTS (SELECT 1 FROM existing_stock)
-RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
+RETURNING inventory_stock.id, inventory_stock.product_id, inventory_stock.product_variant_id, inventory_stock.store_id, inventory_stock.storage_location_id, inventory_stock.quantity_on_hand, inventory_stock.quantity_allocated, inventory_stock.quantity_available, inventory_stock.quantity_on_order, inventory_stock.quantity_in_transit, inventory_stock.reorder_level, inventory_stock.reorder_quantity, inventory_stock.min_stock_level, inventory_stock.max_stock_level, inventory_stock.last_counted_at, inventory_stock.metadata, inventory_stock.created_at, inventory_stock.updated_at
 `
 
 func (q *Queries) UpsertInventoryStockFromMovement(ctx context.Context, id uuid.UUID) (InventoryStock, error) {
@@ -1590,6 +1591,7 @@ func (q *Queries) UpsertInventoryStockFromMovement(ctx context.Context, id uuid.
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,

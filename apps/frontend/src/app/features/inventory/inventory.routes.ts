@@ -37,6 +37,13 @@ export const INVENTORY_ROUTES: Routes = [
             (m) => m.LowStockComponent
           ),
       },
+      {
+        path: "alerts",
+        loadComponent: () =>
+          import("./components/stock-alerts/stock-alerts.component").then(
+            (m) => m.StockAlertsComponent
+          ),
+      },
        {
         path: "history",
         loadComponent: () =>

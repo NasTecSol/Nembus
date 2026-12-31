@@ -85,8 +85,9 @@ export class M2mTokenService {
       'x-m2m-key': environment.m2mBootstrapSecret,
       'Content-Type': 'application/json'
     });
+    const cloudBase = (environment.cloudBaseUrl || environment.baseUrl || '').replace(/\/$/, '');
     const response = await firstValueFrom(this.http.get<M2mTokenResponse | any>(
-      `https://nembus.nashrms.com/api/m2m/tokens`,
+      `${cloudBase}/api/m2m/tokens`,
       { headers }
     ));
 

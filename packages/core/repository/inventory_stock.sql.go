@@ -22,7 +22,7 @@ SET
     quantity_on_order = quantity_on_order + COALESCE($5, 0),
     quantity_in_transit = quantity_in_transit + COALESCE($6, 0)
 WHERE id = $1
-RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type AdjustInventoryStockParams struct {
@@ -58,6 +58,7 @@ func (q *Queries) AdjustInventoryStock(ctx context.Context, arg AdjustInventoryS
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -78,7 +79,7 @@ SET
 WHERE product_id = $1
   AND product_variant_id IS NOT DISTINCT FROM $2
   AND store_id = $3
-RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type AdjustInventoryStockByProductAndStoreParams struct {
@@ -117,6 +118,7 @@ func (q *Queries) AdjustInventoryStockByProductAndStore(ctx context.Context, arg
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -144,7 +146,7 @@ INSERT INTO inventory_stock (
     metadata
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-) RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+) RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type CreateInventoryStockParams struct {
@@ -196,6 +198,7 @@ func (q *Queries) CreateInventoryStock(ctx context.Context, arg CreateInventoryS
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -216,7 +219,7 @@ func (q *Queries) DeleteInventoryStock(ctx context.Context, id int32) error {
 }
 
 const getInventoryStock = `-- name: GetInventoryStock :one
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE id = $1
 `
 
@@ -236,6 +239,7 @@ func (q *Queries) GetInventoryStock(ctx context.Context, id int32) (InventorySto
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -246,7 +250,7 @@ func (q *Queries) GetInventoryStock(ctx context.Context, id int32) (InventorySto
 }
 
 const getInventoryStockByProductAndStore = `-- name: GetInventoryStockByProductAndStore :one
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE product_id = $1
   AND product_variant_id IS NOT DISTINCT FROM $2
   AND store_id = $3
@@ -282,6 +286,7 @@ func (q *Queries) GetInventoryStockByProductAndStore(ctx context.Context, arg Ge
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,
@@ -566,7 +571,7 @@ func (q *Queries) GetStockValuationByStore(ctx context.Context, orgID int32) ([]
 }
 
 const listInventoryStock = `-- name: ListInventoryStock :many
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 ORDER BY created_at DESC
 `
 
@@ -592,6 +597,7 @@ func (q *Queries) ListInventoryStock(ctx context.Context) ([]InventoryStock, err
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -609,7 +615,7 @@ func (q *Queries) ListInventoryStock(ctx context.Context) ([]InventoryStock, err
 }
 
 const listInventoryStockByProduct = `-- name: ListInventoryStockByProduct :many
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE product_id = $1
 ORDER BY store_id
 `
@@ -636,6 +642,7 @@ func (q *Queries) ListInventoryStockByProduct(ctx context.Context, productID int
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -653,7 +660,7 @@ func (q *Queries) ListInventoryStockByProduct(ctx context.Context, productID int
 }
 
 const listInventoryStockByStorageLocation = `-- name: ListInventoryStockByStorageLocation :many
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE storage_location_id = $1
 ORDER BY product_id
 `
@@ -680,6 +687,7 @@ func (q *Queries) ListInventoryStockByStorageLocation(ctx context.Context, stora
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -697,7 +705,7 @@ func (q *Queries) ListInventoryStockByStorageLocation(ctx context.Context, stora
 }
 
 const listInventoryStockByStore = `-- name: ListInventoryStockByStore :many
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE store_id = $1
 ORDER BY product_id
 `
@@ -724,6 +732,7 @@ func (q *Queries) ListInventoryStockByStore(ctx context.Context, storeID int32) 
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -741,7 +750,7 @@ func (q *Queries) ListInventoryStockByStore(ctx context.Context, storeID int32) 
 }
 
 const listInventoryStockByStoreAndLocation = `-- name: ListInventoryStockByStoreAndLocation :many
-SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
+SELECT id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at FROM inventory_stock
 WHERE store_id = $1
   AND storage_location_id IS NOT DISTINCT FROM $2
 ORDER BY product_id
@@ -774,6 +783,7 @@ func (q *Queries) ListInventoryStockByStoreAndLocation(ctx context.Context, arg 
 			&i.QuantityInTransit,
 			&i.ReorderLevel,
 			&i.ReorderQuantity,
+			&i.MinStockLevel,
 			&i.MaxStockLevel,
 			&i.LastCountedAt,
 			&i.Metadata,
@@ -804,7 +814,7 @@ SET
     last_counted_at = COALESCE($10, last_counted_at),
     metadata = COALESCE($11, metadata)
 WHERE id = $1
-RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, max_stock_level, last_counted_at, metadata, created_at, updated_at
+RETURNING id, product_id, product_variant_id, store_id, storage_location_id, quantity_on_hand, quantity_allocated, quantity_available, quantity_on_order, quantity_in_transit, reorder_level, reorder_quantity, min_stock_level, max_stock_level, last_counted_at, metadata, created_at, updated_at
 `
 
 type UpdateInventoryStockParams struct {
@@ -849,6 +859,7 @@ func (q *Queries) UpdateInventoryStock(ctx context.Context, arg UpdateInventoryS
 		&i.QuantityInTransit,
 		&i.ReorderLevel,
 		&i.ReorderQuantity,
+		&i.MinStockLevel,
 		&i.MaxStockLevel,
 		&i.LastCountedAt,
 		&i.Metadata,

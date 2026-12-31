@@ -35,4 +35,8 @@ export class InventoryHomeComponent {
   addProduct() {
     this.router.navigate(["/inventory/add-product"]);
   }
+
+  openStockAlerts() {
+    this.router.navigate(["/inventory/overview/alerts"]);
+  }
 }

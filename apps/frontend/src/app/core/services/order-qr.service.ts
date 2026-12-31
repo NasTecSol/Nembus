@@ -69,9 +69,12 @@ export class OrderQrService {
     // Order tracking tokens are created by cloud-server, not by the local POS API.
     // POS builds use baseUrl for their local engine, so send this one request to
     // cloudBaseUrl instead. Cloud builds continue using their normal baseUrl.
+    const runtimeOrigin = (typeof window !== 'undefined' && window.location?.origin) ? window.location.origin : '';
+    const configuredCloudBase = (environment.cloudBaseUrl || environment.baseUrl || '').replace(/\/$/, '');
+    const isLocalDevHost = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.host);
     const trackingApiBaseUrl = environment.appMode === 'cloud'
-      ? environment.baseUrl
-      : (environment.cloudBaseUrl || 'https://nembus.nashrms.com');
+      ? (environment.baseUrl || runtimeOrigin)
+      : (configuredCloudBase || (!isLocalDevHost ? runtimeOrigin : ''));
 
     if (orderId || orderNumber) {
       try {
@@ -166,7 +169,11 @@ export class OrderQrService {
         binary += String.fromCharCode(b);
       });
       const encoded = encodeURIComponent(btoa(binary));
-      const receiptUrl = `https://nembus.nashrms.com/order-receipt.html?d=${encoded}`;
+      const runtimeOrigin = (typeof window !== 'undefined' && window.location?.origin) ? window.location.origin : '';
+      const configuredCloudBase = (environment.cloudBaseUrl || environment.baseUrl || '').replace(/\/$/, '');
+      const isLocalDevHost = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.host);
+      const receiptBase = configuredCloudBase || (!isLocalDevHost ? runtimeOrigin : '');
+      const receiptUrl = `${receiptBase}/order-receipt.html?d=${encoded}`;
 
       return await this.renderQrDataUrl(receiptUrl);
     } catch (err) {

@@ -788,12 +788,26 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 		}
 	}
 
-	enableZATCA := false
-	if integ, ok := settings["integrations"].(map[string]any); ok {
-		if z, ok := integ["zatca"].(bool); ok {
-			enableZATCA = z
+	var enabledCodes []string
+	if raw, ok := settings["enabled_integrations"].([]any); ok {
+		for _, v := range raw {
+			if s, ok := v.(string); ok {
+				enabledCodes = append(enabledCodes, s)
+			}
 		}
 	}
+	if integ, ok := settings["integrations"].(map[string]any); ok {
+		if z, ok := integ["zatca"].(bool); ok && z {
+			enabledCodes = append(enabledCodes, tenantcatalog.IntegrationPackZATCA)
+		}
+		if f, ok := integ["fbr"].(bool); ok && f {
+			enabledCodes = append(enabledCodes, tenantcatalog.IntegrationPackFBR)
+		}
+		if sap, ok := integ["sap"].(bool); ok && sap {
+			enabledCodes = append(enabledCodes, tenantcatalog.IntegrationPackSAP)
+		}
+	}
+	enabledIntegrations := NormalizeIntegrationCodes(enabledCodes)
 
 	lt := &LoadedTemplate{
 		Snapshot:       snap,
@@ -802,7 +816,7 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 		ReleaseHash:    relHash,
 		ModuleCodes:    prof.ModuleCodes,
 	}
-	profileMods := SliceModulesFromRelease(lt, enableZATCA)
+	profileMods := SliceModulesFromRelease(lt, enabledIntegrations)
 	allowed := make(map[string]struct{}, len(profileMods))
 	for _, m := range profileMods {
 		allowed[m.Code] = struct{}{}
@@ -822,6 +836,7 @@ func (s *Service) ApplyCatalogRollout(ctx context.Context, slug, actor string) (
 			perms = append(perms, p)
 		}
 	}
+	perms = FilterPermissionsForIntegrations(perms, enabledIntegrations)
 
 	tPool, err := pgxpool.New(ctx, connStr)
 	if err != nil {

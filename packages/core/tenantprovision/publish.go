@@ -341,15 +341,22 @@ func (s *Service) LoadPublishedTemplate(ctx context.Context, code tenantcatalog.
 }
 
 // SliceModulesFromRelease returns only the non-master-only modules enabled by
-// the template + integration flags, with profile ExcludeMenus / ExcludeSubmenus
-// applied so the provisioned tenant navigation matches the published profile.
-func SliceModulesFromRelease(lt *LoadedTemplate, enableZATCA bool) []tenantcatalog.GoldenModule {
-	allowed := make(map[string]struct{}, len(lt.ModuleCodes)+1)
+// the template + explicitly enabled integration packs (zatca, fbr, sap), with
+// profile ExcludeMenus / ExcludeSubmenus applied so the provisioned tenant
+// navigation matches the published profile. Integration packs are strictly
+// opt-in: none of their modules are ever profile-implicit.
+func SliceModulesFromRelease(lt *LoadedTemplate, enabledIntegrations []string) []tenantcatalog.GoldenModule {
+	allowed := make(map[string]struct{}, len(lt.ModuleCodes)+3)
 	for _, c := range lt.ModuleCodes {
+		if tenantcatalog.IsIntegrationModule(c) {
+			continue
+		}
 		allowed[c] = struct{}{}
 	}
-	if enableZATCA {
-		allowed["zatca"] = struct{}{}
+	for _, pack := range NormalizeIntegrationCodes(enabledIntegrations) {
+		for _, c := range tenantcatalog.PackModuleCodes(pack) {
+			allowed[c] = struct{}{}
+		}
 	}
 	prof, ok := lt.Snapshot.Profiles[lt.TemplateCode]
 	if !ok {

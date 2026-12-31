@@ -46,6 +46,7 @@ CREATE TABLE pos_transaction_lines (
     line_number INTEGER,
     serial_number VARCHAR(100),
     batch_number VARCHAR(100),
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

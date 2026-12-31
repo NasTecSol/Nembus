@@ -113,6 +113,16 @@ export class PosSignInComponent implements OnInit {
     if (!token) throw new Error('Organization access token is missing. Complete setup and select the organization again.');
     return token;
   }
+  private getCloudApiBase(): string {
+    if (typeof window !== 'undefined') {
+      const h = window.location.hostname;
+      if ((h === 'localhost' || h === '127.0.0.1') && window.location.port !== '9876') {
+        return window.location.origin;
+      }
+    }
+    return 'https://nembus.nashrms.com';
+  }
+
 
   ngOnInit(): void {
     const saved = (localStorage.getItem('app_language') as 'en' | 'ar') || 'en';
@@ -276,7 +286,7 @@ export class PosSignInComponent implements OnInit {
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
-    const prodUrl = "https://nembus.nashrms.com";
+    const prodUrl = this.getCloudApiBase();
 
     this.http.get<any>(`${prodUrl}/api/stores`, { headers }).subscribe({
       next: (response) => {
@@ -336,7 +346,7 @@ export class PosSignInComponent implements OnInit {
       return;
     }
     const headers = { Authorization: `Bearer ${token}` };
-    const prodUrl = "https://nembus.nashrms.com";
+    const prodUrl = this.getCloudApiBase();
 
     this.http
       .get<any>(`${prodUrl}/api/pos/stores/${this.selectedStore.id}/terminals/active`, {
@@ -373,7 +383,7 @@ export class PosSignInComponent implements OnInit {
       const hwInfo = await this.getDeviceHardwareInfo();
       const token = this.getM2mToken();
       const headers = { Authorization: `Bearer ${token}` };
-      const prodUrl = "https://nembus.nashrms.com";
+      const prodUrl = this.getCloudApiBase();
 
       const updatePayload = {
         terminal_name: terminal.terminal_name || terminal.name || '',
@@ -461,7 +471,7 @@ export class PosSignInComponent implements OnInit {
     }
     const headers = { Authorization: `Bearer ${token}` };
 
-    this.http.get<any>(`https://nembus.nashrms.com/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
+    this.http.get<any>(`${this.getCloudApiBase()}/api/cashiers/store/${this.selectedStore.id}`, { headers }).subscribe({
       next: (response) => {
         if (Array.isArray(response)) {
           this.cashiers = response;
@@ -472,7 +482,7 @@ export class PosSignInComponent implements OnInit {
           this.cashierLoadError = 'The cashier API returned an unexpected response format.';
         }
         if (!this.cashierLoadError && this.cashiers.length === 0) {
-          this.cashierLoadInfo = `GET https://nembus.nashrms.com/api/cashiers/store/${this.selectedStore.id} returned no cashiers (HTTP 200).`;
+          this.cashierLoadInfo = `GET ${this.getCloudApiBase()}/api/cashiers/store/${this.selectedStore.id} returned no cashiers (HTTP 200).`;
         }
         this.loadingCashiers = false;
       },
@@ -827,7 +837,7 @@ export class PosSignInComponent implements OnInit {
       const headers = { Authorization: `Bearer ${devToken}`, 'x-tenant-id': tenantId };
 
       // Pre-login lookups use the cloud M2M token; password login stays local.
-      const lookupApiUrl = 'https://nembus.nashrms.com';
+      const lookupApiUrl = this.getCloudApiBase();
       const cashierResponse: any = await firstValueFrom(
         this.http.get(
           `${lookupApiUrl}/api/cashiers/user/${this.selectedCashier.user_id}?store_id=${this.selectedCashier.store_id}`,

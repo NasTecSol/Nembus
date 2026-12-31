@@ -20,6 +20,62 @@ const MOBILE_SHELL_ROUTES: Routes = [
           ).then((m) => m.MobileCloneProgressComponent),
       },
       {
+        path: 'launch',
+        loadComponent: () =>
+          import(
+            './shells/mobile/components/mobile-mode-launch/mobile-mode-launch.component'
+          ).then((m) => m.MobileModeLaunchComponent),
+      },
+      {
+        path: 'sme',
+        loadComponent: () =>
+          import(
+            './shells/mobile/components/mobile-sme-shell/mobile-sme-shell.component'
+          ).then((m) => m.MobileSmeShellComponent),
+        children: [
+          {
+            path: 'sell',
+            loadComponent: () =>
+              import(
+                './shells/mobile/components/mobile-sme-sell/mobile-sme-sell.component'
+              ).then((m) => m.MobileSmeSellComponent),
+          },
+          {
+            path: 'stock',
+            loadComponent: () =>
+              import(
+                './shells/mobile/components/mobile-sme-stock/mobile-sme-stock.component'
+              ).then((m) => m.MobileSmeStockComponent),
+          },
+          {
+            path: 'reports',
+            loadComponent: () =>
+              import(
+                './shells/mobile/components/mobile-sme-reports/mobile-sme-reports.component'
+              ).then((m) => m.MobileSmeReportsComponent),
+          },
+          {
+            path: 'alerts',
+            loadComponent: () =>
+              import(
+                './shells/mobile/components/mobile-sme-alerts/mobile-sme-alerts.component'
+              ).then((m) => m.MobileSmeAlertsComponent),
+          },
+          {
+            path: 'jobs',
+            loadComponent: () =>
+              import(
+                './shells/mobile/components/mobile-sme-jobs/mobile-sme-jobs.component'
+              ).then((m) => m.MobileSmeJobsComponent),
+          },
+          {
+            path: '',
+            pathMatch: 'full',
+            redirectTo: 'sell',
+          },
+        ],
+      },
+      {
         path: 'retail',
         pathMatch: 'full',
         redirectTo: '/dashboard/pos',

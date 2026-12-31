@@ -134,7 +134,7 @@ export interface ZatcaDevicesResponse {
 })
 export class ZatcaService {
   private apiUrl = environment.baseUrl;
-  private readonly cloudApiUrl = 'https://nembus.nashrms.com';
+  private readonly cloudApiUrl = (environment.cloudBaseUrl || environment.baseUrl || '').replace(/\/$/, '');
 
   constructor(
     private http: HttpClient,

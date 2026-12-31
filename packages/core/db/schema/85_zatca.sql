@@ -154,6 +154,7 @@ CREATE TABLE invoice_lines (
     -- UOM
     uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
     
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -311,6 +312,7 @@ CREATE TABLE quote_lines (
     uom_id INTEGER REFERENCES units_of_measure(id) ON DELETE SET NULL,
     
     notes TEXT,
+    tax_breakdown JSONB NOT NULL DEFAULT '[]'::jsonb,
     metadata JSONB DEFAULT '{}',
     
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -334,6 +336,7 @@ CREATE TABLE sales_return_lines (
     batch_number       VARCHAR(100),
     condition          VARCHAR(50) DEFAULT 'good' CHECK (condition IN ('good','damaged','defective','opened')),
     line_number        INTEGER,
+    tax_breakdown      JSONB     NOT NULL DEFAULT '[]'::jsonb,
     metadata           JSONB     DEFAULT '{}',
     created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP

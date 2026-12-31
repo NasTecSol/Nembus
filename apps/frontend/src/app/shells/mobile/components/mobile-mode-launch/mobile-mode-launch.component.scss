@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+.launch-screen {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.mode-card {
+  min-height: 44px;
+}

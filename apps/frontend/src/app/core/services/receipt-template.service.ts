@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { M2mTokenService } from './m2m-token.service';
+import { environment } from '../../../environments/environment';
 
 export interface ReceiptTemplateConfig {
   version: number; paper_width_mm: 58 | 80; header_lines: string[]; footer_lines: string[];
@@ -14,7 +15,7 @@ export interface ReceiptTemplate { id: number; organization_id: number; name: st
 
 @Injectable({ providedIn: 'root' })
 export class ReceiptTemplateService {
-  private readonly base = 'https://nembus.nashrms.com';
+  private readonly base = (environment.cloudBaseUrl || environment.baseUrl || '').replace(/\/$/, '');
   constructor(private http: HttpClient, private m2m: M2mTokenService) {}
   private async headers(): Promise<Record<string,string>> {
     const tenantId=this.m2m.getSelectedTenantId();

@@ -1,10 +1,47 @@
 <section>
   <div class="container px-3 py-1">
-    <div class="mb-3">
-      <h2 translate>PURCHASE SUMMARY</h2>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold" translate>PURCHASE SUMMARY</h2>
+        <p class="text-sm text-slate-500">Supplier purchase order totals for the selected period.</p>
+      </div>
+      <button type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" (click)="exportCsv()" [disabled]="!report">Export CSV</button>
     </div>
-    <div class="dashboard-card custom-shadow border-white-light relative my-6 flex min-h-screen flex-col px-5 py-3">
-      <p>Purchase Summary Component - Submenu ID: </p>
+    <div class="dashboard-card custom-shadow border-white-light my-4 flex flex-col gap-4 px-5 py-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button *ngFor="let p of periods" type="button" class="rounded-full px-4 py-2 text-sm font-medium border" [ngClass]="period === p.key ? 'bg-primary text-white border-primary' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'" (click)="setPeriod(p.key)">{{ p.label }}</button>
+        </div>
+        <label class="flex flex-col text-xs text-slate-600">Date from<input type="date" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" [(ngModel)]="dateFrom" /></label>
+        <label class="flex flex-col text-xs text-slate-600">Date to<input type="date" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" [(ngModel)]="dateTo" /></label>
+        <label class="flex flex-col text-xs text-slate-600">Store ID<input type="number" min="0" class="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm" [(ngModel)]="storeId" placeholder="All" /></label>
+        <button type="button" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800" (click)="loadReport()" [disabled]="isLoading">{{ isLoading ? 'Loading...' : 'Apply' }}</button>
+      </div>
+      <div *ngIf="isLoading" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">Loading purchases summary...</div>
+      <div *ngIf="!isLoading && !report" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-6 text-sm text-amber-800">No purchase data available for the selected filters.</div>
+      <ng-container *ngIf="!isLoading && report as r">
+        <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs uppercase tracking-wide text-slate-500">PO Count</div><div class="mt-2 text-xl font-semibold text-slate-900">{{ summaryNum('po_count') | number:'1.0-0' }}</div></div>
+          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs uppercase tracking-wide text-slate-500">Subtotal</div><div class="mt-2 text-xl font-semibold text-slate-900">{{ formatMoney(summaryNum('subtotal')) }}</div></div>
+          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs uppercase tracking-wide text-slate-500">Tax Total</div><div class="mt-2 text-xl font-semibold text-slate-900">{{ formatMoney(summaryNum('tax_total')) }}</div></div>
+          <div class="rounded-xl border border-slate-200 bg-white p-4"><div class="text-xs uppercase tracking-wide text-slate-500">Total Amount</div><div class="mt-2 text-xl font-semibold text-slate-900">{{ formatMoney(summaryNum('total_amount')) }}</div></div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Supplier</th><th class="px-4 py-3 text-right">PO Count</th><th class="px-4 py-3 text-right">Subtotal</th><th class="px-4 py-3 text-right">Tax</th><th class="px-4 py-3 text-right">Total</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr *ngFor="let row of r.items" class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-medium text-slate-900">{{ row.supplier_name || ('#' + row.supplier_id) }}</td>
+                <td class="px-4 py-3 text-right">{{ row.po_count | number:'1.0-0' }}</td>
+                <td class="px-4 py-3 text-right">{{ formatMoney(row.subtotal) }}</td>
+                <td class="px-4 py-3 text-right">{{ formatMoney(row.tax_total) }}</td>
+                <td class="px-4 py-3 text-right font-medium text-slate-900">{{ formatMoney(row.total_amount) }}</td>
+              </tr>
+              <tr *ngIf="(r.items || []).length === 0"><td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">No purchase rows for this period.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
     </div>
   </div>
 </section>

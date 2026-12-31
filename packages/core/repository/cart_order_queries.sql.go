@@ -1222,7 +1222,7 @@ INSERT INTO invoice_lines (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14, $15, $16, $17, $18
-) RETURNING id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, metadata, created_at, updated_at
+) RETURNING id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreateInvoiceLineParams struct {
@@ -1290,6 +1290,7 @@ func (q *Queries) CreateInvoiceLine(ctx context.Context, arg CreateInvoiceLinePa
 		&i.TaxCategoryID,
 		&i.TaxRate,
 		&i.UomID,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -1832,7 +1833,7 @@ INSERT INTO quote_lines (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14
-) RETURNING id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, metadata, created_at, updated_at
+) RETURNING id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreateQuoteLineParams struct {
@@ -1888,6 +1889,7 @@ func (q *Queries) CreateQuoteLine(ctx context.Context, arg CreateQuoteLineParams
 		&i.LineTotal,
 		&i.UomID,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -1926,7 +1928,7 @@ INSERT INTO sales_order_lines_v2 (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
     $21, $22, $23, $24
-) RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, metadata, created_at, updated_at
+) RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type CreateSalesOrderLineV2Params struct {
@@ -2015,6 +2017,7 @@ func (q *Queries) CreateSalesOrderLineV2(ctx context.Context, arg CreateSalesOrd
 		&i.CustomizationDetails,
 		&i.UnitCost,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -2908,7 +2911,7 @@ func (q *Queries) GetInvoiceByNumber(ctx context.Context, invoiceNumber string) 
 }
 
 const getInvoiceLine = `-- name: GetInvoiceLine :one
-SELECT id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, metadata, created_at, updated_at FROM invoice_lines
+SELECT id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, tax_breakdown, metadata, created_at, updated_at FROM invoice_lines
 WHERE id = $1
 `
 
@@ -2934,6 +2937,7 @@ func (q *Queries) GetInvoiceLine(ctx context.Context, id uuid.UUID) (InvoiceLine
 		&i.TaxCategoryID,
 		&i.TaxRate,
 		&i.UomID,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -3401,7 +3405,7 @@ func (q *Queries) GetQuoteByNumber(ctx context.Context, quoteNumber string) (Quo
 }
 
 const getQuoteLine = `-- name: GetQuoteLine :one
-SELECT id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, metadata, created_at, updated_at FROM quote_lines
+SELECT id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, tax_breakdown, metadata, created_at, updated_at FROM quote_lines
 WHERE id = $1
 `
 
@@ -3423,6 +3427,7 @@ func (q *Queries) GetQuoteLine(ctx context.Context, id uuid.UUID) (QuoteLine, er
 		&i.LineTotal,
 		&i.UomID,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -3460,7 +3465,7 @@ func (q *Queries) GetQuoteLineTotals(ctx context.Context, quoteID uuid.UUID) (Ge
 }
 
 const getSalesOrderLineV2 = `-- name: GetSalesOrderLineV2 :one
-SELECT id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, metadata, created_at, updated_at FROM sales_order_lines_v2
+SELECT id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, tax_breakdown, metadata, created_at, updated_at FROM sales_order_lines_v2
 WHERE id = $1
 `
 
@@ -3495,6 +3500,7 @@ func (q *Queries) GetSalesOrderLineV2(ctx context.Context, id uuid.UUID) (SalesO
 		&i.CustomizationDetails,
 		&i.UnitCost,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -4835,7 +4841,7 @@ func (q *Queries) ListFavoriteDraftTemplates(ctx context.Context, arg ListFavori
 }
 
 const listInvoiceLines = `-- name: ListInvoiceLines :many
-SELECT il.id, il.invoice_id, il.organization_id, il.line_number, il.description, il.item_type, il.product_id, il.product_variant_id, il.product_sku, il.order_line_id, il.quantity, il.unit_price, il.discount_amount, il.tax_amount, il.line_total, il.tax_category_id, il.tax_rate, il.uom_id, il.metadata, il.created_at, il.updated_at, p.name as product_name
+SELECT il.id, il.invoice_id, il.organization_id, il.line_number, il.description, il.item_type, il.product_id, il.product_variant_id, il.product_sku, il.order_line_id, il.quantity, il.unit_price, il.discount_amount, il.tax_amount, il.line_total, il.tax_category_id, il.tax_rate, il.uom_id, il.tax_breakdown, il.metadata, il.created_at, il.updated_at, p.name as product_name
 FROM invoice_lines il
 LEFT JOIN products p ON il.product_id = p.id
 WHERE il.invoice_id = $1
@@ -4861,6 +4867,7 @@ type ListInvoiceLinesRow struct {
 	TaxCategoryID    pgtype.Int4      `json:"tax_category_id"`
 	TaxRate          pgtype.Numeric   `json:"tax_rate"`
 	UomID            pgtype.Int4      `json:"uom_id"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
@@ -4895,6 +4902,7 @@ func (q *Queries) ListInvoiceLines(ctx context.Context, invoiceID uuid.UUID) ([]
 			&i.TaxCategoryID,
 			&i.TaxRate,
 			&i.UomID,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -5682,7 +5690,7 @@ func (q *Queries) ListPendingOrders(ctx context.Context, arg ListPendingOrdersPa
 }
 
 const listQuoteLines = `-- name: ListQuoteLines :many
-SELECT ql.id, ql.quote_id, ql.organization_id, ql.line_number, ql.product_id, ql.product_variant_id, ql.description, ql.quantity, ql.unit_price, ql.discount_amount, ql.tax_amount, ql.line_total, ql.uom_id, ql.notes, ql.metadata, ql.created_at, ql.updated_at, p.name as product_name, p.sku as product_sku
+SELECT ql.id, ql.quote_id, ql.organization_id, ql.line_number, ql.product_id, ql.product_variant_id, ql.description, ql.quantity, ql.unit_price, ql.discount_amount, ql.tax_amount, ql.line_total, ql.uom_id, ql.notes, ql.tax_breakdown, ql.metadata, ql.created_at, ql.updated_at, p.name as product_name, p.sku as product_sku
 FROM quote_lines ql
 LEFT JOIN products p ON ql.product_id = p.id
 WHERE ql.quote_id = $1
@@ -5704,6 +5712,7 @@ type ListQuoteLinesRow struct {
 	LineTotal        pgtype.Numeric   `json:"line_total"`
 	UomID            pgtype.Int4      `json:"uom_id"`
 	Notes            pgtype.Text      `json:"notes"`
+	TaxBreakdown     json.RawMessage  `json:"tax_breakdown"`
 	Metadata         json.RawMessage  `json:"metadata"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
@@ -5735,6 +5744,7 @@ func (q *Queries) ListQuoteLines(ctx context.Context, quoteID uuid.UUID) ([]List
 			&i.LineTotal,
 			&i.UomID,
 			&i.Notes,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -5910,7 +5920,7 @@ func (q *Queries) ListRecurringInvoicesDue(ctx context.Context, arg ListRecurrin
 }
 
 const listSalesOrderLinesV2 = `-- name: ListSalesOrderLinesV2 :many
-SELECT sol.id, sol.sales_order_id, sol.organization_id, sol.line_number, sol.product_id, sol.product_variant_id, sol.product_name, sol.product_sku, sol.quantity_ordered, sol.quantity_fulfilled, sol.quantity_cancelled, sol.quantity_returned, sol.uom_id, sol.unit_price, sol.discount_amount, sol.discount_percentage, sol.tax_amount, sol.line_total, sol.tax_category_id, sol.tax_rate, sol.batch_number, sol.serial_numbers, sol.expiry_date, sol.line_status, sol.customization_details, sol.unit_cost, sol.notes, sol.metadata, sol.created_at, sol.updated_at, p.name as product_name_current, p.sku as product_sku_current,
+SELECT sol.id, sol.sales_order_id, sol.organization_id, sol.line_number, sol.product_id, sol.product_variant_id, sol.product_name, sol.product_sku, sol.quantity_ordered, sol.quantity_fulfilled, sol.quantity_cancelled, sol.quantity_returned, sol.uom_id, sol.unit_price, sol.discount_amount, sol.discount_percentage, sol.tax_amount, sol.line_total, sol.tax_category_id, sol.tax_rate, sol.batch_number, sol.serial_numbers, sol.expiry_date, sol.line_status, sol.customization_details, sol.unit_cost, sol.notes, sol.tax_breakdown, sol.metadata, sol.created_at, sol.updated_at, p.name as product_name_current, p.sku as product_sku_current,
     COALESCE(NULLIF(u.metadata->>'sap_uom_entry', ''), NULLIF(bu.metadata->>'sap_uom_entry', ''), NULLIF(p.metadata->>'sap_i_uom_entry', ''), '')::text AS sap_uom_entry,
     COALESCE(NULLIF(p.metadata->>'sap_ugp_entry', ''), '')::text AS sap_ugp_entry,
     COALESCE(puc.conversion_factor, 1)::numeric AS uom_conversion_factor,
@@ -5954,6 +5964,7 @@ type ListSalesOrderLinesV2Row struct {
 	CustomizationDetails json.RawMessage  `json:"customization_details"`
 	UnitCost             pgtype.Numeric   `json:"unit_cost"`
 	Notes                pgtype.Text      `json:"notes"`
+	TaxBreakdown         json.RawMessage  `json:"tax_breakdown"`
 	Metadata             json.RawMessage  `json:"metadata"`
 	CreatedAt            pgtype.Timestamp `json:"created_at"`
 	UpdatedAt            pgtype.Timestamp `json:"updated_at"`
@@ -6003,6 +6014,7 @@ func (q *Queries) ListSalesOrderLinesV2(ctx context.Context, salesOrderID uuid.U
 			&i.CustomizationDetails,
 			&i.UnitCost,
 			&i.Notes,
+			&i.TaxBreakdown,
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -7400,7 +7412,7 @@ SET description = $2,
     metadata = $8,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, metadata, created_at, updated_at
+RETURNING id, invoice_id, organization_id, line_number, description, item_type, product_id, product_variant_id, product_sku, order_line_id, quantity, unit_price, discount_amount, tax_amount, line_total, tax_category_id, tax_rate, uom_id, tax_breakdown, metadata, created_at, updated_at
 `
 
 type UpdateInvoiceLineParams struct {
@@ -7445,6 +7457,7 @@ func (q *Queries) UpdateInvoiceLine(ctx context.Context, arg UpdateInvoiceLinePa
 		&i.TaxCategoryID,
 		&i.TaxRate,
 		&i.UomID,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -8048,7 +8061,7 @@ SET quantity_fulfilled = $2,
     END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, metadata, created_at, updated_at
+RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type UpdateOrderLineFulfillmentParams struct {
@@ -8087,6 +8100,7 @@ func (q *Queries) UpdateOrderLineFulfillment(ctx context.Context, arg UpdateOrde
 		&i.CustomizationDetails,
 		&i.UnitCost,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -8100,7 +8114,7 @@ SET line_status = $2,
     quantity_cancelled = CASE WHEN $2 = 'cancelled' THEN quantity_ordered - quantity_fulfilled ELSE quantity_cancelled END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, metadata, created_at, updated_at
+RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type UpdateOrderLineStatusParams struct {
@@ -8139,6 +8153,7 @@ func (q *Queries) UpdateOrderLineStatus(ctx context.Context, arg UpdateOrderLine
 		&i.CustomizationDetails,
 		&i.UnitCost,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -8510,7 +8525,7 @@ SET description = $2,
     metadata = $9,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, metadata, created_at, updated_at
+RETURNING id, quote_id, organization_id, line_number, product_id, product_variant_id, description, quantity, unit_price, discount_amount, tax_amount, line_total, uom_id, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type UpdateQuoteLineParams struct {
@@ -8553,6 +8568,7 @@ func (q *Queries) UpdateQuoteLine(ctx context.Context, arg UpdateQuoteLineParams
 		&i.LineTotal,
 		&i.UomID,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -8752,7 +8768,7 @@ SET quantity_ordered = $2,
     metadata = $9,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, metadata, created_at, updated_at
+RETURNING id, sales_order_id, organization_id, line_number, product_id, product_variant_id, product_name, product_sku, quantity_ordered, quantity_fulfilled, quantity_cancelled, quantity_returned, uom_id, unit_price, discount_amount, discount_percentage, tax_amount, line_total, tax_category_id, tax_rate, batch_number, serial_numbers, expiry_date, line_status, customization_details, unit_cost, notes, tax_breakdown, metadata, created_at, updated_at
 `
 
 type UpdateSalesOrderLineV2Params struct {
@@ -8808,6 +8824,7 @@ func (q *Queries) UpdateSalesOrderLineV2(ctx context.Context, arg UpdateSalesOrd
 		&i.CustomizationDetails,
 		&i.UnitCost,
 		&i.Notes,
+		&i.TaxBreakdown,
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,

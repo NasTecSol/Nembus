@@ -2,12 +2,15 @@ package router
 
 import (
 	"github.com/NasTecSol/nembus-core/handler"
+	"github.com/NasTecSol/nembus-core/middleware"
 	"github.com/gin-gonic/gin"
 )
 
 // RegisterZatcaRoutes registers all ZATCA and Sync API endpoints.
 func RegisterZatcaRoutes(rg *gin.RouterGroup, h *handler.ZatcaHandler) {
 	zatca := rg.Group("/zatca")
+	// Every ZATCA endpoint is gated on explicit opt-in (enabled_integrations).
+	zatca.Use(middleware.RequireIntegrationEntitlement("zatca"))
 	{
 		zatca.GET("/status", h.GetZatcaStatus)
 		zatca.GET("/devices", h.ListZatcaDevices)

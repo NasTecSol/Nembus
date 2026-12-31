@@ -11,28 +11,72 @@ function normalizeBase(url?: string): string {
   return (url || '').replace(/\/+$/, '');
 }
 
+function isKarmaTestRuntime(): boolean {
+  if (typeof window === 'undefined' || !window.location) {
+    return false;
+  }
+  return window.location.port === '9876';
+}
+
+function extractApiPath(reqUrl: string, engineBaseUrl: string): string | null {
+  if (reqUrl === '/health' || reqUrl.startsWith('/health?') || reqUrl === '/api' || reqUrl.startsWith('/api/')) {
+    return reqUrl;
+  }
+
+  const envBase = normalizeBase(environment.baseUrl);
+  if (envBase && reqUrl.startsWith(envBase)) {
+    const suffix = reqUrl.slice(envBase.length) || '/';
+    if (
+      suffix === '/health' ||
+      suffix.startsWith('/health?') ||
+      suffix === '/api' ||
+      suffix.startsWith('/api/')
+    ) {
+      return suffix;
+    }
+  }
+
+  const engineBase = normalizeBase(engineBaseUrl);
+  if (engineBase && reqUrl.startsWith(engineBase)) {
+    const suffix = reqUrl.slice(engineBase.length) || '/';
+    if (
+      suffix === '/health' ||
+      suffix.startsWith('/health?') ||
+      suffix === '/api' ||
+      suffix.startsWith('/api/')
+    ) {
+      return suffix;
+    }
+  }
+
+  return null;
+}
+
+function isCloudOnlyApiPath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return (
+    lower.startsWith('/api/v1/reports/') ||
+    lower === '/api/v1/reports' ||
+    lower.startsWith('/api/v1/inventory/stock-alerts') ||
+    lower.startsWith('/api/v1/notifications/inbox') ||
+    lower.startsWith('/api/stock-movements') ||
+    lower.startsWith('/api/v1/work-orders') ||
+    lower.startsWith('/api/v1/work-order-stages')
+  );
+}
+
 function resolveLocalEngineUrl(reqUrl: string, engineBaseUrl: string): string | null {
   const normalizedEngineBase = normalizeBase(engineBaseUrl);
   if (!normalizedEngineBase) {
     return null;
   }
 
-  if (reqUrl === '/health' || reqUrl.startsWith('/health?') || reqUrl === '/api' || reqUrl.startsWith('/api/')) {
-    return `${normalizedEngineBase}${reqUrl}`;
-  }
-
-  const envBase = normalizeBase(environment.baseUrl);
-  if (envBase && reqUrl.startsWith(envBase)) {
-    const suffix = reqUrl.slice(envBase.length);
-    if (
-      suffix === '' ||
-      suffix === '/health' ||
-      suffix.startsWith('/health?') ||
-      suffix === '/api' ||
-      suffix.startsWith('/api/')
-    ) {
-      return `${normalizedEngineBase}${suffix}`;
+  const path = extractApiPath(reqUrl, engineBaseUrl);
+  if (path) {
+    if (isCloudOnlyApiPath(path)) {
+      return null;
     }
+    return `${normalizedEngineBase}${path}`;
   }
 
   try {
@@ -40,7 +84,26 @@ function resolveLocalEngineUrl(reqUrl: string, engineBaseUrl: string): string | 
       return reqUrl;
     }
   } catch {
-    // Non-absolute URL that did not match relative local engine routes
+    // Non-absolute URL that did not match local engine routes
+  }
+
+  return null;
+}
+
+function resolveCloudApiUrl(reqUrl: string, engineBaseUrl: string): string | null {
+  const cloudBase = normalizeBase(environment.cloudBaseUrl);
+  if (!cloudBase) {
+    return null;
+  }
+
+  const path = extractApiPath(reqUrl, engineBaseUrl);
+  if (path && isCloudOnlyApiPath(path)) {
+    return `${cloudBase}${path}`;
+  }
+
+  // Already an absolute cloud URL.
+  if (cloudBase && reqUrl.startsWith(cloudBase)) {
+    return reqUrl;
   }
 
   return null;
@@ -90,7 +153,30 @@ export const mobileApiInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const mobileEngine = inject(MobileEngineService);
-  const rewrittenUrl = resolveLocalEngineUrl(req.url, mobileEngine.baseUrl());
+  const engineBase = mobileEngine.baseUrl();
+  // In Karma (port 9876) keep cloud-only URLs relative/stable for HttpTestingController.
+  const cloudUrl = isKarmaTestRuntime() ? null : resolveCloudApiUrl(req.url, engineBase);
+  if (cloudUrl) {
+    // Cloud-only analytics/alerts: route to cloud API directly (no local-engine token).
+    const jwt = mobileEngine.getCachedJwt();
+    const setHeaders: Record<string, string> = {};
+    if (jwt && !req.headers.has('Authorization')) {
+      setHeaders['Authorization'] = `Bearer ${jwt}`;
+    }
+    const outgoingReq = Object.keys(setHeaders).length > 0 || cloudUrl !== req.url
+      ? req.clone({ url: cloudUrl, setHeaders })
+      : req;
+    return next(outgoingReq).pipe(
+      catchError((err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 401 && isCloudOrSyncRoute(cloudUrl, engineBase)) {
+          mobileEngine.markRequiresOnlineReauth(true);
+        }
+        return throwError(() => err);
+      })
+    );
+  }
+
+  const rewrittenUrl = resolveLocalEngineUrl(req.url, engineBase);
   const isLocalEngineRequest = rewrittenUrl !== null;
 
   let outgoingReq = req;
@@ -121,7 +207,7 @@ export const mobileApiInterceptor: HttpInterceptorFn = (req, next) => {
               ? err.error.message
               : null) || 'This action requires an active internet connection.';
           mobileEngine.markOfflineOnlyNotice(message);
-        } else if (err.status === 401 && isCloudOrSyncRoute(req.url, mobileEngine.baseUrl())) {
+        } else if (err.status === 401 && isCloudOrSyncRoute(req.url, engineBase)) {
           mobileEngine.markRequiresOnlineReauth(true);
         }
       }

@@ -16,4 +16,16 @@ export const NOTIFICATIONS_ROUTES: Routes = [
     path: 'rules',
     component: NotificationRuleComponent,
   },
+  {
+    path: 'inbox',
+    loadComponent: () =>
+      import('./components/notification-inbox/notification-inbox.component').then(
+        (m) => m.NotificationInboxComponent
+      ),
+  },
+  {
+    path: 'alerts',
+    redirectTo: 'inbox',
+    pathMatch: 'full',
+  },
 ];

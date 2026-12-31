@@ -121,6 +121,7 @@ import { AccountingV1Service } from '../../../../core/services/accounting-v1.ser
               <tr>
                 <th class="px-4 py-3">Code</th>
                 <th class="px-4 py-3">Account Name</th>
+                <th class="px-4 py-3">Role / Locale</th>
                 <th class="px-4 py-3">Type</th>
                 <th class="px-4 py-3">Parent</th>
                 <th class="px-4 py-3 text-right">Net Balance</th>
@@ -133,6 +134,11 @@ import { AccountingV1Service } from '../../../../core/services/accounting-v1.ser
                 <td class="px-4 py-3 font-mono font-semibold text-slate-800">{{ acc.account_code }}</td>
                 <td class="px-4 py-3 font-medium text-slate-900" [class.pl-8]="!!acc.parent_account_id">
                   <span *ngIf="acc.parent_account_id" class="mr-1.5 text-slate-400">↳</span>{{ acc.account_name }}
+                  <div *ngIf="acc.name_ar" class="mt-0.5 text-xs font-normal text-slate-500" dir="rtl">{{ acc.name_ar }}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <span *ngIf="acc.system_role_key" class="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700" [attr.data-testid]="'coa-role-' + acc.account_code">{{ acc.system_role_key }}</span>
+                  <span *ngIf="!acc.system_role_key" class="text-xs text-slate-400">—</span>
                 </td>
                 <td class="px-4 py-3">
                   <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">
@@ -272,7 +278,12 @@ export class ChartOfAccountsComponent implements OnInit {
     const q = this.searchTerm.trim().toLowerCase();
     return this.accounts.filter((a) => {
       const matchType = this.selectedType === 'all' || a.account_type.toLowerCase() === this.selectedType;
-      const matchText = !q || a.account_code.toLowerCase().includes(q) || a.account_name.toLowerCase().includes(q);
+      const matchText =
+        !q ||
+        a.account_code.toLowerCase().includes(q) ||
+        a.account_name.toLowerCase().includes(q) ||
+        String(a.name_ar || '').toLowerCase().includes(q) ||
+        String(a.system_role_key || '').toLowerCase().includes(q);
       return matchType && matchText;
     });
   }

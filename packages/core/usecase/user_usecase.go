@@ -288,6 +288,18 @@ func decodeJSONMetadata(b []byte) (map[string]interface{}, error) {
 	return result, nil
 }
 
+func resolveRoleScope(roleMetadata map[string]interface{}, storeID *int32) string {
+	scope, _ := roleMetadata["scope"].(string)
+	if scope != "" {
+		return scope
+	}
+	// 3D Golden Catalog roles may omit metadata.scope; default safely.
+	if storeID != nil && *storeID > 0 {
+		return "own"
+	}
+	return "all"
+}
+
 // AssignRoleToUser assigns a role to a user
 func (uc *UserUseCase) AssignRoleToUser(
 	ctx context.Context,
@@ -344,8 +356,32 @@ func (uc *UserUseCase) AssignRoleToUser(
 		)
 	}
 
-	// 4. Assign role
-	log.Printf("[AssignRoleToUser] assigning role | userID=%d roleID=%d", userID, roleID)
+	// Resolve role + scope BEFORE assignment to avoid orphan user_roles rows (C4-FINDING-ROLE-SCOPE).
+	role, err := uc.repo.GetRole(ctx, roleID)
+	if err != nil {
+		log.Printf("[AssignRoleToUser] failed to fetch role | roleID=%d err=%v", roleID, err)
+		return utils.NewResponse(utils.CodeBadReq, "failed to fetch role", nil)
+	}
+
+	roleMetadata, err := decodeJSONMetadata(role.Metadata)
+	if err != nil {
+		log.Printf("[AssignRoleToUser] failed to decode role metadata | err=%v", err)
+		return utils.NewResponse(utils.CodeBadReq, "invalid role metadata", nil)
+	}
+
+	scope := resolveRoleScope(roleMetadata, storeID)
+	if _, ok := roleMetadata["scope"].(string); !ok || roleMetadata["scope"] == "" {
+		log.Printf("[AssignRoleToUser] role scope missing, defaulted | roleID=%d scope=%s", roleID, scope)
+	}
+	log.Printf("[AssignRoleToUser] role scope resolved | scope=%s", scope)
+
+	if scope == "own" && (storeID == nil || *storeID <= 0) {
+		log.Println("[AssignRoleToUser] store_id missing for own scope")
+		return utils.NewResponse(utils.CodeBadReq, "store_id is required for own scope", nil)
+	}
+
+	// 4. Assign role (after scope validation)
+	log.Printf("[AssignRoleToUser] assigning role | userID=%d roleID=%d scope=%s", userID, roleID, scope)
 	userRole, err := uc.repo.AssignRoleToUser(ctx, repository.AssignRoleToUserParams{
 		UserID:   userID,
 		RoleID:   roleID,
@@ -355,45 +391,12 @@ func (uc *UserUseCase) AssignRoleToUser(
 		log.Printf("[AssignRoleToUser] failed to assign role | err=%v", err)
 		return utils.NewResponse(utils.CodeBadReq, "failed to assign role", nil)
 	}
-
-	// After Assigning Role → assign store access
-	log.Println("[AssignRoleToUser] role assigned, fetching role metadata")
-
-	// 3. Fetch role
-	role, err := uc.repo.GetRole(ctx, roleID)
-	if err != nil {
-		log.Printf("[AssignRoleToUser] failed to fetch role | roleID=%d err=%v", roleID, err)
-		return utils.NewResponse(utils.CodeBadReq, "failed to fetch role", nil)
-	}
-
-	// 4. Decode role metadata (BASE64 → JSON)
-	roleMetadata, err := decodeJSONMetadata(role.Metadata)
-	if err != nil {
-		log.Printf("[AssignRoleToUser] failed to decode role metadata | err=%v", err)
-		return utils.NewResponse(utils.CodeBadReq, "invalid role metadata", nil)
-	}
-
-	scope, ok := roleMetadata["scope"].(string)
-	if !ok || scope == "" {
-		log.Println("[AssignRoleToUser] role scope missing")
-		return utils.NewResponse(utils.CodeError, "role scope missing", nil)
-	}
-
-	log.Printf("[AssignRoleToUser] role scope detected | scope=%s", scope)
+	log.Println("[AssignRoleToUser] role assigned")
 
 	switch scope {
 
 	case "own":
 		log.Println("[AssignRoleToUser] processing OWN scope")
-
-		if storeID == nil || *storeID <= 0 {
-			log.Println("[AssignRoleToUser] store_id missing for own scope")
-			return utils.NewResponse(
-				utils.CodeBadReq,
-				"store_id is required for own scope",
-				nil,
-			)
-		}
 
 		ownMetadata := map[string]interface{}{}
 

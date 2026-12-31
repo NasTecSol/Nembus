@@ -3,6 +3,7 @@ import { AuthGuard } from "../auth/guards/auth.guard";
 import { DashboardStoreComponent } from "../dashboard-store/dashboard-store.component";
 import { AddOrgComponent } from "../organizations/components/add-org/add-org.component";
 import { GoodsReceiptsModule } from "../goods-receipts/goods-receipts.module";
+import { integrationEntitlementGuard } from "../../core/guards/integration-entitlement.guard";
 
 export const DASHBOARD_LAYOUT_ROUTES: Routes = [
   {
@@ -93,8 +94,32 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
       },
       {
         path: "zatca",
+        canActivate: [integrationEntitlementGuard('zatca')],
         loadChildren: () =>
           import("../zatca/zatca.module").then((m) => m.ZatcaModule),
+      },
+      {
+        path: "sap/control-panel",
+        canActivate: [integrationEntitlementGuard('sap')],
+        children: [
+          {
+            path: "",
+            loadComponent: () =>
+              import("../sap-control-panel/sap-control-panel.component").then(
+                (m) => m.SapControlPanelComponent
+              ),
+          },
+          { path: "sync-scope", loadComponent: () => import("../sap-control-panel/sap-control-panel.component").then((m) => m.SapControlPanelComponent) },
+          { path: "approvals", loadComponent: () => import("../sap-control-panel/sap-control-panel.component").then((m) => m.SapControlPanelComponent) },
+          { path: "health", loadComponent: () => import("../sap-control-panel/sap-control-panel.component").then((m) => m.SapControlPanelComponent) },
+        ],
+      },
+      {
+        path: "manufacturing",
+        loadChildren: () =>
+          import("../manufacturing/manufacturing.routes").then(
+            (m) => m.MANUFACTURING_ROUTES
+          ),
       },
       {
         path: "suppliers",
@@ -211,6 +236,13 @@ export const DASHBOARD_LAYOUT_ROUTES: Routes = [
             loadChildren: () =>
               import("../audit-logs/audit-logs.module").then(
                 (m) => m.AuditLogsModule
+              ),
+          },
+          {
+            path: "pack-upgrades",
+            loadComponent: () =>
+              import("../admin/components/pack-upgrades/pack-upgrades.component").then(
+                (m) => m.PackUpgradesComponent
               ),
           },
         ],
