@@ -229,12 +229,12 @@ export interface CatalogRolloutReport {
 
 @Injectable({ providedIn: 'root' })
 export class OnboardingService {
-  private readonly base =
-    !environment.production &&
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? ''
-      : environment.baseUrl;
+  private readonly base =environment.baseUrl;
+    // !environment.production &&
+    // typeof window !== 'undefined' &&
+    // (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    //   ? ''
+    //   : environment.baseUrl;
 
   constructor(private http: HttpClient) {}
 

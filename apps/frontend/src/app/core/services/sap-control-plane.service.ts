@@ -55,12 +55,7 @@ interface ApiResponse<T> { code: number; message: string; data: T; }
 
 @Injectable({ providedIn: 'root' })
 export class SapControlPlaneService {
-  private readonly baseUrl =
-    !environment.production &&
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? ''
-      : environment.baseUrl;
+  private readonly baseUrl = environment.baseUrl;
   private readonly base = `${this.baseUrl}/api/v1/sap/control-panel`;
   constructor(private http: HttpClient) {}
 

@@ -15,7 +15,15 @@ function navHasIntegrationModule(pack: IntegrationPackCode): boolean {
     const raw = sessionStorage.getItem(NAV_STORAGE_KEY);
     if (!raw) return false;
     const payload = JSON.parse(raw);
-    const modules = Array.isArray(payload?.modules) ? payload.modules : [];
+    const modules = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.modules)
+          ? payload.modules
+          : Array.isArray(payload?.data?.modules)
+            ? payload.data.modules
+            : [];
     return modules.some((m: any) => {
       const code = normalizeCode(m?.code ?? m?.module_code ?? m?.moduleCode ?? m?.id);
       return code === pack;
