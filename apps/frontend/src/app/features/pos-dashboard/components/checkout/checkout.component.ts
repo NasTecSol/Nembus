@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -32,6 +32,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 })
 export class CheckoutComponent implements OnInit, OnDestroy {
   public readonly currencyService = inject(CurrencyService);
+  private readonly cdr = inject(ChangeDetectorRef);
   public cart: CartStateModel | null = null;
   public paymentOptions: any[] = [];
   public selectedPaymentMethod: any = null;
@@ -1298,6 +1299,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     this.stopGeideaCountdown();
     this.isProcessingCard = false;
     this.isCompletingOrder = false;
+    this.cdr.detectChanges();
 
     if (this.geideaService.isWails()) {
       try {
@@ -1498,6 +1500,7 @@ export class CheckoutComponent implements OnInit, OnDestroy {
           this.splitStepperStage = 'failed';
           this.splitStepperMessage = this.translate.instant('POS.CHECKOUT.STEP_CARD_FAILED', { name: leg.name });
           this.splitStepperSubMessage = this.geideaErrorMessage || this.translate.instant('POS.CHECKOUT.STEP_CARD_FAILED_SUB');
+          this.cdr.detectChanges();
 
           const decision = await new Promise<'retry' | 'switch_to_cash' | 'next' | 'jump' | 'cancel'>(resolve => {
             this.splitFailedActionResolver = resolve;
@@ -1662,6 +1665,13 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  private raceWithCardCancel<T>(promise: Promise<T>): Promise<T | null> {
+    return Promise.race([
+      promise,
+      firstValueFrom(this.cardCancel$, { defaultValue: undefined }).then(() => null),
+    ]);
+  }
+
   private async executeGeideaTransaction(
     cardAmount: number,
     orderId: string | number,
@@ -1692,16 +1702,26 @@ export class CheckoutComponent implements OnInit, OnDestroy {
     try {
       if (isRefund) {
         const origRrn = (this.cart as any)?.metadata?.rrn || '000000000000';
-        cardTxResult = await this.geideaService.refund({
-          amount: cardAmount,
-          invoice_number: String(orderId),
-          rrn: origRrn
-        });
+        cardTxResult = await this.raceWithCardCancel(
+          this.geideaService.refund({
+            amount: cardAmount,
+            invoice_number: String(orderId),
+            rrn: origRrn
+          })
+        );
+        if (this.isCardCancelled || !cardTxResult) {
+          return null;
+        }
       } else if (this.geideaService.isWails()) {
-        cardTxResult = await this.geideaService.purchase({
-          amount: cardAmount,
-          invoice_number: invoiceOrEcrRef
-        });
+        cardTxResult = await this.raceWithCardCancel(
+          this.geideaService.purchase({
+            amount: cardAmount,
+            invoice_number: invoiceOrEcrRef
+          })
+        );
+        if (this.isCardCancelled || !cardTxResult) {
+          return null;
+        }
       } else {
         const terminalId = Number(localStorage.getItem('terminal_id'));
         if (!Number.isInteger(terminalId) || terminalId <= 0) {
