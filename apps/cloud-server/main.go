@@ -197,10 +197,12 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 	sapControlPlaneHandler := handler.NewSAPControlPlaneHandler(masterPool)
 	apiV1 := r.Group("/api/v1")
 	apiV1.Use(middleware.AgentAPIKeyMiddleware())
+	apiV1.Use(middleware.TenantMiddleware(tenantManager))
 	router.RegisterSAPMigrationRoutes(apiV1, sapMigrationHandler)
 	router.RegisterSAPAgentRoutes(apiV1, sapControlPlaneHandler)
 	apiMigration := r.Group("/api")
 	apiMigration.Use(middleware.AgentAPIKeyMiddleware())
+	apiMigration.Use(middleware.TenantMiddleware(tenantManager))
 	router.RegisterSAPMigrationRoutes(apiMigration, sapMigrationHandler)
 	router.RegisterSAPAgentRoutes(apiMigration, sapControlPlaneHandler)
 

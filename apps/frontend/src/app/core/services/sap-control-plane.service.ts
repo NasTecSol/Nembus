@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface SapSyncScopeRow {
-  domain: string;
+  entity_domain: string;
   direction: string;
   mode: string;
   is_enabled: boolean;
