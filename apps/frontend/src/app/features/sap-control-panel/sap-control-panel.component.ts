@@ -53,7 +53,7 @@ type TabKey = 'sync-scope' | 'approvals' | 'health';
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr *ngFor="let row of syncScopes">
-            <td class="px-4 py-3 font-medium text-slate-900">{{ row.domain }}</td>
+            <td class="px-4 py-3 font-medium text-slate-900">{{ row.entity_domain }}</td>
             <td class="px-4 py-3">
               <select [(ngModel)]="row.direction" class="rounded border border-slate-200 px-2 py-1 text-xs">
                 <option value="sap_to_nembus">sap_to_nembus</option>
@@ -217,7 +217,7 @@ export class SapControlPanelComponent implements OnInit {
   async saveScope(row: SapSyncScopeRow): Promise<void> {
     this.error = '';
     try {
-      await firstValueFrom(this.api.updateSyncScope(row.domain, {
+      await firstValueFrom(this.api.updateSyncScope(row.entity_domain, {
         direction: row.direction,
         mode: row.mode,
         is_enabled: row.is_enabled,
@@ -227,7 +227,7 @@ export class SapControlPanelComponent implements OnInit {
       }));
       await this.reload();
     } catch (e: any) {
-      this.error = e?.error?.message || e?.message || `Failed to save scope ${row.domain}`;
+      this.error = e?.error?.message || e?.message || `Failed to save scope ${row.entity_domain}`;
     }
   }
 
