@@ -62,6 +62,9 @@ func TenantMiddleware(tm *manager.Manager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tenantID := c.GetHeader("x-tenant-id")
 		if tenantID == "" {
+			tenantID = c.GetHeader("x-tenant-slug")
+		}
+		if tenantID == "" {
 			tenantID = c.Query("tenant_id")
 		}
 		if tenantID == "" {
