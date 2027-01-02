@@ -31,23 +31,23 @@ help:
 # Development environment
 dev:
 	@echo "Starting in DEVELOPMENT mode..."
-	@ENV=development go run main.go
+	@ENV=development go run .
 
 # Staging environment
 stg:
 	@echo "Starting in STAGING mode..."
-	@ENV=staging go run main.go
+	@ENV=staging go run .
 
 # Build the application
 build:
 	@echo "Building application..."
-	@go build -o bin/nembus main.go
+	@go build -o bin/nembus .
 	@echo "Build complete: bin/nembus"
 
 # Run the application (uses .env file)
 run:
 	@echo "Starting application..."
-	@go run main.go
+	@go run .
 
 # Generate Swagger documentation
 swagger:
@@ -60,7 +60,7 @@ swagger:
 swagger-serve: swagger
 	@echo "Swagger documentation available at: http://localhost:8080/swagger/index.html"
 	@echo "Starting server..."
-	@ENV=development go run main.go
+	@ENV=development go run .
 
 # Regenerate Postman collection from generate-collection.js
 postman:

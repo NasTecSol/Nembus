@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,7 +36,24 @@ type CloudClient struct {
 	cachedJWTKey   string
 	cachedJWTTen   string
 	cachedJWTOrgID int
+
+	// Circuit breaker for terminal auth/entitlement rejections (401/403).
+	breakerMu    sync.Mutex
+	breakerUntil time.Time
+	breakerErr   error
+	breakerWait  time.Duration
 }
+
+const (
+	breakerInitialPause = 1 * time.Minute
+	breakerMaxPause     = 30 * time.Minute
+)
+
+// ErrAuthRejected is returned (wrapped) when the cloud rejects a batch with
+// 401/403, e.g. the tenant's integration pack ("sap") is not enabled. It is a
+// terminal error: retrying will not help until an operator fixes entitlement
+// or credentials.
+var ErrAuthRejected = errors.New("cloud rejected batch (auth/entitlement); not retrying")
 
 func NewCloudClient(cfg config.CloudConfig) *CloudClient {
 	timeout := time.Duration(cfg.TimeoutSeconds) * time.Second
@@ -80,12 +98,44 @@ func (c *CloudClient) UpdateConfig(cfg config.CloudConfig) {
 	c.cachedJWTExp = time.Time{}
 	c.cachedJWTKey = ""
 	c.jwtMu.Unlock()
+	c.resetBreaker()
 }
 
 // isRetryableStatus returns true for HTTP status codes that indicate a
 // transient failure which may succeed on a subsequent attempt.
 func isRetryableStatus(code int) bool {
 	return code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+}
+
+func (c *CloudClient) breakerOpenErr() error {
+	c.breakerMu.Lock()
+	defer c.breakerMu.Unlock()
+	if c.breakerErr != nil && time.Now().Before(c.breakerUntil) {
+		return fmt.Errorf("batch sends paused until %s after auth rejection: %w",
+			c.breakerUntil.Format(time.RFC3339), c.breakerErr)
+	}
+	return nil
+}
+
+func (c *CloudClient) tripBreaker(err error) {
+	c.breakerMu.Lock()
+	defer c.breakerMu.Unlock()
+	if c.breakerWait <= 0 {
+		c.breakerWait = breakerInitialPause
+	} else if c.breakerWait < breakerMaxPause {
+		c.breakerWait *= 2
+		if c.breakerWait > breakerMaxPause {
+			c.breakerWait = breakerMaxPause
+		}
+	}
+	c.breakerErr = err
+	c.breakerUntil = time.Now().Add(c.breakerWait)
+}
+
+func (c *CloudClient) resetBreaker() {
+	c.breakerMu.Lock()
+	c.breakerErr, c.breakerUntil, c.breakerWait = nil, time.Time{}, 0
+	c.breakerMu.Unlock()
 }
 
 // SendBatch compresses and posts a migration batch payload to the cloud server.
@@ -98,6 +148,9 @@ func (c *CloudClient) SendBatch(ctx context.Context, payload *contracts.Migratio
 // failures. It makes up to maxRetries attempts with exponential backoff
 // (1s → 2s → 4s). 4xx client errors are never retried.
 func (c *CloudClient) SendBatchWithRetry(ctx context.Context, payload *contracts.MigrationBatchPayload) (*contracts.MigrationBatchResponse, error) {
+	if err := c.breakerOpenErr(); err != nil {
+		return nil, err
+	}
 	requestID := uuid.New().String()
 	var lastErr error
 
@@ -114,10 +167,15 @@ func (c *CloudClient) SendBatchWithRetry(ctx context.Context, payload *contracts
 
 		resp, retryable, err := c.sendOnceClassified(ctx, payload, requestID)
 		if err == nil {
+			c.resetBreaker()
 			return resp, nil
 		}
 
 		lastErr = err
+		if errors.Is(err, ErrAuthRejected) {
+			c.tripBreaker(err)
+			return nil, err
+		}
 		if !retryable {
 			return nil, lastErr
 		}
@@ -212,6 +270,10 @@ func (c *CloudClient) sendOnceClassified(ctx context.Context, payload *contracts
 	}
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 {
+		if httpResp.StatusCode == http.StatusUnauthorized || httpResp.StatusCode == http.StatusForbidden {
+			return nil, false, fmt.Errorf("%w: status %d (SAP integration pack not enabled for tenant, or credentials invalid): %s",
+				ErrAuthRejected, httpResp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+		}
 		retryable := isRetryableStatus(httpResp.StatusCode)
 		return nil, retryable, fmt.Errorf("cloud server returned error status %d: %s", httpResp.StatusCode, string(bodyBytes))
 	}

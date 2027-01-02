@@ -1,3 +1,4 @@
+import { isLoopbackBase } from '../utils/local-engine';
 import { Inject, Injectable, OnDestroy, Optional } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { MobileEngineService } from './mobile-engine.service';
@@ -294,6 +295,11 @@ export class MobileAnalyticsService implements OnDestroy {
     const baseUrl = this.mobileEngine?.baseUrl?.() || '';
     const token = this.mobileEngine?.localToken?.() || '';
     if (!baseUrl || typeof fetch !== 'function') {
+      return;
+    }
+    // Telemetry is a local-engine route; never send it to the cloud origin.
+    if (!isLoopbackBase(baseUrl)) {
+      this.queue.length = 0;
       return;
     }
 

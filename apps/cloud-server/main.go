@@ -259,6 +259,7 @@ func setupRouter(tenantManager *manager.Manager, masterPool *pgxpool.Pool, maste
 				}
 			}
 		}
+		logMigrationsSanity(migDir)
 		provSvc := &tenantprovision.Service{
 			MasterPool:    masterPool,
 			MasterRepo:    masterRepo,

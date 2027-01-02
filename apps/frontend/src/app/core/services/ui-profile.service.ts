@@ -159,6 +159,17 @@ export class UiProfileService {
     return true;
   }
 
+  /**
+   * Tenant integration entitlement (zatca | fbr | sap) as stamped by the
+   * backend into `feature_flags.integration_<pack>`. Returns true when the
+   * backend predates the flag so legacy behaviour (probe + handle 403) holds.
+   */
+  isIntegrationEnabled(pack: string): boolean {
+    const flags = this.featureFlags();
+    const key = `integration_${pack.toLowerCase()}`;
+    return Object.prototype.hasOwnProperty.call(flags, key) ? flags[key] === true : true;
+  }
+
   isModuleEnabled(moduleCode: string): boolean {
     return this.isFeatureEnabled(moduleCode);
   }

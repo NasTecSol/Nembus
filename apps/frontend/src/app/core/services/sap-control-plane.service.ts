@@ -77,7 +77,7 @@ export class SapControlPlaneService {
     return this.http.put<ApiResponse<SapApprovalRow>>(`${this.base}/approvals/${encodeURIComponent(domain)}/${encodeURIComponent(action)}`, body);
   }
   listAgentHealth(): Observable<ApiResponse<SapAgentHealthRow[]>> {
-    return this.http.get<ApiResponse<SapAgentHealthRow[]>>(`${this.base}/health`);
+    return this.http.get<ApiResponse<SapAgentHealthRow[]>>(`${this.base}/agent-health`);
   }
   listQuarantine(status = '', domain = '', limit = 50, offset = 0): Observable<ApiResponse<SapQuarantineRow[]>> {
     let params = new HttpParams().set('limit', limit).set('offset', offset);

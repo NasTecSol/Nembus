@@ -161,12 +161,15 @@ export class AddRoleComponent implements OnInit {
     this.loadNavigation(roleId);
   }
   loadNavigation(roleId: number) {
-    this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/${roleId}`)
+    const role = this.roleTemplates.find(r => r.id === roleId);
+    if (!role?.code) return;
+    this.http.get<any>(`${this.apiBaseUrl}/api/navigation/rolesWithUserCounts/${encodeURIComponent(role.code)}`)
       .subscribe(res => {
-        this.modules = this.mapApiToModules(res.data);
+        const navigation = res.data?.navigation ?? [];
+        this.modules = this.mapApiToModules(navigation);
 
         this.permissions.clear();
-        this.initCheckedPermissions(res.data);
+        this.initCheckedPermissions(navigation);
       });
   }
 

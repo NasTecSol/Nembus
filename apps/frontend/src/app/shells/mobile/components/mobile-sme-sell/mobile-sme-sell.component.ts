@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { Product, ProductService } from '../../../../core/services/product.service';
@@ -382,6 +382,7 @@ export class MobileSmeSellComponent implements OnInit {
       // The mobile engine (or cloud) may accept it; if not, we still queue the receipt locally.
       const payload = {
         source: 'sme_mobile',
+        client_sale_id: `sme-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         payment_method: this.selectedPayment(),
         currency: this.currency(),
         subtotal: Number(this.subtotal().toFixed(2)),
@@ -398,7 +399,14 @@ export class MobileSmeSellComponent implements OnInit {
       this.lastReceipt.set(this.buildReceiptText('SAVED'));
       this.checkoutMessage.set('Sale completed. Receipt is ready.');
       this.cart.set([]);
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof HttpErrorResponse && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
+        // Server rejected the sale (e.g. item not in catalog, no terminal): keep the basket and surface the reason.
+        const msg = (err.error && typeof err.error === 'object' && typeof err.error.message === 'string') ? err.error.message : 'The sale was rejected.';
+        this.checkoutMessage.set(`Sale not saved: ${msg}`);
+        this.checkoutError.set(true);
+        return;
+      }
       // Offline or endpoint unavailable: keep local receipt so sale is not lost.
       this.lastReceiptPayload.set(this.buildReceiptPayload('LOCAL'));
       this.lastReceipt.set(receipt);

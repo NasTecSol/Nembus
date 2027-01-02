@@ -35,7 +35,7 @@ sync-core:
 # Build & Run Commands
 build-server:
 	@echo "==> Building cloud server..."
-	@cd apps/cloud-server && go build -o bin/nembus-server main.go
+	@cd apps/cloud-server && go build -o bin/nembus-server .
 
 build-client:
 	@echo "==> Building POS client (Wails)..."

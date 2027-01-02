@@ -34,6 +34,7 @@ import { RestaurantOrderState } from '../../../core/store/restaurant/restaurant-
 import { KitchenDisplayService } from '../../../core/services/kitchen-display.service';
 import { CustomerDisplayService } from '../../../core/services/customer-display.service';
 import { ZatcaService } from '../../../core/services/zatca.service';
+import { UiProfileService } from '../../../core/services/ui-profile.service';
 import { AppCapabilitiesService } from '../../../core/config/app-capabilities';
 import { NativePrinterService } from '../../../core/services/native-printer.service';
 
@@ -44,6 +45,7 @@ import { NativePrinterService } from '../../../core/services/native-printer.serv
   templateUrl: './header.component.html',
 })
 export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly uiProfile = inject(UiProfileService);
   // UI State
   public activeTab: string = 'items';
   public activeItemTab: 'grid' | 'list' = 'list';
@@ -442,6 +444,11 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private async loadZatcaAvailability(): Promise<void> {
+    // Tenant entitlement is known from the sign-in ui_config; don't probe (403) when off.
+    if (!this.uiProfile.isIntegrationEnabled('zatca')) {
+      this.canAccessZatca = false;
+      return;
+    }
     const decoded = this.authService.getDecodedToken();
     const organizationId = Number(
       decoded?.organization_id ?? decoded?.organizationId ?? decoded?.org_id ?? decoded?.orgId ??

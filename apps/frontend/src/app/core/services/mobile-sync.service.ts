@@ -1,3 +1,4 @@
+import { isLoopbackBase } from '../utils/local-engine';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, NgZone, OnDestroy, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -157,6 +158,9 @@ export class MobileSyncService implements OnDestroy {
   }
 
   private async fetchStatus(): Promise<MobileSyncStatus> {
+    if (!isLoopbackBase(this.mobileEngine.baseUrl())) {
+      return this.snapshot();
+    }
     try {
       const raw = await firstValueFrom(
         this.http.get<RawSyncStatusPayload>('/api/mobile/sync/status')

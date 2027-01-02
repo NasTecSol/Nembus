@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { isLoopbackBase, isMobileEnginePath } from '../utils/local-engine';
 import { environment } from '../../../environments/environment';
 import { APP_CAPABILITIES } from '../config/app-capabilities';
 import { MobileEngineService } from '../services/mobile-engine.service';
@@ -154,6 +155,22 @@ export const mobileApiInterceptor: HttpInterceptorFn = (req, next) => {
 
   const mobileEngine = inject(MobileEngineService);
   const engineBase = mobileEngine.baseUrl();
+
+  // `/api/mobile/*` is served only by the on-device engine. If the engine is not
+  // on loopback (web mode / not started yet) fail fast instead of leaking the
+  // request to the cloud server as a 404.
+  const mobilePath = extractApiPath(req.url, engineBase);
+  if (mobilePath && isMobileEnginePath(mobilePath) && !isLoopbackBase(engineBase)) {
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          url: req.url,
+          status: 503,
+          statusText: 'Local engine unavailable',
+          error: { code: 'LOCAL_ENGINE_INACTIVE', message: 'The local mobile engine is not active.' },
+        })
+    );
+  }
   // In Karma (port 9876) keep cloud-only URLs relative/stable for HttpTestingController.
   const cloudUrl = isKarmaTestRuntime() ? null : resolveCloudApiUrl(req.url, engineBase);
   if (cloudUrl) {

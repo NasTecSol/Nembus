@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NasTecSol/nembus-sap/contracts"
-	"github.com/NasTecSol/nembus-sap/mappings"
 	"github.com/NasTecSol/nembus-sap-agent/internal/config"
 	"github.com/NasTecSol/nembus-sap-agent/internal/transport"
+	"github.com/NasTecSol/nembus-sap/contracts"
+	"github.com/NasTecSol/nembus-sap/mappings"
 )
 
 func makeTestPayload() *contracts.MigrationBatchPayload {
@@ -171,5 +172,34 @@ func TestSendBatchWithRetry_NoRetryOn400(t *testing.T) {
 	}
 	if callCount.Load() != 1 {
 		t.Errorf("expected exactly 1 HTTP call on 400 (no retry), got %d", callCount.Load())
+	}
+}
+
+func TestSendBatchWithRetry_403TripsCircuitBreaker(t *testing.T) {
+	var callCount atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		callCount.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("integration is not enabled for this tenant"))
+	}))
+	defer server.Close()
+
+	client := transport.NewCloudClient(config.CloudConfig{
+		BaseURL:        server.URL,
+		TimeoutSeconds: 5,
+	})
+
+	for i := 0; i < 5; i++ {
+		_, err := client.SendBatchWithRetry(context.Background(), makeTestPayload())
+		if err == nil {
+			t.Fatal("expected error on 403 response")
+		}
+		if !errors.Is(err, transport.ErrAuthRejected) {
+			t.Fatalf("expected ErrAuthRejected, got %v", err)
+		}
+	}
+	if callCount.Load() != 1 {
+		t.Errorf("expected exactly 1 HTTP call (breaker open afterwards), got %d", callCount.Load())
 	}
 }

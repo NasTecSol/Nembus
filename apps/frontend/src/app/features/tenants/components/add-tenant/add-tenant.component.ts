@@ -203,6 +203,14 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Currency choices: every locale-pack currency (SAR, PKR, ...) plus common extras. */
+  get currencyOptions(): string[] {
+    const set = new Set<string>([...this.localePacks.map((p) => p.currency), 'AED', 'USD']);
+    const current = String(this.tenantForm.get('currency_code')?.value || '').toUpperCase();
+    if (current) set.add(current);
+    return Array.from(set);
+  }
+
   onCountryChange(code: string): void {
     const upper = String(code || 'SA').toUpperCase();
     const pack = this.localePacks.find((p) => p.code === upper) || this.localePacks[0];
@@ -461,6 +469,17 @@ export class AddTenantComponent implements OnInit, OnDestroy {
     this.router.navigate(['/admin/tenants/list']);
   }
 
+  /** If a draft/selection left currency on another pack's default, re-align it with the country. */
+  private reconcileLocaleDefaults(): void {
+    const code = String(this.tenantForm.get('country_code')?.value || '').toUpperCase();
+    const pack = this.localePacks.find((p) => p.code === code);
+    if (!pack) return;
+    const cur = String(this.tenantForm.get('currency_code')?.value || '').toUpperCase();
+    if (!cur || (cur !== pack.currency && this.localePacks.some((p) => p.currency === cur))) {
+      this.tenantForm.patchValue({ currency_code: pack.currency }, { emitEvent: false });
+    }
+  }
+
   private persistDraft(): void {
     if (this.activeJob) return;
     try {
@@ -481,6 +500,7 @@ export class AddTenantComponent implements OnInit, OnDestroy {
       if (parsed?.value) {
         const { stores, ...rest } = parsed.value;
         this.tenantForm.patchValue(rest, { emitEvent: false });
+        this.reconcileLocaleDefaults();
         if (Array.isArray(stores) && stores.length > 0) {
           this.storesArray.clear();
           for (const st of stores) {

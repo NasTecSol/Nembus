@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../../../environments/environment';
@@ -175,10 +175,12 @@ export class CustomerListComponent implements OnInit {
   getCustomers(): void {
     this.isLoading = true;
     const orgId = this.getOrganizationId();
+    if (orgId === null) { this.isLoading = false; return; }
 
     this.http
-      .get<any>(`${this.apiUrl}/api/customers?organization_id=${orgId}`, {
+      .get<any>(`${this.apiUrl}/api/customers`, {
         headers: this.getHeaders(),
+        params: new HttpParams().set('organization_id', orgId),
       })
       .subscribe({
         next: ({ data }) => {
@@ -214,11 +216,15 @@ export class CustomerListComponent implements OnInit {
 
     this.isLoading = true;
     const orgId = this.getOrganizationId();
+    if (orgId === null) { this.isLoading = false; return; }
 
     this.http
       .get<any>(
-        `${this.apiUrl}/api/customers/search?organization_id=${orgId}&q=${query}&limit=10`,
-        { headers: this.getHeaders() },
+        `${this.apiUrl}/api/customers/search`,
+        {
+          headers: this.getHeaders(),
+          params: new HttpParams().set('organization_id', orgId).set('q', query).set('limit', 10),
+        },
       )
       .subscribe({
         next: res => {
@@ -449,9 +455,20 @@ export class CustomerListComponent implements OnInit {
     });
   }
 
-  private getOrganizationId(): number {
-    const storeData = JSON.parse(localStorage.getItem('store_data') ?? '{}');
-    return storeData.organization_id;
+  /** Resolves a valid positive integer organization id, or null if unavailable. */
+  private getOrganizationId(): number | null {
+    const valid = (v: unknown): number | null => {
+      const n = Number(v);
+      return Number.isInteger(n) && n > 0 ? n : null;
+    };
+    try {
+      const storeData = JSON.parse(localStorage.getItem('store_data') ?? '{}');
+      const fromStore = valid(storeData?.organization_id);
+      if (fromStore) return fromStore;
+      const rawDecoded = localStorage.getItem('decoded');
+      if (rawDecoded) return valid(JSON.parse(rawDecoded)?.organization_id);
+    } catch { /* fall through */ }
+    return null;
   }
 
   /** Adds item if absent, removes it if present. Mutates the array in place. */

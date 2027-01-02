@@ -229,9 +229,6 @@ export class PermissionMatrixComponent implements OnInit {
           this.fetchNavigationAndCountByRoleCode(role);
         });
         this.displayRoles.forEach(role => {
-          this.fetchNavigationForRole(role.id);
-        });
-        this.displayRoles.forEach(role => {
           this.fetchRolePermissions(role.id);
         });
       },
@@ -240,10 +237,10 @@ export class PermissionMatrixComponent implements OnInit {
   }
 
   fetchReferenceData(): void {
-    // Fetch both permission mappings and navigation for role ID 1
+    // Permission mappings only; per-role navigation is loaded by role code
+    // via /api/navigation/rolesWithUserCounts/:role_code.
     forkJoin({
-      permissions: this.http.get<any>(`${this.apiBaseUrl}/api/permissions?limit=1000`),
-      navigation: this.http.get<any>(`${this.apiBaseUrl}/api/navigation/user/1`)
+      permissions: this.http.get<any>(`${this.apiBaseUrl}/api/permissions?limit=1000`)
     }).subscribe({
       next: (result) => {
         // Store permission mappings
@@ -253,11 +250,7 @@ export class PermissionMatrixComponent implements OnInit {
           scope: perm.scope || perm.code
         }));
 
-        // Store role 1 navigation
-        this.roleOneNavigation = result.navigation.data;
-
         console.log('Permission Mappings:', this.permissionMappings);
-        console.log('Role 1 Navigation:', this.roleOneNavigation);
 
         // Fetch modules and roles now that mappings are ready
         this.fetchModules();
@@ -335,40 +328,6 @@ export class PermissionMatrixComponent implements OnInit {
           this.originalPermissions[roleId][mod.module_id][menu.menu_id] = hasAccess;
         }
       });
-    });
-  }
-
-  fetchNavigationForRole(roleId: number): void {
-    const url = `${this.apiBaseUrl}/api/navigation/user/${roleId}`;
-    this.http.get<any>(url).subscribe({
-      next: (res) => {
-        const apiModules = res.data;
-
-        const mappedModules: Module[] = apiModules.map((mod: any) => ({
-          id: mod.module_id,
-          name: mod.module_name,
-          code: mod.module_code,
-          menus: mod.menus.map((menu: any) => ({
-            id: menu.menu_id,
-            label: menu.menu_name,
-            code: menu.menu_code,
-            menu_permissions: menu.menu_permissions || [],
-            submenus: menu.submenus?.map((sub: any) => ({
-              id: sub.submenu_id,
-              label: sub.submenu_name,
-              code: sub.submenu_code,
-              required_permissions: sub.required_permissions || []
-            })) || []
-          }))
-        }));
-
-        this.initializePermissions(roleId, apiModules);
-        this.mergeModules(mappedModules);
-        this.updateFilters();
-
-        console.log(`Mapped modules for role ${roleId}:`, mappedModules);
-      },
-      error: (err) => console.error('Navigation API error', err)
     });
   }
 

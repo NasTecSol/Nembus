@@ -17,6 +17,8 @@ func RegisterSAPControlPlaneRoutes(r *gin.RouterGroup, h *handler.SAPControlPlan
 		cp.PUT("/approvals/:domain/:action", middleware.RequirePermission("sap:update", "sap:manage"), h.UpdateApproval)
 
 		cp.GET("/agent-health", middleware.RequirePermission("sap:view", "sap:access"), h.ListAgentHealth)
+		// Backward-compatible alias for clients that still call /health.
+		cp.GET("/health", middleware.RequirePermission("sap:view", "sap:access"), h.ListAgentHealth)
 		cp.POST("/agent/heartbeat", middleware.RequirePermission("sap:update", "sap:manage"), h.RecordHeartbeat)
 
 		cp.GET("/quarantine", middleware.RequirePermission("sap:view", "sap:access"), h.ListQuarantine)

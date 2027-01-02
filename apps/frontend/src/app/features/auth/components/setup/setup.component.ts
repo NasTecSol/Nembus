@@ -1,3 +1,4 @@
+import { isLoopbackBase } from '../../../../core/utils/local-engine';
 import { Component, NgZone, OnDestroy, OnInit, Optional } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -253,7 +254,7 @@ export class SetupComponent implements OnInit, OnDestroy {
 
             if (wailsApp?.FetchCloudTenants) {
                 result = await wailsApp.FetchCloudTenants(query);
-            } else if (this.isMobileMode) {
+            } else if (this.isMobileMode && isLoopbackBase(this.mobileEngine?.baseUrl())) {
                 // Follow the exact pos-client cloud lookup flow via the local mobile engine proxy:
                 // 1. Direct slug lookup (GET ${cloudURL}/api/tenants/:slug with x-tenant-id: masterdb)
                 // 2. Fallback to active tenants list filtered by slug or name.

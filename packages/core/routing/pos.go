@@ -49,5 +49,8 @@ func RegisterPosRoutes(r *gin.RouterGroup, h *handler.PosHandler) {
 		transactions.POST("/:id/sap-sync", sap, h.MarkTransactionSAPSynced)
 	}
 
+	// SME quick-sale: server resolves store/terminal/cashier session.
+	r.POST("/v1/pos/quick-sales", h.CreateQuickSale)
+
 	pos.GET("/terminals/:id/transactions", h.ListTransactionsByTerminal)
 }

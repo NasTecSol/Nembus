@@ -91,6 +91,7 @@ func (uc *NavigationUseCase) GetUserNavigation(ctx context.Context, userID int32
 	}
 	profileCode, profile := organizationProfile(orgMeta)
 	uiConfig := buildUIConfig(orgMeta, profile, wantSurface)
+	applyIntegrationFlags(uiConfig, organization.EnabledIntegrations, orgMeta)
 
 	// Rewrite the DB tree for this profile/surface: drop HiddenInNav entries,
 	// apply surface tags, label overrides and role UI settings.
@@ -531,4 +532,48 @@ func filterMasterOnlyMenus(raw json.RawMessage) (json.RawMessage, bool) {
 func noSubmenus(menu map[string]any) bool {
 	subs, ok := menu["submenus"].([]any)
 	return !ok || len(subs) == 0
+}
+
+// applyIntegrationFlags stamps integration_<pack> booleans into
+// ui_config.feature_flags so clients can skip entitlement-gated endpoints
+// (ZATCA / FBR / SAP) instead of probing them and receiving 403s.
+func applyIntegrationFlags(uiConfig map[string]any, enabled json.RawMessage, orgMeta map[string]json.RawMessage) {
+	active := map[string]bool{}
+	var codes []string
+	if len(enabled) > 0 && json.Unmarshal(enabled, &codes) == nil {
+		for _, c := range codes {
+			active[strings.ToLower(strings.TrimSpace(c))] = true
+		}
+	}
+	for _, pack := range []string{"zatca", "fbr", "sap"} {
+		if raw, ok := orgMeta[pack]; ok {
+			var m struct {
+				Enabled bool `json:"enabled"`
+			}
+			if json.Unmarshal(raw, &m) == nil && m.Enabled {
+				active[pack] = true
+			}
+		}
+		if raw, ok := orgMeta["integrations"]; ok {
+			var m map[string]bool
+			if json.Unmarshal(raw, &m) == nil && m[pack] {
+				active[pack] = true
+			}
+		}
+	}
+	flags := map[string]any{}
+	switch existing := uiConfig["feature_flags"].(type) {
+	case map[string]any:
+		for k, v := range existing {
+			flags[k] = v
+		}
+	case map[string]bool:
+		for k, v := range existing {
+			flags[k] = v
+		}
+	}
+	for _, pack := range []string{"zatca", "fbr", "sap"} {
+		flags["integration_"+pack] = active[pack]
+	}
+	uiConfig["feature_flags"] = flags
 }

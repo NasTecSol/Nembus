@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
+import { UiProfileService } from './ui-profile.service';
 
 /** Standard backend envelope: { statusCode, message, data }. */
 interface ApiEnvelope<T> {
@@ -348,6 +349,7 @@ function normalizeInvoiceStats(raw: Partial<Record<keyof InvoiceStats, unknown>>
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly baseUrl = environment.baseUrl;
+  private readonly uiProfile = inject(UiProfileService);
 
   constructor(
     private readonly http: HttpClient,
@@ -548,12 +550,18 @@ export class DashboardService {
   }
 
   private fetchZatcaStatus(): Observable<ZatcaStatus> {
+    if (!this.uiProfile.isIntegrationEnabled('zatca')) {
+      return of(null as unknown as ZatcaStatus);
+    }
     return this.http
       .get<ApiEnvelope<ZatcaStatus>>(`${this.baseUrl}/api/zatca/status`)
       .pipe(map((res) => res?.data));
   }
 
   private fetchZatcaDocuments(): Observable<ZatcaDocumentPage> {
+    if (!this.uiProfile.isIntegrationEnabled('zatca')) {
+      return of({ documents: [], total: 0 });
+    }
     const params = new HttpParams().set('page', '1').set('limit', '10');
     return this.http
       .get<ApiEnvelope<ZatcaDocumentPage>>(`${this.baseUrl}/api/zatca/documents`, { params })

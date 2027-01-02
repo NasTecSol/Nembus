@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastyService } from '../../../../core/services/toasty.service';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../../environments/environment';
 import { Subject, Subscription, firstValueFrom } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -224,9 +224,10 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
   fetchCustomers(): void {
     this.isLoading = true;
     const orgId = this.getOrganizationId();
+    if (orgId === null) { this.isLoading = false; return; }
 
     this.http
-      .get<any>(`${this.apiUrl}/api/customers?organization_id=${orgId}`)
+      .get<any>(`${this.apiUrl}/api/customers`, { params: new HttpParams().set('organization_id', orgId) })
       .subscribe({
         next: (res) => {
           const apiList: any[] = res?.data ?? [];
@@ -361,21 +362,19 @@ export class CustomerHistoryComponent implements OnInit, OnDestroy {
     };
   }
 
-  private getOrganizationId(): number {
+  private getOrganizationId(): number | null {
+    const valid = (v: unknown): number | null => {
+      const n = Number(v);
+      return Number.isInteger(n) && n > 0 ? n : null;
+    };
     try {
       const storeData = JSON.parse(localStorage.getItem('store_data') ?? '{}');
-      if (storeData && storeData.organization_id) {
-        return storeData.organization_id;
-      }
+      const fromStore = valid(storeData?.organization_id);
+      if (fromStore) return fromStore;
       const rawDecoded = localStorage.getItem('decoded');
-      if (rawDecoded) {
-        const decoded = JSON.parse(rawDecoded);
-        return parseInt(decoded?.organization_id ?? '1', 10);
-      }
-    } catch {
-      return 1;
-    }
-    return 1;
+      if (rawDecoded) return valid(JSON.parse(rawDecoded)?.organization_id);
+    } catch { /* fall through */ }
+    return null;
   }
 
   // ══════════════════════════════════════════════════════════════
